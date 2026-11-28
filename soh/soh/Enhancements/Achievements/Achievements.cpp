@@ -9,6 +9,8 @@
 
 #include "Achievements.h"
 
+#include <algorithm>
+#include <cfloat>
 #include <ctime>
 #include <string>
 #include <vector>
@@ -136,6 +138,43 @@ static const std::unordered_map<int, std::function<bool()>>& GetPolls() {
         { 81, [] { return gSaveContext.inventory.gsTokens >= 40; } },
         { 82, [] { return gSaveContext.inventory.gsTokens >= 50; } },
         { 83, [] { return gSaveContext.inventory.gsTokens >= 100; } },
+        // Side quests and minigames (vanilla save flags, same ones the randomizer's check tracker uses)
+        { 24, [] { return Flags_GetItemGetInf(ITEMGETINF_OBTAINED_NUT_UPGRADE_FROM_STAGE) != 0; } },
+        { 54, [] { return Flags_GetItemGetInf(ITEMGETINF_OBTAINED_STICK_UPGRADE_FROM_STAGE) != 0; } },
+        { 40, [] { return Flags_GetInfTable(INFTABLE_BOUGHT_STICK_UPGRADE) != 0; } },
+        { 50, [] { return Flags_GetInfTable(INFTABLE_BOUGHT_NUT_UPGRADE) != 0; } },
+        { 38, [] { return Flags_GetItemGetInf(29) != 0; } },  // Lost Woods target game (Bullet Bag)
+        { 39, [] { return Flags_GetItemGetInf(23) != 0; } },  // Lost Woods ocarina memory game
+        { 32, [] { return Flags_GetItemGetInf(ITEMGETINF_0D) != 0; } }, // Shooting gallery as child
+        { 64, [] { return Flags_GetItemGetInf(ITEMGETINF_0E) != 0; } }, // Shooting gallery as adult
+        { 42, [] { return Flags_GetItemGetInf(12) != 0; } },  // Anju's cuccos (child)
+        { 36, [] { return Flags_GetItemGetInf(2) != 0; } },   // Talon's cuccos
+        { 47, [] { return Flags_GetItemGetInf(17) != 0; } },  // Bombchu bowling first prize (Bomb Bag)
+        { 44, [] { return Flags_GetInfTable(INFTABLE_11E) != 0; } }, // Rolling Goron (Bomb Bag)
+        { 33, [] { return Flags_GetInfTable(INFTABLE_191) != 0; } }, // Lost dog
+        { 71, [] { return Flags_GetItemGetInf(15) != 0; } },  // Horseback archery 1500 points
+        { 52, [] { return Flags_GetEventChkInf(EVENTCHKINF_OBTAINED_SILVER_SCALE) != 0; } },
+        { 35, [] { return Flags_GetEventChkInf(EVENTCHKINF_CAUGHT_BY_CASTLE_GUARDS) != 0; } },
+        { 68,
+          [] {
+              return Flags_GetEventChkInf(EVENTCHKINF_SONGS_FOR_FROGS_CHOIR) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_SONGS_FOR_FROGS_ZL) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_SONGS_FOR_FROGS_EPONA) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_SONGS_FOR_FROGS_SUNS) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_SONGS_FOR_FROGS_SARIA) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_SONGS_FOR_FROGS_SOT) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_SONGS_FOR_FROGS_STORMS);
+          } },
+        { 37,
+          [] {
+              for (int slot : { SLOT_BOTTLE_1, SLOT_BOTTLE_2, SLOT_BOTTLE_3, SLOT_BOTTLE_4 }) {
+                  u8 item = gSaveContext.inventory.items[slot];
+                  if (item == ITEM_MILK_BOTTLE || item == ITEM_MILK_HALF) {
+                      return true;
+                  }
+              }
+              return false;
+          } },
         // Bonus
         { 98,
           [] {
@@ -324,56 +363,101 @@ void ToastWindow::Draw() {
     } else if (elapsed > slideIn + hold) {
         t = 1.0f - (elapsed - slideIn - hold) / slideOut;
     }
-    float ease = 1.0f - (1.0f - t) * (1.0f - t); // ease-out
+    const float ease = 1.0f - (1.0f - t) * (1.0f - t); // ease-out
 
+    // Card: dark body, thick gold border with a label sitting on the top border, icon on the left,
+    // big title and wrapped description. The card grows wider when the text is long.
     auto vp = ImGui::GetMainViewport();
+    ImFont* font = ImGui::GetFont();
     const float unit = ImGui::GetFontSize();
-    const float width = unit * 22.0f;
-    const float height = unit * 4.6f;
-    const float iconSize = unit * 3.0f;
-    const float pad = unit * 0.8f;
-    const float margin = unit * 1.0f;
+    const float border = std::max(3.0f, unit * 0.4f);
+    const float rounding = unit * 1.1f;
+    const float pad = unit * 0.9f;
+    const float iconSize = unit * 3.8f;
+    const float legendSize = unit * 0.85f;
+    const float titleSize = unit * 1.5f;
+    const float descSize = unit * 0.9f;
+    const float margin = border + 2.0f; // room around the card so the border is not clipped
+    const float screenMargin = unit * 1.0f;
 
-    float y = vp->Pos.y + margin - (1.0f - ease) * (height + margin);
+    char title[160];
+    snprintf(title, sizeof(title), "%s (%d)", def->nameTH, def->points);
+    const char* legend = "ปลดล็อคความสำเร็จ";
+
+    const ImVec2 legendSz = font->CalcTextSizeA(legendSize, FLT_MAX, 0.0f, legend);
+    const ImVec2 titleSz = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title);
+    const ImVec2 descFull = font->CalcTextSizeA(descSize, FLT_MAX, 0.0f, def->descTH);
+
+    const float textLeft = pad + iconSize + pad;
+    const float maxCardW = std::min(vp->Size.x * 0.85f, unit * 48.0f);
+    float textW = std::max({ unit * 14.0f, titleSz.x, std::min(descFull.x, unit * 26.0f) });
+    textW = std::min(textW, maxCardW - textLeft - pad);
+    const ImVec2 descSz = font->CalcTextSizeA(descSize, FLT_MAX, textW, def->descTH);
+
+    const float cardW = textLeft + textW + pad;
+    const float textTop = legendSize * 0.6f + pad * 0.4f;
+    const float gap = unit * 0.2f;
+    const float cardH = std::max(iconSize + pad * 2.0f, textTop + titleSz.y + gap + descSz.y + pad);
+
+    const float winW = cardW + margin * 2.0f;
+    const float winH = cardH + margin * 2.0f;
+    const float y = vp->Pos.y + screenMargin - (1.0f - ease) * (winH + screenMargin);
+
     ImGui::SetNextWindowViewport(vp->ID);
     ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + vp->Size.x * 0.5f, y), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
-    ImGui::SetNextWindowSize(ImVec2(width, height));
+    ImGui::SetNextWindowSize(ImVec2(winW, winH));
 
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.06f, 0.06f, 0.08f, 0.92f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 0.8f, 0.2f, 0.9f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, unit * 0.4f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ease);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));
 
     ImGui::Begin("AchievementToast", nullptr,
                  ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDocking |
-                     ImGuiWindowFlags_NoBringToFrontOnFocus);
+                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoBackground);
 
-    // Icon (vertically centered)
-    ImGui::SetCursorPos(ImVec2(pad, (height - iconSize) * 0.5f));
-    ImGui::Image(GetIcon(*def, true), ImVec2(iconSize, iconSize));
+    // Colors (fade with the slide animation)
+    auto col = [ease](float r, float g, float b, float a) {
+        return ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, a * ease));
+    };
+    const ImU32 bg = col(0.06f, 0.06f, 0.08f, 1.0f);
+    const ImU32 gold = col(1.0f, 0.8f, 0.2f, 1.0f);
+    const ImU32 black = col(0.0f, 0.0f, 0.0f, 1.0f);
 
-    // Text block
-    const float textX = pad + iconSize + pad;
-    ImGui::SetCursorPos(ImVec2(textX, pad * 0.9f));
-    ImGui::PushTextWrapPos(width - pad);
-    ImGui::SetWindowFontScale(0.75f);
-    ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "ปลดล็อกความสำเร็จ");
-    ImGui::SetWindowFontScale(1.0f);
-    ImGui::SetCursorPosX(textX);
-    ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 1.0f), "%s  (%d)", def->nameTH, def->points);
-    ImGui::SetCursorPosX(textX);
-    ImGui::SetWindowFontScale(0.75f);
-    ImGui::TextColored(ImVec4(0.75f, 0.75f, 0.75f, 1.0f), "%s", def->descTH);
-    ImGui::SetWindowFontScale(1.0f);
-    ImGui::PopTextWrapPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 wp = ImGui::GetWindowPos();
+    const ImVec2 p0(wp.x + margin, wp.y + margin);
+    const ImVec2 p1(p0.x + cardW, p0.y + cardH);
+
+    // Body + border
+    dl->AddRectFilled(p0, p1, bg, rounding);
+    dl->AddRect(p0, p1, gold, rounding, 0, border);
+
+    // Label sitting on the top border (the border is cut behind it)
+    const float lx = p0.x + (cardW - legendSz.x) * 0.5f;
+    const float ly = p0.y - legendSz.y * 0.5f;
+    dl->AddRectFilled(ImVec2(lx - pad * 0.6f, ly), ImVec2(lx + legendSz.x + pad * 0.6f, ly + legendSz.y), bg,
+                      unit * 0.3f);
+    dl->AddText(font, legendSize, ImVec2(lx, ly), gold, legend);
+
+    // Icon in a black frame, vertically centered
+    const ImVec2 i0(p0.x + pad, p0.y + (cardH - iconSize) * 0.5f);
+    const ImVec2 i1(i0.x + iconSize, i0.y + iconSize);
+    dl->AddRectFilled(i0, i1, black, unit * 0.2f);
+    dl->AddImage(GetIcon(*def, true), i0, i1, ImVec2(0, 0), ImVec2(1, 1), col(1.0f, 1.0f, 1.0f, 1.0f));
+    dl->AddRect(i0, i1, black, unit * 0.2f, 0, 3.0f);
+
+    // Title (big) and description (small, wrapped)
+    const float tx = p0.x + textLeft;
+    const float ty = p0.y + textTop;
+    dl->AddText(font, titleSize, ImVec2(tx, ty), col(1.0f, 1.0f, 1.0f, 1.0f), title);
+    dl->AddText(font, descSize, ImVec2(tx, ty + titleSz.y + gap), col(0.8f, 0.8f, 0.8f, 1.0f), def->descTH, nullptr,
+                textW);
 
     ImGui::End();
-    ImGui::PopStyleVar(4);
-    ImGui::PopStyleColor(2);
+    ImGui::PopStyleColor(1);
+    ImGui::PopStyleVar(2);
 }
 
 // ---------------------------------------------------------------------------------------------
