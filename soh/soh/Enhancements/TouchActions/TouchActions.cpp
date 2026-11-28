@@ -183,7 +183,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchRo
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsSeparateRoll(JNIEnv*, jobject) {
-    if (!Ship::Context::GetInstance()) {
+    if (!Ship::Context::GetRawInstance()) {
         return JNI_FALSE;
     }
     return SeparateRollEnabled() ? JNI_TRUE : JNI_FALSE;
@@ -195,7 +195,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetSele
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemSelectEnabled(JNIEnv*, jobject) {
-    if (!Ship::Context::GetInstance()) {
+    if (!Ship::Context::GetRawInstance()) {
         return JNI_FALSE;
     }
     return ItemSelectEnabled() ? JNI_TRUE : JNI_FALSE;
