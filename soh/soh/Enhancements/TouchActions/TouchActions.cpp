@@ -6,6 +6,7 @@
 #include "soh/ShipInit.hpp"
 #include <SDL.h>
 #include <atomic>
+#include <mutex>
 #include <cmath>
 #ifdef __ANDROID__
 #include <jni.h>
@@ -58,6 +59,22 @@ static std::atomic<int> sSelectedItem{ -1 };
 // Called at the start of the player's update with the player's own copy of the input, so menus,
 // textboxes and everything else still see the real A button. While an item is selected, A is
 // turned into the matching C button (pressed / held / released all follow A).
+// ---------------------------------------------------------------------------------------------
+// Finger-drag camera: Java adds how far the finger moved; the game consumes it once per update,
+// so the view turns exactly as far as the finger dragged and stops when the finger stops.
+// ---------------------------------------------------------------------------------------------
+static std::mutex sCamMutex;
+static float sCamDeltaX = 0.0f;
+static float sCamDeltaY = 0.0f;
+
+extern "C" void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY) {
+    std::lock_guard<std::mutex> lock(sCamMutex);
+    *camX = sCamDeltaX;
+    *camY = sCamDeltaY;
+    sCamDeltaX = 0.0f;
+    sCamDeltaY = 0.0f;
+}
+
 // Touch "Navi" button = C-up (talk to Navi / first-person look). Injected into the player's input copy.
 static std::atomic<bool> sCUpHeld{ false };
 static bool sCUpPrev = false;
@@ -215,6 +232,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsS
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetSelectedItem(JNIEnv*, jobject,
                                                                                          jint slot) {
     sSelectedItem.store((int)slot);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeAddCameraDelta(JNIEnv*, jobject, jfloat dx,
+                                                                                       jfloat dy) {
+    std::lock_guard<std::mutex> lock(sCamMutex);
+    sCamDeltaX += dx;
+    sCamDeltaY += dy;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchCUp(JNIEnv*, jobject, jboolean down) {

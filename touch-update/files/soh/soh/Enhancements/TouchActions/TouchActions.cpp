@@ -1,10 +1,12 @@
 // Android touch extras: a dedicated Roll button (separate from A) and a Sprint button with stamina.
 #include <libultraship/bridge.h>
+#include <ship/Context.h>
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/OTRGlobals.h"
 #include "soh/ShipInit.hpp"
 #include <SDL.h>
 #include <atomic>
+#include <mutex>
 #include <cmath>
 #ifdef __ANDROID__
 #include <jni.h>
@@ -18,47 +20,89 @@ extern "C" {
 extern PlayState* gPlayState;
 
 void Player_Action_80842180(Player* player, PlayState* play); // untargeted walking/running
-void Player_PlayVoiceSfx(Player* this, u16 sfxId);
+void Player_PlayVoiceSfx(Player* player, u16 sfxId);
 }
 
 #define CVAR_SEPARATE_ROLL CVAR_ENHANCEMENT("SeparateRollButton")
 #define CVAR_TOUCH_SPRINT CVAR_ENHANCEMENT("TouchSprint")
 #define CVAR_TOUCH_ITEM_SELECT CVAR_ENHANCEMENT("TouchItemSelect")
 
+// The Java UI calls into this file while the app is starting, before the game (Ship::Context) exists.
+// Reading a CVar then would crash, so every check goes through this first.
+static bool ContextReady() {
+    return Ship::Context::GetRawInstance() != nullptr;
+}
+
 static bool ChangesAllowed() {
-    return !CVarGetInteger(CVAR_SETTING("DisableChanges"), 0);
+    return ContextReady() && !CVarGetInteger(CVAR_SETTING("DisableChanges"), 0);
 }
 
 static bool SeparateRollEnabled() {
-    return CVarGetInteger(CVAR_SEPARATE_ROLL, 0) && ChangesAllowed();
+    return ChangesAllowed() && CVarGetInteger(CVAR_SEPARATE_ROLL, 0);
 }
 
 static bool SprintEnabled() {
-    return CVarGetInteger(CVAR_TOUCH_SPRINT, 0) && ChangesAllowed();
+    return ChangesAllowed() && CVarGetInteger(CVAR_TOUCH_SPRINT, 0);
 }
 
 static bool ItemSelectEnabled() {
-    return CVarGetInteger(CVAR_TOUCH_ITEM_SELECT, 0) && ChangesAllowed();
+    return ChangesAllowed() && CVarGetInteger(CVAR_TOUCH_ITEM_SELECT, 0);
 }
 
 // ---------------------------------------------------------------------------------------------
 // Tap an item icon to select it, then A uses it (hold to aim, release to fire for ranged items).
-// -1 = nothing selected (A behaves normally), 0 = C-left, 1 = C-down, 2 = C-right.
+// -1 = nothing selected (A behaves normally). 0-2 = C-left / C-down / C-right,
+// 3-6 = D-pad up / down / left / right (needs the "D-pad equips" enhancement).
 // ---------------------------------------------------------------------------------------------
 static std::atomic<int> sSelectedItem{ -1 };
 
 // Called at the start of the player's update with the player's own copy of the input, so menus,
 // textboxes and everything else still see the real A button. While an item is selected, A is
 // turned into the matching C button (pressed / held / released all follow A).
+// ---------------------------------------------------------------------------------------------
+// Finger-drag camera: Java adds how far the finger moved; the game consumes it once per update,
+// so the view turns exactly as far as the finger dragged and stops when the finger stops.
+// ---------------------------------------------------------------------------------------------
+static std::mutex sCamMutex;
+static float sCamDeltaX = 0.0f;
+static float sCamDeltaY = 0.0f;
+
+extern "C" void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY) {
+    std::lock_guard<std::mutex> lock(sCamMutex);
+    *camX = sCamDeltaX;
+    *camY = sCamDeltaY;
+    sCamDeltaX = 0.0f;
+    sCamDeltaY = 0.0f;
+}
+
+// Touch "Navi" button = C-up (talk to Navi / first-person look). Injected into the player's input copy.
+static std::atomic<bool> sCUpHeld{ false };
+static bool sCUpPrev = false;
+
 extern "C" void TouchActions_RemapPlayerInput(Input* input) {
-    if (input == nullptr || !ItemSelectEnabled()) {
+    if (input == nullptr) {
+        return;
+    }
+
+    const bool cUp = sCUpHeld.load();
+    if (cUp) {
+        input->cur.button |= BTN_CUP;
+        if (!sCUpPrev) {
+            input->press.button |= BTN_CUP;
+        }
+    } else if (sCUpPrev) {
+        input->rel.button |= BTN_CUP;
+    }
+    sCUpPrev = cUp;
+
+    if (!ItemSelectEnabled()) {
         return;
     }
     const int slot = sSelectedItem.load();
-    if (slot < 0 || slot > 2) {
+    if (slot < 0 || slot > 6) {
         return;
     }
-    static const u16 cButtons[3] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT };
+    static const u16 cButtons[7] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP, BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT };
     OSContPad* pads[] = { &input->cur, &input->prev, &input->press, &input->rel };
     for (OSContPad* pad : pads) {
         if (pad->button & BTN_A) {
@@ -190,8 +234,28 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetSele
     sSelectedItem.store((int)slot);
 }
 
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeAddCameraDelta(JNIEnv*, jobject, jfloat dx,
+                                                                                       jfloat dy) {
+    std::lock_guard<std::mutex> lock(sCamMutex);
+    sCamDeltaX += dx;
+    sCamDeltaY += dy;
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchCUp(JNIEnv*, jobject, jboolean down) {
+    sCUpHeld.store(down == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsDpadEquipsEnabled(JNIEnv*, jobject) {
+    return (ContextReady() && CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0)) ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemSelectEnabled(JNIEnv*, jobject) {
     return ItemSelectEnabled() ? JNI_TRUE : JNI_FALSE;
+}
+
+// True while the pause menu is open. There the right-side drag must act as the C buttons (to assign items).
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsGamePaused(JNIEnv*, jobject) {
+    return (gPlayState != nullptr && gPlayState->pauseCtx.state != 0) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchSprint(JNIEnv*, jobject, jboolean down) {

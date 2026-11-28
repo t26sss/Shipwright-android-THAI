@@ -10,7 +10,7 @@ if [ ! -d Android ] || [ ! -d soh ]; then
 fi
 
 # 1) แก้ z_player.c และ GIVanillaBehavior.h ด้วย patch (ทำตามลำดับ ข้ามอันที่ใส่แล้ว)
-for P in roll-game-logic.patch roll-game-logic-2.patch; do
+for P in roll-game-logic.patch roll-game-logic-2.patch roll-game-logic-3.patch; do
   if git apply --check "$HERE/$P" 2>/dev/null; then
     git apply "$HERE/$P"
     echo "[ok] patch $P"
@@ -22,14 +22,19 @@ for P in roll-game-logic.patch roll-game-logic-2.patch; do
   fi
 done
 
-# 2) คัดลอกไฟล์ (สำรองของเดิมเป็น .bak ก่อน)
+# 2) คัดลอกไฟล์ (สำรองของเดิมไว้นอกโปรเจกต์ที่ ~/touch-update-backup เพื่อไม่ให้ไฟล์สำรองหลุดเข้า git/build)
+BK="$HOME/touch-update-backup/$(date +%Y%m%d-%H%M%S)"
 cd "$HERE/files"
 find . -type f | while read -r f; do
   dest="$REPO/${f#./}"
   mkdir -p "$(dirname "$dest")"
-  if [ -f "$dest" ] && [ ! -f "$dest.bak" ]; then cp "$dest" "$dest.bak"; fi
+  if [ -f "$dest" ]; then
+    mkdir -p "$BK/$(dirname "$f")"
+    cp "$dest" "$BK/$f"
+  fi
   cp "$f" "$dest"
   echo "[ok] ${f#./}"
 done
 echo
+echo "สำรองของเดิมไว้ที่: $BK"
 echo "เสร็จแล้ว ตรวจด้วย: git status"

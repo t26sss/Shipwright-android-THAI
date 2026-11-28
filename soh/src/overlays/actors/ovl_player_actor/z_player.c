@@ -39,6 +39,8 @@
 #include <assert.h>
 #ifdef __ANDROID__
 extern void Ship_Mobile_HandleTouchCamera(f32* camX, f32* camY);
+// Finger-drag camera movement accumulated since the last call (see TouchActions.cpp)
+extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
 extern bool Ship_Mobile_IsTouchItemButtonPulse(void);
 extern bool Ship_Mobile_IsItemButtonHeld(void);
 #endif
@@ -12634,7 +12636,7 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
     GameInteractor_ExecuteOnPlayerFirstPersonControl(this);
 #ifdef __ANDROID__
     f32 touchCamX = 0.0f, touchCamY = 0.0f;
-    Ship_Mobile_HandleTouchCamera(&touchCamX, &touchCamY);
+    TouchActions_ConsumeCameraDelta(&touchCamX, &touchCamY);
 #endif
 
     if (!func_8002DD78(this) && !func_808334B4(this) && (arg2 == 0)) { // First person without weapon
@@ -12654,6 +12656,12 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
         } else {
             Math_SmoothStepToS(&this->actor.focus.rot.x, temp2, 14, 4000, 30);
         }
+#ifdef __ANDROID__
+        // Touch drag also looks around in C-up view. It stays where you drag it when
+        // "Disable First-Person Auto-Center View" is on; otherwise the view re-centres as in vanilla.
+        this->actor.focus.rot.x += (s32)(touchCamY * -5.0f * invertYAxisMulti * yAxisMulti);
+        this->actor.focus.rot.x = CLAMP(this->actor.focus.rot.x, -14000, 14000);
+#endif
 
         // X Axis
         temp2 = 0;
@@ -12666,6 +12674,9 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
         if (fabsf(sControlInput->cur.gyro_y) > 0.01f) {
             temp2 += (sControlInput->cur.gyro_y) * 750.0f * invertXAxisMulti;
         }
+#ifdef __ANDROID__
+        temp2 += (s32)(touchCamX * -5.0f * invertXAxisMulti * xAxisMulti);
+#endif
         temp2 = CLAMP(temp2, -3000, 3000);
         this->actor.focus.rot.y += temp2;
     } else { // First person with weapon

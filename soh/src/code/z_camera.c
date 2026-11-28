@@ -13,6 +13,7 @@
 #ifdef __ANDROID__
 extern bool Ship_Mobile_HasTouchCameraInput(void);
 extern void Ship_Mobile_HandleTouchCamera(f32* camX, f32* camY);
+extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
 #endif
 
 s16 Camera_ChangeSettingFlags(Camera* camera, s16 setting, s16 flags);
@@ -1520,7 +1521,7 @@ s32 Camera_Free(Camera* camera) {
         Mouse_HandleThirdPerson(&newCamX, &newCamY);
 #ifdef __ANDROID__
         f32 touchX = 0.0f, touchY = 0.0f;
-        Ship_Mobile_HandleTouchCamera(&touchX, &touchY);
+        TouchActions_ConsumeCameraDelta(&touchX, &touchY);
         newCamX -= touchX * 5.0f;
         newCamY -= touchY * 5.0f;
 #endif

@@ -905,6 +905,8 @@ public class MainActivity extends SDLActivity{
     public native boolean nativeIsItemSelectEnabled();
     public native boolean nativeIsDpadEquipsEnabled();
     public native void nativeTouchCUp(boolean down);
+    // Finger-drag camera: how far the finger moved since the last event (see TouchActions.cpp).
+    public native void nativeAddCameraDelta(float dx, float dy);
     public native boolean nativeIsGamePaused();
 
     public void SetFirstPersonAimingActive(boolean active) {
@@ -960,6 +962,10 @@ public class MainActivity extends SDLActivity{
     private float leftStickFixedX = Float.NaN;
     private float leftStickFixedY = Float.NaN;
     private float rightStickStartX;
+    private float rightLastX;
+    private float rightLastY;
+    // Camera units per dp of finger drag (about 0.3 degrees per dp). Raise for a faster turn.
+    private static final float CAMERA_DRAG_GAIN = 10.9f;
     private float rightStickStartY;
     private boolean touchControlsMenuVisible = false;
 
@@ -2051,6 +2057,8 @@ public class MainActivity extends SDLActivity{
                             int pointerIndex = event.getActionIndex();
                             rightStickPointerId = event.getPointerId(pointerIndex);
                             rightStickStartX = event.getX(pointerIndex);
+                            rightLastX = event.getX(pointerIndex);
+                            rightLastY = event.getY(pointerIndex);
                             rightStickStartY = event.getY(pointerIndex);
                         }
                         if (mIsAiming) {
@@ -2077,6 +2085,14 @@ public class MainActivity extends SDLActivity{
                                 deltaY *= scale;
                             }
 
+                            // How far the finger moved since the previous event (not since the first touch)
+                            final float curX = event.getX(pointerIndex);
+                            final float curY = event.getY(pointerIndex);
+                            final float stepX = curX - rightLastX;
+                            final float stepY = curY - rightLastY;
+                            rightLastX = curX;
+                            rightLastY = curY;
+
                             if (nativeIsGamePaused()) {
                                 // Pause menu: act as the right stick (= C buttons) so items can be assigned.
                                 setCameraTouchActive(false);
@@ -2091,9 +2107,15 @@ public class MainActivity extends SDLActivity{
                                 // stick is bound to the C buttons by default, so using it would fire items.
                                 setAxis(ControllerButtons.AXIS_RX, (short) 0);
                                 setAxis(ControllerButtons.AXIS_RY, (short) 0);
+                                // The turn is exactly as far as the finger moved: it is added to a counter that the
+                                // game empties every update, so it stops when the finger stops. The tiny camera
+                                // state only keeps the game's own "touch camera is in use" flag switched on.
+                                final float density = getResources().getDisplayMetrics().density;
                                 setCameraTouchActive(true);
-                                setCameraState(0, deltaX / maxRadius * 170.0f);
-                                setCameraState(1, deltaY / maxRadius * 170.0f);
+                                setCameraState(0, 0.001f);
+                                setCameraState(1, 0.001f);
+                                nativeAddCameraDelta(stepX / density * CAMERA_DRAG_GAIN,
+                                        stepY / density * CAMERA_DRAG_GAIN);
                             }
                         }
                         return true;
