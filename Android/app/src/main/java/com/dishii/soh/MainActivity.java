@@ -67,6 +67,9 @@ public class MainActivity extends SDLActivity{
     SharedPreferences preferences;
     private static final CountDownLatch setupLatch = new CountDownLatch(1);
     private volatile boolean mIsAiming = false;
+    // First-person look started with the Navi (C-up) button: no item is being aimed, so the touch must not fire one.
+    private volatile boolean aimFromNavi = false;
+    private volatile long naviPressTime = 0;
     private static final int COPY_BUFFER_SIZE = 65536;
     private static final int RUMBLE_MAX_DURATION_MS = 5000;
     private static final String DATA_FOLDER_NAME = BuildConfig.DEBUG ? "SOH93-Test" : "SOH";
@@ -83,7 +86,7 @@ public class MainActivity extends SDLActivity{
     private static final int TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE = 2;
     private static final String SUPPORT_FILES_VERSION_MARKER = ".android_support_files_version";
     // Bump only for support archive/layout changes. Extractor YAML is content-versioned separately.
-    private static final String SUPPORT_FILES_VERSION = "soh-9.3.1-torch-support-2-thai3";
+    private static final String SUPPORT_FILES_VERSION = "soh-9.3.1-torch-support-2-thai2";
     private AlertDialog dataRootMigrationDialog;
     private AlertDialog setupProgressDialog;
 
@@ -900,8 +903,16 @@ public class MainActivity extends SDLActivity{
     // Tap an item icon to select it; A then uses it (see TouchActions.cpp). slot -1 = none.
     public native void nativeSetSelectedItem(int slot);
     public native boolean nativeIsItemSelectEnabled();
+    public native boolean nativeIsDpadEquipsEnabled();
+    public native void nativeTouchCUp(boolean down);
+    public native boolean nativeIsGamePaused();
 
     public void SetFirstPersonAimingActive(boolean active) {
+        if (active && !mIsAiming) {
+            aimFromNavi = (System.currentTimeMillis() - naviPressTime) < 1500;
+        } else if (!active) {
+            aimFromNavi = false;
+        }
         mIsAiming = active;
     }
 
@@ -931,9 +942,9 @@ public class MainActivity extends SDLActivity{
     private Button buttonA, buttonB, buttonX, buttonY;
     private Button buttonDpadUp, buttonDpadDown, buttonDpadLeft, buttonDpadRight;
     private Button buttonLB, buttonRB, buttonZL, buttonZR, buttonStart, buttonBack;
-    private Button buttonJump, buttonRoll, buttonRun;
-    // Tap targets over the HUD's C-button item icons: 0 = C-left, 1 = C-down, 2 = C-right.
-    private final Button[] itemSlots = new Button[3];
+    private Button buttonJump, buttonRoll, buttonRun, buttonNavi;
+    // Tap targets over the HUD's item icons: 0-2 = C-left/down/right, 3-6 = D-pad up/down/left/right.
+    private final Button[] itemSlots = new Button[7];
     private int selectedItemSlot = -1;
     private volatile boolean itemSelectActive = false;
     private final Handler staminaHandler = new Handler(Looper.getMainLooper());
@@ -988,9 +999,14 @@ public class MainActivity extends SDLActivity{
             case "jump": return "ปุ่มกระโดด (Jump)";
             case "roll": return "ปุ่มกลิ้ง (Roll)";
             case "run": return "ปุ่มวิ่ง (Run)";
+            case "navi": return "ปุ่ม Navi (C-ขึ้น)";
             case "itemL": return "จุดแตะไอเทม C ซ้าย";
             case "itemD": return "จุดแตะไอเทม C ล่าง";
             case "itemR": return "จุดแตะไอเทม C ขวา";
+            case "itemDU": return "จุดแตะไอเทม D-pad บน";
+            case "itemDD": return "จุดแตะไอเทม D-pad ล่าง";
+            case "itemDL": return "จุดแตะไอเทม D-pad ซ้าย";
+            case "itemDR": return "จุดแตะไอเทม D-pad ขวา";
             default: return name;
         }
     }
@@ -1037,9 +1053,14 @@ public class MainActivity extends SDLActivity{
         buttonJump = overlayView.findViewById(R.id.buttonJump);
         buttonRoll = overlayView.findViewById(R.id.buttonRoll);
         buttonRun = overlayView.findViewById(R.id.buttonRun);
+        buttonNavi = overlayView.findViewById(R.id.buttonNavi);
         itemSlots[0] = overlayView.findViewById(R.id.buttonItemLeft);
         itemSlots[1] = overlayView.findViewById(R.id.buttonItemDown);
         itemSlots[2] = overlayView.findViewById(R.id.buttonItemRight);
+        itemSlots[3] = overlayView.findViewById(R.id.buttonItemDpadUp);
+        itemSlots[4] = overlayView.findViewById(R.id.buttonItemDpadDown);
+        itemSlots[5] = overlayView.findViewById(R.id.buttonItemDpadLeft);
+        itemSlots[6] = overlayView.findViewById(R.id.buttonItemDpadRight);
 
         buttonToggle = overlayView.findViewById(R.id.buttonToggle);
 
@@ -1086,6 +1107,7 @@ public class MainActivity extends SDLActivity{
         addJumpTouchListener(buttonJump);
         addRollTouchListener(buttonRoll);
         addSprintTouchListener(buttonRun);
+        addCUpTouchListener(buttonNavi);
         attachItemSlotListeners();
         setupCButtons(buttonDpadUp, ControllerButtons.BUTTON_DPAD_UP);
         setupCButtons(buttonDpadDown, ControllerButtons.BUTTON_DPAD_DOWN);
@@ -1267,9 +1289,14 @@ public class MainActivity extends SDLActivity{
         moveGroups.add(new MoveGroup("jump", new View[]{buttonJump}, new View[]{buttonJump}));
         moveGroups.add(new MoveGroup("roll", new View[]{buttonRoll}, new View[]{buttonRoll}));
         moveGroups.add(new MoveGroup("run", new View[]{buttonRun}, new View[]{buttonRun}));
+        moveGroups.add(new MoveGroup("navi", new View[]{buttonNavi}, new View[]{buttonNavi}));
         moveGroups.add(new MoveGroup("itemL", new View[]{itemSlots[0]}, new View[]{itemSlots[0]}));
         moveGroups.add(new MoveGroup("itemD", new View[]{itemSlots[1]}, new View[]{itemSlots[1]}));
         moveGroups.add(new MoveGroup("itemR", new View[]{itemSlots[2]}, new View[]{itemSlots[2]}));
+        moveGroups.add(new MoveGroup("itemDU", new View[]{itemSlots[3]}, new View[]{itemSlots[3]}));
+        moveGroups.add(new MoveGroup("itemDD", new View[]{itemSlots[4]}, new View[]{itemSlots[4]}));
+        moveGroups.add(new MoveGroup("itemDL", new View[]{itemSlots[5]}, new View[]{itemSlots[5]}));
+        moveGroups.add(new MoveGroup("itemDR", new View[]{itemSlots[6]}, new View[]{itemSlots[6]}));
     }
 
     private void applySavedButtonPositions() {
@@ -1679,15 +1706,17 @@ public class MainActivity extends SDLActivity{
         if (overlayView == null || overlayView.getHeight() <= 0) return;
         float h = overlayView.getHeight();
         // {distance of icon centre from the right edge, from the top} as a fraction of the screen height
-        float[][] spots = {{0.3333f, 0.1315f}, {0.2407f, 0.1972f}, {0.1528f, 0.1315f}};
-        for (int i = 0; i < 3; i++) {
+        // C items, then D-pad items (default HUD spot: up, down, left, right of the D-pad icon).
+        float[][] spots = {{0.3333f, 0.1315f}, {0.2407f, 0.1972f}, {0.1528f, 0.1315f},
+                {0.1375f, 0.2292f}, {0.1375f, 0.3625f}, {0.2042f, 0.2958f}, {0.0708f, 0.2958f}};
+        for (int i = 0; i < itemSlots.length; i++) {
             Button b = itemSlots[i];
             if (b == null) continue;
             android.view.ViewGroup.LayoutParams raw = b.getLayoutParams();
             if (raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
                 androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
                         (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) raw;
-                int size = dpToPixels(56);
+                int size = (i < 3) ? dpToPixels(56) : dpToPixels(48);
                 lp.rightMargin = Math.max(0, Math.round(spots[i][0] * h - size / 2f));
                 lp.topMargin = Math.max(0, Math.round(spots[i][1] * h - size / 2f));
                 b.setLayoutParams(lp);
@@ -1756,11 +1785,36 @@ public class MainActivity extends SDLActivity{
         if (!enabled && selectedItemSlot >= 0) {
             selectItemSlot(-1);
         }
-        for (Button b : itemSlots) {
+        boolean dpad = nativeIsDpadEquipsEnabled();
+        for (int i = 0; i < itemSlots.length; i++) {
+            Button b = itemSlots[i];
             if (b != null) {
-                b.setVisibility(enabled || touchEditMode ? View.VISIBLE : View.GONE);
+                boolean show = (i < 3 || dpad) && enabled;
+                b.setVisibility(show || touchEditMode ? View.VISIBLE : View.GONE);
             }
         }
+    }
+
+    // Navi button: C-up (talk to Navi / first-person look).
+    private void addCUpTouchListener(Button button) {
+        if (touchEditMode || button == null) {
+            return;
+        }
+        button.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    naviPressTime = System.currentTimeMillis();
+                    nativeTouchCUp(true);
+                    setTouchButtonPressed(button, true);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    nativeTouchCUp(false);
+                    setTouchButtonPressed(button, false);
+                    return true;
+            }
+            return false;
+        });
     }
 
     private void addJumpTouchListener(Button button) {
@@ -1977,7 +2031,7 @@ public class MainActivity extends SDLActivity{
         setCameraTouchActive(false);
         setCameraState(0, 0.0f);
         setCameraState(1, 0.0f);
-        if (mIsAiming && !itemSelectActive) {
+        if (mIsAiming && !itemSelectActive && !aimFromNavi) {
             setItemButtonHeld(false);
         }
     }
@@ -2001,7 +2055,7 @@ public class MainActivity extends SDLActivity{
                         }
                         if (mIsAiming) {
                             setCameraTouchActive(true);
-                            if (!itemSelectActive) {
+                            if (!itemSelectActive && !aimFromNavi) {
                                 // Without a selected item, touching the screen holds the aim and lifting fires.
                                 setItemButtonPulse();
                                 setItemButtonHeld(true);
@@ -2023,16 +2077,8 @@ public class MainActivity extends SDLActivity{
                                 deltaY *= scale;
                             }
 
-                            if (mIsAiming) {
-                                // SOH's item-aiming path also handles the touch-to-fire gesture.
-                                setAxis(ControllerButtons.AXIS_RX, (short) 0);
-                                setAxis(ControllerButtons.AXIS_RY, (short) 0);
-                                setCameraTouchActive(true);
-                                setCameraState(0, deltaX / maxRadius * 170.0f);
-                                setCameraState(1, deltaY / maxRadius * 170.0f);
-                            } else {
-                                // Match 2Ship: use the real virtual right-stick axes so
-                                // controller deadzone, sensitivity, and inversion are shared.
+                            if (nativeIsGamePaused()) {
+                                // Pause menu: act as the right stick (= C buttons) so items can be assigned.
                                 setCameraTouchActive(false);
                                 setCameraState(0, 0.0f);
                                 setCameraState(1, 0.0f);
@@ -2040,6 +2086,14 @@ public class MainActivity extends SDLActivity{
                                         (short) (deltaX / maxRadius * Short.MAX_VALUE));
                                 setAxis(ControllerButtons.AXIS_RY,
                                         (short) (deltaY / maxRadius * Short.MAX_VALUE));
+                            } else {
+                                // In the game: drive the touch camera (also when not aiming). The virtual right
+                                // stick is bound to the C buttons by default, so using it would fire items.
+                                setAxis(ControllerButtons.AXIS_RX, (short) 0);
+                                setAxis(ControllerButtons.AXIS_RY, (short) 0);
+                                setCameraTouchActive(true);
+                                setCameraState(0, deltaX / maxRadius * 170.0f);
+                                setCameraState(1, deltaY / maxRadius * 170.0f);
                             }
                         }
                         return true;
