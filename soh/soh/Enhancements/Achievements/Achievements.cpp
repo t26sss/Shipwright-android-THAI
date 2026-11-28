@@ -175,6 +175,32 @@ static const std::unordered_map<int, std::function<bool()>>& GetPolls() {
               }
               return false;
           } },
+        // Minigames / records stored in the save (high scores) and other flags
+        { 12,
+          [] {
+              Player* player = GET_PLAYER(gPlayState);
+              return gPlayState->sceneNum == SCENE_HYRULE_FIELD && player != nullptr && player->rideActor != nullptr;
+          } },
+        { 31, [] { return gSaveContext.ship.stats.gameComplete; } },
+        { 56,
+          [] {
+              return Flags_GetEventChkInf(EVENTCHKINF_PAID_BACK_KEATON_MASK_FEE) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_PAID_BACK_SKULL_MASK_FEE) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_PAID_BACK_SPOOKY_MASK_FEE) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_PAID_BACK_BUNNY_HOOD_FEE);
+          } },
+        { 59, [] { return HIGH_SCORE(HS_DAMPE_RACE) != 0 && HIGH_SCORE(HS_DAMPE_RACE) <= 60; } },
+        { 62, [] { return HIGH_SCORE(HS_POE_POINTS) >= 1000; } },
+        { 76, [] { return HIGH_SCORE(HS_MARATHON) != 0 && HIGH_SCORE(HS_MARATHON) < 90; } },
+        { 84, [] { return (HIGH_SCORE(HS_FISHING) & HS_FISH_PRIZE_CHILD) != 0; } },
+        { 85, [] { return (HIGH_SCORE(HS_FISHING) & HS_FISH_PRIZE_ADULT) != 0; } },
+        { 86, [] { return (HIGH_SCORE(HS_FISHING) & HS_FISH_STOLE_HAT) != 0; } },
+        { 72,
+          [] {
+              // Ice Arrows chest at the end of Gerudo Training Ground (chest flag 0x0C)
+              return (gSaveContext.sceneFlags[SCENE_GERUDO_TRAINING_GROUND].chest & (1 << 0x0C)) != 0 ||
+                     (gPlayState->sceneNum == SCENE_GERUDO_TRAINING_GROUND && Flags_GetTreasure(gPlayState, 0x0C));
+          } },
         // Bonus
         { 98,
           [] {
@@ -186,9 +212,10 @@ static const std::unordered_map<int, std::function<bool()>>& GetPolls() {
     return polls;
 }
 
-// Achievements unlocked by game hooks (boss fights)
+// Achievements unlocked by game hooks (boss fights, game completion)
 static bool IsEventDriven(int num) {
-    return num == 1 || num == 6;
+    static const std::unordered_set<int> events = { 1, 6, 8, 15, 19, 31, 88, 89, 91, 93, 94 };
+    return events.count(num) > 0;
 }
 
 static bool IsSupported(int num) {
@@ -464,6 +491,105 @@ void ToastWindow::Draw() {
 // Hooks
 // ---------------------------------------------------------------------------------------------
 
+// Boss challenges. While Link is in a boss room we watch his health (damage / healing), the Lens of Truth,
+// the Goron Tunic and water. When the boss dies, every rule for that boss whose conditions held is unlocked.
+struct BossRule {
+    int num;
+    int16_t scene;
+    int actor;
+    bool noDamage;
+    bool noHeal;
+    bool threeHearts;
+    bool noLens;
+    bool noGoronTunic;
+    bool noWater;
+};
+
+static const std::vector<BossRule>& GetBossRules() {
+    //                          num scene                       actor                 dmg    heal   3hrt   lens   tunic  water
+    static const std::vector<BossRule> rules = {
+        { 8,  SCENE_JABU_JABU_BOSS,       ACTOR_BOSS_VA,        true,  false, false, false, false, false }, // Barinade
+        { 91, SCENE_FOREST_TEMPLE_BOSS,   ACTOR_BOSS_GANONDROF, false, true,  true,  false, false, false }, // Phantom Ganon
+        { 15, SCENE_FIRE_TEMPLE_BOSS,     ACTOR_BOSS_FD2,       false, false, false, false, true,  false }, // Volvagia
+        { 19, SCENE_WATER_TEMPLE_BOSS,    ACTOR_BOSS_MO,        true,  false, false, false, false, true  }, // Morpha
+        { 93, SCENE_WATER_TEMPLE_BOSS,    ACTOR_BOSS_MO,        true,  false, true,  false, false, true  }, // Morpha
+        { 94, SCENE_SHADOW_TEMPLE_BOSS,   ACTOR_BOSS_SST,       false, true,  true,  true,  false, false }, // Bongo Bongo
+    };
+    return rules;
+}
+
+static struct {
+    bool active = false;
+    bool damaged = false;
+    bool healed = false;
+    bool lens = false;
+    bool goronTunic = false;
+    bool water = false;
+    bool threeHearts = false;
+    int lastHealth = 0;
+} sBoss;
+
+static bool IsBossScene(int16_t scene) {
+    if (scene == SCENE_DODONGOS_CAVERN_BOSS) {
+        return true;
+    }
+    for (const auto& r : GetBossRules()) {
+        if (r.scene == scene) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Called every frame
+static void TrackBossFight() {
+    if (!InGame() || !IsBossScene(gPlayState->sceneNum)) {
+        sBoss.active = false;
+        return;
+    }
+    if (!sBoss.active) {
+        sBoss = {};
+        sBoss.active = true;
+        sBoss.threeHearts = gSaveContext.healthCapacity <= 3 * 16;
+        sBoss.lastHealth = gSaveContext.health;
+    }
+    if (gSaveContext.health < sBoss.lastHealth) {
+        sBoss.damaged = true;
+    } else if (gSaveContext.health > sBoss.lastHealth) {
+        sBoss.healed = true;
+    }
+    sBoss.lastHealth = gSaveContext.health;
+
+    if (gPlayState->actorCtx.lensActive) {
+        sBoss.lens = true;
+    }
+    if (CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_GORON) {
+        sBoss.goronTunic = true;
+    }
+    Player* player = GET_PLAYER(gPlayState);
+    if (player != nullptr && (player->stateFlags1 & PLAYER_STATE1_IN_WATER)) {
+        sBoss.water = true;
+    }
+}
+
+// Cartographer: every Map and Compass (Deku Tree .. Ice Cavern) and every Boss Key (5 temples + Ganon's Castle)
+static bool HasAllDungeonItems() {
+    for (int d : { SCENE_DEKU_TREE, SCENE_DODONGOS_CAVERN, SCENE_JABU_JABU, SCENE_FOREST_TEMPLE, SCENE_FIRE_TEMPLE,
+                   SCENE_WATER_TEMPLE, SCENE_SPIRIT_TEMPLE, SCENE_SHADOW_TEMPLE, SCENE_BOTTOM_OF_THE_WELL,
+                   SCENE_ICE_CAVERN }) {
+        if (!CHECK_DUNGEON_ITEM(DUNGEON_MAP, d) || !CHECK_DUNGEON_ITEM(DUNGEON_COMPASS, d)) {
+            return false;
+        }
+    }
+    for (int d : { SCENE_FOREST_TEMPLE, SCENE_FIRE_TEMPLE, SCENE_WATER_TEMPLE, SCENE_SPIRIT_TEMPLE,
+                   SCENE_SHADOW_TEMPLE, SCENE_INSIDE_GANONS_CASTLE }) {
+        if (!CHECK_DUNGEON_ITEM(DUNGEON_KEY_BOSS, d)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Queen Gohma: fail the run once she goes back up to the ceiling after the fight has started.
 static bool sGohmaFightStarted = false;
 static bool sGohmaRetreated = false;
@@ -473,6 +599,8 @@ static bool sDodongoBombUsed = false;
 static int sLastBombCount = 0;
 
 static void PollAchievements() {
+    TrackBossFight();
+
     static int frameCounter = 0;
     if (!InGame()) {
         return;
@@ -502,6 +630,7 @@ static void RegisterAchievementHooks() {
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnGameFrameUpdate>(PollAchievements);
 
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnSceneInit>([](int16_t sceneNum) {
+        sBoss.active = false; // restart boss-fight tracking in every new scene
         if (sceneNum == SCENE_DEKU_TREE_BOSS) {
             sGohmaFightStarted = false;
             sGohmaRetreated = false;
@@ -535,6 +664,36 @@ static void RegisterAchievementHooks() {
                                                                                   [](void* refActor) {
         if (!sDodongoBombUsed) {
             Unlock(6); // Bombalicious
+            if (sBoss.active && !sBoss.damaged && sBoss.threeHearts) {
+                Unlock(89); // Dangerously Delicious
+            }
+        }
+    });
+
+    // Other bosses with challenge rules
+    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnBossDefeat>([](void* refActor) {
+        if (!InGame() || !sBoss.active) {
+            return;
+        }
+        int actorId = static_cast<Actor*>(refActor)->id;
+        for (const auto& r : GetBossRules()) {
+            if (r.actor != actorId || r.scene != gPlayState->sceneNum) {
+                continue;
+            }
+            if ((r.noDamage && sBoss.damaged) || (r.noHeal && sBoss.healed) || (r.threeHearts && !sBoss.threeHearts) ||
+                (r.noLens && sBoss.lens) || (r.noGoronTunic && sBoss.goronTunic) || (r.noWater && sBoss.water)) {
+                continue;
+            }
+            Unlock(r.num);
+        }
+    });
+
+    // Ganon: game completion
+    GameInteractor::Instance->RegisterGameHookForID<GameInteractor::OnBossDefeat>(ACTOR_BOSS_GANON2,
+                                                                                  [](void* refActor) {
+        Unlock(31); // Home Sweet Home
+        if (HasAllDungeonItems()) {
+            Unlock(88); // Cartographer
         }
     });
 }
