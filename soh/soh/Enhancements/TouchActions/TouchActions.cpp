@@ -1,3 +1,4 @@
+#include <ship/Context.h>
 // Android touch extras: a dedicated Roll button (separate from A) and a Sprint button with stamina.
 #include <libultraship/bridge.h>
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -182,6 +183,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchRo
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsSeparateRoll(JNIEnv*, jobject) {
+    if (!Ship::Context::GetInstance()) {
+        return JNI_FALSE;
+    }
     return SeparateRollEnabled() ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -191,6 +195,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetSele
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemSelectEnabled(JNIEnv*, jobject) {
+    if (!Ship::Context::GetInstance()) {
+        return JNI_FALSE;
+    }
     return ItemSelectEnabled() ? JNI_TRUE : JNI_FALSE;
 }
 
