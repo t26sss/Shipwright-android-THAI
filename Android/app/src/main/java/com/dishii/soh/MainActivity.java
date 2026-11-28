@@ -86,7 +86,7 @@ public class MainActivity extends SDLActivity{
     private static final int TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE = 2;
     private static final String SUPPORT_FILES_VERSION_MARKER = ".android_support_files_version";
     // Bump only for support archive/layout changes. Extractor YAML is content-versioned separately.
-    private static final String SUPPORT_FILES_VERSION = "soh-9.3.1-torch-support-2-thai4";
+    private static final String SUPPORT_FILES_VERSION = "soh-9.3.1-torch-support-2-thai2";
     private AlertDialog dataRootMigrationDialog;
     private AlertDialog setupProgressDialog;
 
@@ -1852,14 +1852,37 @@ public class MainActivity extends SDLActivity{
         int navDir = (buttonNum == ControllerButtons.BUTTON_A) ? 4
                    : (buttonNum == ControllerButtons.BUTTON_B) ? 5 : -1;
         button.setOnTouchListener(new View.OnTouchListener() {
+            // Last finger position, to aim by dragging the same finger that holds A (selected item).
+            private float lastRawX, lastRawY;
+
             @Override
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
+                        lastRawX = event.getRawX();
+                        lastRawY = event.getRawY();
                         setButton(buttonNum, true);
                         if (navDir >= 0) nativeMenuNavKey(navDir, true);
                         setTouchButtonPressed(button, true);
                         return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        if (buttonNum != ControllerButtons.BUTTON_A) {
+                            return false;
+                        }
+                        float rx = event.getRawX();
+                        float ry = event.getRawY();
+                        float stepX = rx - lastRawX;
+                        float stepY = ry - lastRawY;
+                        lastRawX = rx;
+                        lastRawY = ry;
+                        // Hold A (with an item selected) and drag the same finger to turn the aim.
+                        if (itemSelectActive && mIsAiming && !nativeIsGamePaused()) {
+                            final float density = getResources().getDisplayMetrics().density;
+                            nativeAddCameraDelta(stepX / density * CAMERA_DRAG_GAIN,
+                                    stepY / density * CAMERA_DRAG_GAIN);
+                        }
+                        return true;
+                    }
                     case MotionEvent.ACTION_UP:
                         setButton(buttonNum, false);
                         if (navDir >= 0) nativeMenuNavKey(navDir, false);
