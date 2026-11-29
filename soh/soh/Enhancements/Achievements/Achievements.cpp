@@ -56,6 +56,14 @@ struct Def {
     int points;
 };
 
+// Shown in the language chosen in Settings > General > Menu Language (restart to apply).
+static const char* Name(const Def& d) {
+    return SohGui::ThaiEnabledRef() ? d.nameTH : d.nameEN;
+}
+static const char* Desc(const Def& d) {
+    return SohGui::ThaiEnabledRef() ? d.descTH : d.descEN;
+}
+
 static const std::vector<Def>& GetDefs() {
     static const std::vector<Def> defs = {
 #define ACH(num, nameEN, nameTH, descEN, descTH, points) { num, nameEN, nameTH, descEN, descTH, points },
@@ -328,9 +336,8 @@ void Window::DrawElement() {
         ImGui::SameLine();
         ImGui::BeginGroup();
         ImVec4 titleColor = unlocked ? ImVec4(1.0f, 0.8f, 0.2f, 1.0f) : ImVec4(0.7f, 0.7f, 0.7f, 1.0f);
-        ImGui::TextColored(titleColor, "%s (%d)", d.nameTH, d.points);
-        ImGui::TextWrapped("%s", d.descTH);
-        ImGui::TextDisabled("%s", d.nameEN);
+        ImGui::TextColored(titleColor, "%s (%d)", Name(d), d.points);
+        ImGui::TextWrapped("%s", Desc(d));
         if (unlocked) {
             time_t t = static_cast<time_t>(CVarGetInteger(CvarName(d.num).c_str(), 0));
             char buf[32] = "";
@@ -409,18 +416,18 @@ void ToastWindow::Draw() {
     const float screenMargin = unit * 1.0f;
 
     char title[160];
-    snprintf(title, sizeof(title), "%s (%d)", def->nameTH, def->points);
+    snprintf(title, sizeof(title), "%s (%d)", Name(*def), def->points);
     const char* legend = "ปลดล็อคความสำเร็จ";
 
     const ImVec2 legendSz = font->CalcTextSizeA(legendSize, FLT_MAX, 0.0f, legend);
     const ImVec2 titleSz = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title);
-    const ImVec2 descFull = font->CalcTextSizeA(descSize, FLT_MAX, 0.0f, def->descTH);
+    const ImVec2 descFull = font->CalcTextSizeA(descSize, FLT_MAX, 0.0f, Desc(*def));
 
     const float textLeft = pad + iconSize + pad;
     const float maxCardW = std::min(vp->Size.x * 0.85f, unit * 48.0f);
     float textW = std::max({ unit * 14.0f, titleSz.x, std::min(descFull.x, unit * 26.0f) });
     textW = std::min(textW, maxCardW - textLeft - pad);
-    const ImVec2 descSz = font->CalcTextSizeA(descSize, FLT_MAX, textW, def->descTH);
+    const ImVec2 descSz = font->CalcTextSizeA(descSize, FLT_MAX, textW, Desc(*def));
 
     const float cardW = textLeft + textW + pad;
     const float textTop = legendSize * 0.6f + pad * 0.4f;
@@ -480,7 +487,7 @@ void ToastWindow::Draw() {
     const float tx = p0.x + textLeft;
     const float ty = p0.y + textTop;
     dl->AddText(font, titleSize, ImVec2(tx, ty), col(1.0f, 1.0f, 1.0f, 1.0f), title);
-    dl->AddText(font, descSize, ImVec2(tx, ty + titleSz.y + gap), col(0.8f, 0.8f, 0.8f, 1.0f), def->descTH, nullptr,
+    dl->AddText(font, descSize, ImVec2(tx, ty + titleSz.y + gap), col(0.8f, 0.8f, 0.8f, 1.0f), Desc(*def), nullptr,
                 textW);
 
     ImGui::End();
