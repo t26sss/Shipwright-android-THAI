@@ -944,7 +944,9 @@ public class MainActivity extends SDLActivity{
     private Button buttonA, buttonB, buttonX, buttonY;
     private Button buttonDpadUp, buttonDpadDown, buttonDpadLeft, buttonDpadRight;
     private Button buttonLB, buttonRB, buttonZL, buttonZR, buttonStart, buttonBack;
-    private Button buttonJump, buttonRoll, buttonRun, buttonNavi;
+    private Button buttonJump, buttonRoll, buttonRun, buttonNavi, buttonZHold;
+    // "Z Hold" toggle: while on, Z (the ZL trigger) stays pressed until it is tapped again.
+    private boolean zHoldOn = false;
     // Tap targets over the HUD's item icons: 0-2 = C-left/down/right, 3-6 = D-pad up/down/left/right.
     private final Button[] itemSlots = new Button[7];
     private int selectedItemSlot = -1;
@@ -1014,6 +1016,7 @@ public class MainActivity extends SDLActivity{
             case "roll": return "ปุ่มกลิ้ง (Roll)";
             case "run": return "ปุ่มวิ่ง (Run)";
             case "navi": return "ปุ่ม Navi (C-ขึ้น)";
+            case "zhold": return "ปุ่มล็อก Z (แตะสลับ)";
             case "itemL": return "จุดแตะไอเทม C ซ้าย";
             case "itemD": return "จุดแตะไอเทม C ล่าง";
             case "itemR": return "จุดแตะไอเทม C ขวา";
@@ -1068,6 +1071,7 @@ public class MainActivity extends SDLActivity{
         buttonRoll = overlayView.findViewById(R.id.buttonRoll);
         buttonRun = overlayView.findViewById(R.id.buttonRun);
         buttonNavi = overlayView.findViewById(R.id.buttonNavi);
+        buttonZHold = overlayView.findViewById(R.id.buttonZHold);
         itemSlots[0] = overlayView.findViewById(R.id.buttonItemLeft);
         itemSlots[1] = overlayView.findViewById(R.id.buttonItemDown);
         itemSlots[2] = overlayView.findViewById(R.id.buttonItemRight);
@@ -1122,6 +1126,7 @@ public class MainActivity extends SDLActivity{
         addRollTouchListener(buttonRoll);
         addSprintTouchListener(buttonRun);
         addCUpTouchListener(buttonNavi);
+        addZHoldToggleListener(buttonZHold);
         attachItemSlotListeners();
         setupCButtons(buttonDpadUp, ControllerButtons.BUTTON_DPAD_UP);
         setupCButtons(buttonDpadDown, ControllerButtons.BUTTON_DPAD_DOWN);
@@ -1316,6 +1321,7 @@ public class MainActivity extends SDLActivity{
         addHideableGroup("roll", buttonRoll);
         addHideableGroup("run", buttonRun);
         addHideableGroup("navi", buttonNavi);
+        addHideableGroup("zhold", buttonZHold);
         // Tap areas over the HUD item icons (shown by their own setting, so not in the show/hide list).
         String[] slotNames = {"itemL", "itemD", "itemR", "itemDU", "itemDD", "itemDL", "itemDR"};
         for (int i = 0; i < slotNames.length; i++) {
@@ -1594,30 +1600,38 @@ public class MainActivity extends SDLActivity{
         leftJoystick.setVisibility(floating && !touchEditMode ? View.INVISIBLE : View.VISIBLE);
     }
 
+    // The face buttons used to sit inside a small 132dp box, which clipped them (and blocked touches) as soon
+    // as they were dragged out of it. The box now fills the screen, so each button is placed from the screen's
+    // bottom-right corner at the same spot it had inside the old box.
+    private static final int FACE_BOX_MARGIN_END_DP = 24;
+    private static final int FACE_BOX_MARGIN_BOTTOM_DP = 35;
+    private static final int ALIGN_START = 0; // also TOP
+    private static final int ALIGN_CENTER = 1;
+    private static final int ALIGN_END = 2;     // also BOTTOM
+
     private void applyTouchFaceButtonLayout(int layout) {
         if (buttonA == null || buttonB == null || buttonX == null || buttonY == null) {
             return;
         }
 
-        FrameLayout actionButtonCluster = overlayView.findViewById(R.id.action_button_cluster);
         if (layout == TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE) {
-            setViewSize(actionButtonCluster, 200, 170);
-            configureFaceButton(buttonA, 70, 70, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 20, 0, 0, 20);
-            configureFaceButton(buttonB, 46, 46, Gravity.BOTTOM | Gravity.START, 30, 0, 0, 20);
-            configureFaceButton(buttonX, 46, 46, Gravity.TOP | Gravity.END, 0, 37, 0, 0);
-            configureFaceButton(buttonY, 46, 46, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 15, 0, 0);
+            final int w = 200, h = 170; // the old box size for this layout
+            configureFaceButton(buttonA, w, h, 70, 70, ALIGN_CENTER, ALIGN_END, 20, 0, 0, 20);
+            configureFaceButton(buttonB, w, h, 46, 46, ALIGN_START, ALIGN_END, 30, 0, 0, 20);
+            configureFaceButton(buttonX, w, h, 46, 46, ALIGN_END, ALIGN_START, 0, 37, 0, 0);
+            configureFaceButton(buttonY, w, h, 46, 46, ALIGN_CENTER, ALIGN_START, 0, 15, 0, 0);
         } else if (layout == TOUCH_FACE_BUTTON_LAYOUT_BAYX) {
-            setViewSize(actionButtonCluster, 132, 132);
-            configureFaceButton(buttonA, 44, 44, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0);
-            configureFaceButton(buttonB, 44, 44, Gravity.CENTER_VERTICAL | Gravity.END, 0, 0, 0, 0);
-            configureFaceButton(buttonX, 44, 44, Gravity.CENTER_VERTICAL | Gravity.START, 0, 0, 0, 0);
-            configureFaceButton(buttonY, 44, 44, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0);
+            final int w = 132, h = 132;
+            configureFaceButton(buttonA, w, h, 44, 44, ALIGN_CENTER, ALIGN_END, 0, 0, 0, 0);
+            configureFaceButton(buttonB, w, h, 44, 44, ALIGN_END, ALIGN_CENTER, 0, 0, 0, 0);
+            configureFaceButton(buttonX, w, h, 44, 44, ALIGN_START, ALIGN_CENTER, 0, 0, 0, 0);
+            configureFaceButton(buttonY, w, h, 44, 44, ALIGN_CENTER, ALIGN_START, 0, 0, 0, 0);
         } else {
-            setViewSize(actionButtonCluster, 132, 132);
-            configureFaceButton(buttonB, 44, 44, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0);
-            configureFaceButton(buttonA, 44, 44, Gravity.CENTER_VERTICAL | Gravity.END, 0, 0, 0, 0);
-            configureFaceButton(buttonY, 44, 44, Gravity.CENTER_VERTICAL | Gravity.START, 0, 0, 0, 0);
-            configureFaceButton(buttonX, 44, 44, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0);
+            final int w = 132, h = 132;
+            configureFaceButton(buttonB, w, h, 44, 44, ALIGN_CENTER, ALIGN_END, 0, 0, 0, 0);
+            configureFaceButton(buttonA, w, h, 44, 44, ALIGN_END, ALIGN_CENTER, 0, 0, 0, 0);
+            configureFaceButton(buttonY, w, h, 44, 44, ALIGN_START, ALIGN_CENTER, 0, 0, 0, 0);
+            configureFaceButton(buttonX, w, h, 44, 44, ALIGN_CENTER, ALIGN_START, 0, 0, 0, 0);
         }
 
         // Layout selection only moves the buttons. A button displaying a letter must
@@ -1628,18 +1642,29 @@ public class MainActivity extends SDLActivity{
         addTouchListener(buttonY, ControllerButtons.BUTTON_Y);
     }
 
-    private void configureFaceButton(Button button, int widthDp, int heightDp, int gravity,
-                                     int marginStartDp, int marginTopDp,
+    // boxW/boxH: size of the old box for this layout. hAlign/vAlign + margins describe where the button was in it.
+    private void configureFaceButton(Button button, int boxW, int boxH, int widthDp, int heightDp,
+                                     int hAlign, int vAlign, int marginStartDp, int marginTopDp,
                                      int marginEndDp, int marginBottomDp) {
+        float left;
+        if (hAlign == ALIGN_START) left = marginStartDp;
+        else if (hAlign == ALIGN_END) left = boxW - widthDp - marginEndDp;
+        else left = (boxW - widthDp) / 2f + (marginStartDp - marginEndDp) / 2f;
+        float top;
+        if (vAlign == ALIGN_START) top = marginTopDp;
+        else if (vAlign == ALIGN_END) top = boxH - heightDp - marginBottomDp;
+        else top = (boxH - heightDp) / 2f + (marginTopDp - marginBottomDp) / 2f;
+
+        float fromRightDp = FACE_BOX_MARGIN_END_DP + (boxW - (left + widthDp));
+        float fromBottomDp = FACE_BOX_MARGIN_BOTTOM_DP + (boxH - (top + heightDp));
+
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) button.getLayoutParams();
         params.width = dpToPixels(widthDp);
         params.height = dpToPixels(heightDp);
-        params.gravity = gravity;
-        int marginStart = dpToPixels(marginStartDp);
-        int marginEnd = dpToPixels(marginEndDp);
-        params.setMargins(marginStart, dpToPixels(marginTopDp), marginEnd, dpToPixels(marginBottomDp));
-        params.setMarginStart(marginStart);
-        params.setMarginEnd(marginEnd);
+        params.gravity = Gravity.BOTTOM | Gravity.END;
+        params.setMargins(0, 0, dpToPixels(fromRightDp), dpToPixels(fromBottomDp));
+        params.setMarginStart(0);
+        params.setMarginEnd(dpToPixels(fromRightDp));
         button.setLayoutParams(params);
     }
 
@@ -1914,6 +1939,34 @@ public class MainActivity extends SDLActivity{
         });
     }
 
+    // Z Hold: tap once to keep Z pressed, tap again to let go.
+    private void addZHoldToggleListener(Button button) {
+        if (touchEditMode || button == null) {
+            return;
+        }
+        button.setOnTouchListener(null);
+        button.setOnClickListener(v -> setZHold(!zHoldOn));
+        refreshZHoldVisual();
+    }
+
+    private void setZHold(boolean on) {
+        zHoldOn = on;
+        setButton(ControllerButtons.AXIS_LT, on);
+        refreshZHoldVisual();
+    }
+
+    private void refreshZHoldVisual() {
+        if (buttonZHold == null) return;
+        buttonZHold.setText(zHoldOn ? "Z ON" : "Z Hold");
+        if (buttonZHold.getBackground() != null) {
+            if (zHoldOn) {
+                buttonZHold.getBackground().setColorFilter(0xAAFFD84A, PorterDuff.Mode.SRC_ATOP);
+            } else {
+                buttonZHold.getBackground().clearColorFilter();
+            }
+        }
+    }
+
     private void addJumpTouchListener(Button button) {
         if (touchEditMode || button == null) {
             return;
@@ -1952,6 +2005,7 @@ public class MainActivity extends SDLActivity{
                     case MotionEvent.ACTION_DOWN:
                         lastRawX = event.getRawX();
                         lastRawY = event.getRawY();
+
                         setButton(buttonNum, true);
                         if (navDir >= 0) nativeMenuNavKey(navDir, true);
                         setTouchButtonPressed(button, true);
@@ -1975,12 +2029,12 @@ public class MainActivity extends SDLActivity{
                         return true;
                     }
                     case MotionEvent.ACTION_UP:
-                        setButton(buttonNum, false);
+                        if (!(buttonNum == ControllerButtons.AXIS_LT && zHoldOn)) setButton(buttonNum, false);
                         if (navDir >= 0) nativeMenuNavKey(navDir, false);
                         setTouchButtonPressed(button, false);
                         return true;
                     case MotionEvent.ACTION_CANCEL:
-                        setButton(buttonNum, false);
+                        if (!(buttonNum == ControllerButtons.AXIS_LT && zHoldOn)) setButton(buttonNum, false);
                         if (navDir >= 0) nativeMenuNavKey(navDir, false);
                         setTouchButtonPressed(button, false);
                         return true;

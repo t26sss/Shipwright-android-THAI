@@ -95,18 +95,17 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     }
     sCUpPrev = cUp;
 
-    if (!ItemSelectEnabled()) {
-        return;
-    }
-    const int slot = sSelectedItem.load();
-    if (slot < 0 || slot > 6) {
-        return;
-    }
-    static const u16 cButtons[7] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP, BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT };
-    OSContPad* pads[] = { &input->cur, &input->prev, &input->press, &input->rel };
-    for (OSContPad* pad : pads) {
-        if (pad->button & BTN_A) {
-            pad->button = (pad->button & ~BTN_A) | cButtons[slot];
+    if (ItemSelectEnabled()) {
+        const int slot = sSelectedItem.load();
+        if (slot >= 0 && slot <= 6) {
+            static const u16 cButtons[7] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
+                                             BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT };
+            OSContPad* pads[] = { &input->cur, &input->prev, &input->press, &input->rel };
+            for (OSContPad* pad : pads) {
+                if (pad->button & BTN_A) {
+                    pad->button = (pad->button & ~BTN_A) | cButtons[slot];
+                }
+            }
         }
     }
 }
