@@ -24,11 +24,11 @@
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/static_data.h"
 #include "soh/Enhancements/randomizer/randomizer_entrance_tracker.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include <z64.h>
 #include "variables.h"
-#include "soh/SohGui/ThaiText.h"
 extern PlayState* gPlayState;
 }
 

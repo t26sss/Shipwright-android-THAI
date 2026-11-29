@@ -8,6 +8,7 @@
 #include <libultraship/controller/controldeck/ControlDeck.h>
 #include <ship/Context.h>
 #include "soh/Enhancements/randomizer/randomizer.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include <z64.h>
@@ -21,7 +22,6 @@ extern PlayState* gPlayState;
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "entrance.h"
 #include "soh/SohGui/UIWidgets.hpp"
-#include "soh/SohGui/ThaiText.h"
 
 using namespace UIWidgets;
 

@@ -12,11 +12,11 @@
 #include "soh/ShipUtils.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "variables.h"
 #include "ThaiText.h"
-#include "soh/SohGui/ThaiText.h"
 }
 
 namespace SohGui {

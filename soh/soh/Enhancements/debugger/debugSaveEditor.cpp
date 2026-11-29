@@ -19,6 +19,7 @@
 #include "soh/SohGui/UIWidgets.hpp"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SaveManager.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include <soh_assets.h>
@@ -27,7 +28,6 @@ extern "C" {
 #include "functions.h"
 #include "macros.h"
 #include "message_data_static.h"
-#include "soh/SohGui/ThaiText.h"
 extern PlayState* gPlayState;
 }
 

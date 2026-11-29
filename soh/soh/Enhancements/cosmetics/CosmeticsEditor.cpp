@@ -15,6 +15,7 @@
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "z64.h"
@@ -49,7 +50,6 @@ extern "C" {
 #include "textures/nintendo_rogo_static/nintendo_rogo_static.h"
 #include "objects/object_gi_rabit_mask/object_gi_rabit_mask.h"
 #include "overlays/ovl_Magic_Wind/ovl_Magic_Wind.h"
-#include "soh/SohGui/ThaiText.h"
 
 extern SaveContext gSaveContext;
 extern PlayState* gPlayState;

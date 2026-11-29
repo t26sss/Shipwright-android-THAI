@@ -32,13 +32,13 @@
 #include "item_location.h"
 #include "randomizer_check_objects.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "overlays/actors/ovl_En_GirlA/z_en_girla.h"
 #include "z64item.h"
 #include "variables.h"
 #include "macros.h"
-#include "soh/SohGui/ThaiText.h"
 extern PlayState* gPlayState;
 }
 

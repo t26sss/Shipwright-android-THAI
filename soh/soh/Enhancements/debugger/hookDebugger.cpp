@@ -4,6 +4,7 @@
 #include "soh/SohGui/UIWidgets.hpp"
 #include "soh/OTRGlobals.h"
 #include <string>
+#include "soh/SohGui/ThaiText.h"
 
 static std::map<const char*, std::map<HOOK_ID, HookInfo>*> hookData;
 
@@ -135,7 +136,6 @@ void HookDebuggerWindow::InitElement() {
 #define DEFINE_HOOK(name, _) hookData.insert({ #name, GameInteractor::Instance->GetHookData<GameInteractor::name>() });
 
 #include "../game-interactor/GameInteractor_HookTable.h"
-#include "soh/SohGui/ThaiText.h"
 
 #undef DEFINE_HOOK
 }
