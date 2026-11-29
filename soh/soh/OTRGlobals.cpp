@@ -1987,6 +1987,16 @@ std::map<std::string, SoundFontSample*> cachedCustomSFs;
 
 ImFont* OTRGlobals::CreateFontWithSize(float size, std::string fontPath, bool isJapaneseFont) {
     auto mImGuiIo = &ImGui::GetIO();
+    // SHARP: the Android menu is drawn at FontGlobalScale ~2x. Rasterise at kSharp x the size and shrink
+    // ImFont::Scale by the same factor, so the atlas glyphs are not stretched (blurry) when drawn.
+    float kSharp = 1.0f;
+#ifdef __ANDROID__
+    if (!isJapaneseFont && !fontPath.empty()) {
+        kSharp = 2.0f;
+    }
+#endif
+    const float logicalSize = size;
+    size *= kSharp;
     ImFont* font;
     if (fontPath == "") {
         ImFontConfig fontCfg = ImFontConfig();
@@ -2014,7 +2024,7 @@ ImFont* OTRGlobals::CreateFontWithSize(float size, std::string fontPath, bool is
             // Intentionally leaked: ImGui keeps pointing at the font data until the atlas is destroyed.
             static auto* sThaiFontData = new std::shared_ptr<Ship::Font>();
             if (*sThaiFontData == nullptr) {
-                const std::string thaiPath = "fonts/THSarabunNew.ttf";
+                const std::string thaiPath = "fonts/THSarabunNew-Bold.ttf";
                 auto thaiInit = std::make_shared<Ship::ResourceInitData>();
                 thaiInit->Format = RESOURCE_FORMAT_BINARY;
                 thaiInit->Type = static_cast<uint32_t>(RESOURCE_TYPE_FONT);
@@ -2025,7 +2035,7 @@ ImFont* OTRGlobals::CreateFontWithSize(float size, std::string fontPath, bool is
             }
             if (*sThaiFontData != nullptr) {
                 // TH Sarabun New has a small x-height, so draw it larger than the Latin font next to it.
-                constexpr float kThaiFontScale = 1.3f;
+                constexpr float kThaiFontScale = 1.45f;
                 static const ImWchar sThaiRanges[] = { 0x0E00, 0x0E7F, 0 };
                 ImFontConfig thaiConf;
                 thaiConf.MergeMode = true;
@@ -2046,6 +2056,8 @@ ImFont* OTRGlobals::CreateFontWithSize(float size, std::string fontPath, bool is
     iconsConfig.GlyphMinAdvanceX = iconFontSize;
     mImGuiIo->Fonts->AddFontFromMemoryCompressedBase85TTF(fontawesome_compressed_data_base85, iconFontSize,
                                                           &iconsConfig, sIconsRanges);
+    (void)logicalSize;
+    font->Scale = 1.0f / kSharp;
     return font;
 }
 
