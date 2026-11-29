@@ -86,7 +86,7 @@ public class MainActivity extends SDLActivity{
     private static final int TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE = 2;
     private static final String SUPPORT_FILES_VERSION_MARKER = ".android_support_files_version";
     // Bump only for support archive/layout changes. Extractor YAML is content-versioned separately.
-    private static final String SUPPORT_FILES_VERSION = "soh-9.3.1-torch-support-2-thai6";
+    private static final String SUPPORT_FILES_VERSION = "soh-9.3.1-torch-support-2-thai2";
     private AlertDialog dataRootMigrationDialog;
     private AlertDialog setupProgressDialog;
 
@@ -980,10 +980,15 @@ public class MainActivity extends SDLActivity{
         final String name;
         final View[] moved;    // views whose translation is changed together
         final View[] targets;  // views that receive the drag touch listener
-        MoveGroup(String name, View[] moved, View[] targets) {
+        final boolean hideable; // can be shown / hidden from the "show or hide buttons" list
+        MoveGroup(String name, View[] moved, View[] targets, boolean hideable) {
             this.name = name;
             this.moved = moved;
             this.targets = targets;
+            this.hideable = hideable;
+        }
+        MoveGroup(String name, View[] moved, View[] targets) {
+            this(name, moved, targets, false);
         }
     }
     private final List<MoveGroup> moveGroups = new ArrayList<>();
@@ -994,8 +999,11 @@ public class MainActivity extends SDLActivity{
 
     private static String groupLabel(String name) {
         switch (name) {
-            case "face": return "ปุ่ม A / B / X / Y";
-            case "dpad": return "ปุ่มลูกศร (D-pad)";
+            case "a": return "ปุ่ม A";
+            case "b": return "ปุ่ม B";
+            case "x": return "ปุ่ม X";
+            case "y": return "ปุ่ม Y";
+            case "dpad": return "ปุ่มลูกศร (D-pad) ทั้งชุด";
             case "lb": return "ปุ่ม L";
             case "rb": return "ปุ่ม R";
             case "zl": return "ปุ่ม ZL";
@@ -1271,6 +1279,12 @@ public class MainActivity extends SDLActivity{
         });
     }
 
+    public void openTouchVisibilityEditorFromNative() {
+        runOnUiThread(() -> {
+            if (overlayView != null) showButtonVisibilityDialog();
+        });
+    }
+
     public void resetTouchLayoutFromNative() {
         runOnUiThread(() -> {
             if (overlayView != null) resetButtonPositions();
@@ -1278,31 +1292,55 @@ public class MainActivity extends SDLActivity{
     }
 
 
+    private void addHideableGroup(String name, View... views) {
+        moveGroups.add(new MoveGroup(name, views, views, true));
+    }
+
     private void buildMoveGroups() {
         moveGroups.clear();
-        View cluster = overlayView.findViewById(R.id.action_button_cluster);
         View cross = overlayView.findViewById(R.id.imageView);
-        moveGroups.add(new MoveGroup("face", new View[]{cluster},
-                new View[]{cluster, buttonA, buttonB, buttonX, buttonY}));
-        View[] dpad = new View[]{buttonDpadUp, buttonDpadDown, buttonDpadLeft, buttonDpadRight, cross};
-        moveGroups.add(new MoveGroup("dpad", dpad, dpad));
-        moveGroups.add(new MoveGroup("lb", new View[]{buttonLB}, new View[]{buttonLB}));
-        moveGroups.add(new MoveGroup("rb", new View[]{buttonRB}, new View[]{buttonRB}));
-        moveGroups.add(new MoveGroup("zl", new View[]{buttonZL}, new View[]{buttonZL}));
-        moveGroups.add(new MoveGroup("zr", new View[]{buttonZR}, new View[]{buttonZR}));
-        moveGroups.add(new MoveGroup("start", new View[]{buttonStart}, new View[]{buttonStart}));
-        moveGroups.add(new MoveGroup("back", new View[]{buttonBack}, new View[]{buttonBack}));
-        moveGroups.add(new MoveGroup("jump", new View[]{buttonJump}, new View[]{buttonJump}));
-        moveGroups.add(new MoveGroup("roll", new View[]{buttonRoll}, new View[]{buttonRoll}));
-        moveGroups.add(new MoveGroup("run", new View[]{buttonRun}, new View[]{buttonRun}));
-        moveGroups.add(new MoveGroup("navi", new View[]{buttonNavi}, new View[]{buttonNavi}));
-        moveGroups.add(new MoveGroup("itemL", new View[]{itemSlots[0]}, new View[]{itemSlots[0]}));
-        moveGroups.add(new MoveGroup("itemD", new View[]{itemSlots[1]}, new View[]{itemSlots[1]}));
-        moveGroups.add(new MoveGroup("itemR", new View[]{itemSlots[2]}, new View[]{itemSlots[2]}));
-        moveGroups.add(new MoveGroup("itemDU", new View[]{itemSlots[3]}, new View[]{itemSlots[3]}));
-        moveGroups.add(new MoveGroup("itemDD", new View[]{itemSlots[4]}, new View[]{itemSlots[4]}));
-        moveGroups.add(new MoveGroup("itemDL", new View[]{itemSlots[5]}, new View[]{itemSlots[5]}));
-        moveGroups.add(new MoveGroup("itemDR", new View[]{itemSlots[6]}, new View[]{itemSlots[6]}));
+        // Every button on its own...
+        addHideableGroup("a", buttonA);
+        addHideableGroup("b", buttonB);
+        addHideableGroup("x", buttonX);
+        addHideableGroup("y", buttonY);
+        // ...except the D-pad, which stays one set (4 buttons + the cross).
+        addHideableGroup("dpad", buttonDpadUp, buttonDpadDown, buttonDpadLeft, buttonDpadRight, cross);
+        addHideableGroup("lb", buttonLB);
+        addHideableGroup("rb", buttonRB);
+        addHideableGroup("zl", buttonZL);
+        addHideableGroup("zr", buttonZR);
+        addHideableGroup("start", buttonStart);
+        addHideableGroup("back", buttonBack);
+        addHideableGroup("jump", buttonJump);
+        addHideableGroup("roll", buttonRoll);
+        addHideableGroup("run", buttonRun);
+        addHideableGroup("navi", buttonNavi);
+        // Tap areas over the HUD item icons (shown by their own setting, so not in the show/hide list).
+        String[] slotNames = {"itemL", "itemD", "itemR", "itemDU", "itemDD", "itemDL", "itemDR"};
+        for (int i = 0; i < slotNames.length; i++) {
+            moveGroups.add(new MoveGroup(slotNames[i], new View[]{itemSlots[i]}, new View[]{itemSlots[i]}));
+        }
+        migrateOldLayoutPrefs();
+    }
+
+    // Older versions moved / scaled A, B, X and Y together ("face"). Give each button that same offset once.
+    private void migrateOldLayoutPrefs() {
+        if (preferences.getBoolean("touchLayoutV2", false)) {
+            return;
+        }
+        SharedPreferences.Editor ed = preferences.edit();
+        if (preferences.contains("touchPos_face_x") || preferences.contains("touchScale_face")) {
+            float x = preferences.getFloat("touchPos_face_x", 0f);
+            float y = preferences.getFloat("touchPos_face_y", 0f);
+            float sc = preferences.getFloat("touchScale_face", 1f);
+            for (String n : new String[]{"a", "b", "x", "y"}) {
+                ed.putFloat("touchPos_" + n + "_x", x).putFloat("touchPos_" + n + "_y", y);
+                ed.putFloat("touchScale_" + n, sc);
+            }
+            ed.remove("touchPos_face_x").remove("touchPos_face_y").remove("touchScale_face");
+        }
+        ed.putBoolean("touchLayoutV2", true).apply();
     }
 
     private void applySavedButtonPositions() {
@@ -1314,12 +1352,60 @@ public class MainActivity extends SDLActivity{
                 v.setTranslationY(ty);
             }
         }
+        applyButtonVisibility();
+    }
+
+    // ---------------- Show / hide each button ----------------
+
+    private final Map<View, Float> viewBaseAlpha = new HashMap<>();
+
+    // Hidden buttons are invisible (and cannot be touched) while playing; in the layout editor they are shown
+    // dimmed so they can still be moved and shown again.
+    private void applyButtonVisibility() {
+        for (MoveGroup g : moveGroups) {
+            if (!g.hideable) continue;
+            boolean visible = preferences.getBoolean("touchVis_" + g.name, true);
+            for (View v : g.moved) {
+                if (v == null) continue;
+                if (!viewBaseAlpha.containsKey(v)) viewBaseAlpha.put(v, v.getAlpha());
+                float base = viewBaseAlpha.get(v);
+                v.setVisibility(visible || touchEditMode ? View.VISIBLE : View.INVISIBLE);
+                v.setAlpha(!visible && touchEditMode ? base * 0.35f : base);
+            }
+        }
+    }
+
+    private void showButtonVisibilityDialog() {
+        final List<MoveGroup> list = new ArrayList<>();
+        for (MoveGroup g : moveGroups) {
+            if (g.hideable) list.add(g);
+        }
+        final String[] names = new String[list.size()];
+        final boolean[] checked = new boolean[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            names[i] = groupLabel(list.get(i).name);
+            checked[i] = preferences.getBoolean("touchVis_" + list.get(i).name, true);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("แสดง / ซ่อนปุ่ม (ติ๊ก = แสดง)")
+                .setMultiChoiceItems(names, checked, (d, which, isChecked) -> {
+                    preferences.edit().putBoolean("touchVis_" + list.get(which).name, isChecked).apply();
+                    applyButtonVisibility();
+                })
+                .setPositiveButton("เสร็จสิ้น", null)
+                .setNeutralButton("แสดงทั้งหมด", (d, w) -> {
+                    SharedPreferences.Editor ed = preferences.edit();
+                    for (MoveGroup g : list) ed.remove("touchVis_" + g.name);
+                    ed.apply();
+                    applyButtonVisibility();
+                })
+                .show();
     }
 
     private void showTouchLayoutDialog() {
         String[] items = touchEditMode
-                ? new String[]{"บันทึกและออกจากโหมดแก้ไข", "ปรับขนาดปุ่ม", "รีเซ็ตตำแหน่งและขนาดทั้งหมด"}
-                : new String[]{"แก้ไขตำแหน่งปุ่ม (ลากปุ่มเพื่อย้าย)", "ปรับขนาดปุ่ม", "รีเซ็ตตำแหน่งและขนาดทั้งหมด"};
+                ? new String[]{"บันทึกและออกจากโหมดแก้ไข", "ปรับขนาดปุ่ม", "แสดง / ซ่อนปุ่ม", "รีเซ็ตทั้งหมด (ตำแหน่ง ขนาด การแสดง)"}
+                : new String[]{"แก้ไขตำแหน่งปุ่ม (ลากปุ่มเพื่อย้าย)", "ปรับขนาดปุ่ม", "แสดง / ซ่อนปุ่ม", "รีเซ็ตทั้งหมด (ตำแหน่ง ขนาด การแสดง)"};
         new AlertDialog.Builder(this)
                 .setTitle("ปุ่มควบคุมบนหน้าจอ")
                 .setItems(items, (d, which) -> {
@@ -1327,6 +1413,8 @@ public class MainActivity extends SDLActivity{
                         if (touchEditMode) exitTouchEditMode(); else enterTouchEditMode();
                     } else if (which == 1) {
                         showScaleGroupPicker();
+                    } else if (which == 2) {
+                        showButtonVisibilityDialog();
                     } else {
                         resetButtonPositions();
                     }
@@ -1416,6 +1504,7 @@ public class MainActivity extends SDLActivity{
             }
         });
 
+        applyButtonVisibility();
         refreshItemSlotVisuals();
         syncItemSlotsWithSetting();
         Toast.makeText(this, "โหมดแก้ไข: ลากปุ่มเพื่อย้าย • แตะปุ่มรูปตาเพื่อบันทึกและออก",
@@ -1425,6 +1514,7 @@ public class MainActivity extends SDLActivity{
     private void exitTouchEditMode() {
         touchEditMode = false;
         leftJoystick.setOnTouchListener(null);
+        applyButtonVisibility();
         refreshItemSlotVisuals();
         syncItemSlotsWithSetting();
         attachGameTouchListeners();
@@ -1449,11 +1539,12 @@ public class MainActivity extends SDLActivity{
             ed.remove("touchPos_" + g.name + "_x").remove("touchPos_" + g.name + "_y");
         }
         for (MoveGroup g : moveGroups) {
-            ed.remove("touchScale_" + g.name);
+            ed.remove("touchScale_" + g.name).remove("touchVis_" + g.name);
         }
         ed.remove(PREF_STICK_X).remove(PREF_STICK_Y).remove(PREF_STICK_SCALE).apply();
         applySavedButtonPositions();
         applyAllScales();
+        applyButtonVisibility();
         if (!Float.isNaN(leftStickDefaultX)) {
             leftStickFixedX = leftStickDefaultX;
             leftStickFixedY = leftStickDefaultY;

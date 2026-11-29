@@ -34,11 +34,6 @@ static std::map<int32_t, const char*> imguiScaleOptions = {
     { 3, T("X-Large") },
 };
 
-static const std::map<int32_t, const char*> uiLanguageOptions = {
-    { 0, "English" },
-    { 1, "ไทย (Thai)" },
-};
-
 static const std::map<int32_t, const char*> menuThemeOptions = {
     { UIWidgets::Colors::Red, T("Red") },
     { UIWidgets::Colors::DarkRed, T("Dark Red") },
@@ -251,13 +246,6 @@ void SohMenu::AddMenuSettings() {
 
     // General - Settings
     AddWidget(path, T("Menu Settings"), WIDGET_SEPARATOR_TEXT);
-    AddWidget(path, "Menu Language / ภาษาเมนู", WIDGET_CVAR_COMBOBOX)
-        .CVar("gSettings.UILanguage")
-        .RaceDisable(false)
-        .Options(ComboboxOptions()
-                     .Tooltip("Restart the game to apply the new language.\nต้องเปิดเกมใหม่เพื่อเปลี่ยนภาษาเมนู")
-                     .ComboMap(uiLanguageOptions)
-                     .DefaultIndex(0));
     AddWidget(path, T("Menu Theme"), WIDGET_CVAR_COMBOBOX)
         .CVar(CVAR_SETTING("Menu.Theme"))
         .RaceDisable(false)
@@ -682,6 +670,10 @@ void SohMenu::AddMenuSettings() {
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) { CallAndroidActivityVoid("openTouchSizeEditorFromNative"); })
         .Options(ButtonOptions().Tooltip(T("Choose a touch button or the stick and change its size (50%-200%).")));
+    AddWidget(path, T("Show/Hide Touch Buttons"), WIDGET_BUTTON)
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { CallAndroidActivityVoid("openTouchVisibilityEditorFromNative"); })
+        .Options(ButtonOptions().Tooltip(T("Choose which touch buttons are shown. The D-pad is one set.")));
     AddWidget(path, T("Reset Touch Layout"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) { CallAndroidActivityVoid("resetTouchLayoutFromNative"); })
