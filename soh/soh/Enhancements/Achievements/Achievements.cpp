@@ -8,9 +8,12 @@
 // - Achievements without a detection rule yet are still listed (locked) and can't be unlocked.
 
 #include "Achievements.h"
-#include "soh/SohGui/ThaiText.h"
 
 #include <algorithm>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
 #include <cfloat>
 #include <ctime>
 #include <string>
@@ -55,14 +58,6 @@ struct Def {
     const char* descTH;
     int points;
 };
-
-// Shown in the language chosen in Settings > General > Menu Language (restart to apply).
-static const char* Name(const Def& d) {
-    return SohGui::ThaiEnabledRef() ? d.nameTH : d.nameEN;
-}
-static const char* Desc(const Def& d) {
-    return SohGui::ThaiEnabledRef() ? d.descTH : d.descEN;
-}
 
 static const std::vector<Def>& GetDefs() {
     static const std::vector<Def> defs = {
@@ -290,6 +285,193 @@ static ImTextureID GetIcon(const Def& d, bool unlocked) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Flag watcher (debug helper)
+// Shows, on screen, every save/scene flag that changes while you play. Do the thing an achievement
+// needs (in the debug menu / by playing), screenshot the log, and the right flag can be read off it.
+// Enable it in the Achievements window ("Flag watcher").
+// ---------------------------------------------------------------------------------------------
+
+struct FlagLogEntry {
+    std::string text;
+    double time;
+};
+static std::vector<FlagLogEntry> sFlagLog;
+static std::mutex sFlagLogMutex;
+static bool sWatcherOn = false;
+static int sLogScene = 0;
+
+static void FlagLog(const char* fmt, ...) {
+    char msg[128];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, args);
+    va_end(args);
+
+    char line[160];
+    snprintf(line, sizeof(line), "[S%02X] %s", sLogScene, msg);
+    std::lock_guard<std::mutex> lock(sFlagLogMutex);
+    sFlagLog.push_back({ line, ImGui::GetTime() });
+    if (sFlagLog.size() > 80) {
+        sFlagLog.erase(sFlagLog.begin());
+    }
+}
+
+static void ClearFlagLog() {
+    std::lock_guard<std::mutex> lock(sFlagLogMutex);
+    sFlagLog.clear();
+}
+
+struct FlagSnapshot {
+    bool valid;
+    int scene;
+    u16 eventChkInf[14];
+    u16 itemGetInf[4];
+    u16 infTable[30];
+    u16 eventInf[4];
+    s32 highScores[7];
+    u8 items[24];
+    u32 questItems;
+    u32 upgrades;
+    u16 equipment;
+    s16 healthCapacity;
+    s32 gsTokens;
+    u32 swch;
+    u32 chest;
+    u32 clear;
+    u32 collect;
+};
+
+static void DiffBits16(const char* label, const u16* before, const u16* after, int count) {
+    for (int i = 0; i < count; i++) {
+        u16 diff = before[i] ^ after[i];
+        for (int b = 0; diff != 0 && b < 16; b++) {
+            if (diff & (1 << b)) {
+                FlagLog("%s 0x%02X %s", label, i * 16 + b, ((after[i] >> b) & 1) ? "SET" : "CLEAR");
+            }
+        }
+    }
+}
+
+static void DiffBits32(const char* label, u32 before, u32 after) {
+    u32 diff = before ^ after;
+    for (int b = 0; diff != 0 && b < 32; b++) {
+        if (diff & (1u << b)) {
+            FlagLog("%s 0x%02X %s", label, b, ((after >> b) & 1) ? "SET" : "CLEAR");
+        }
+    }
+}
+
+static void UpdateFlagWatcher() {
+    static FlagSnapshot prev = {};
+    static int frameCounter = 0;
+    if (++frameCounter >= 30) {
+        frameCounter = 0;
+        sWatcherOn = CVarGetInteger("gAchievements.FlagWatcher", 0) != 0;
+    }
+    if (!sWatcherOn || !InGame()) {
+        prev.valid = false;
+        return;
+    }
+
+    FlagSnapshot cur = {};
+    cur.scene = gPlayState->sceneNum;
+    memcpy(cur.eventChkInf, gSaveContext.eventChkInf, sizeof(cur.eventChkInf));
+    memcpy(cur.itemGetInf, gSaveContext.itemGetInf, sizeof(cur.itemGetInf));
+    memcpy(cur.infTable, gSaveContext.infTable, sizeof(cur.infTable));
+    memcpy(cur.eventInf, gSaveContext.eventInf, sizeof(cur.eventInf));
+    memcpy(cur.highScores, gSaveContext.highScores, sizeof(cur.highScores));
+    memcpy(cur.items, gSaveContext.inventory.items, sizeof(cur.items));
+    cur.questItems = gSaveContext.inventory.questItems;
+    cur.upgrades = gSaveContext.inventory.upgrades;
+    cur.equipment = gSaveContext.inventory.equipment;
+    cur.healthCapacity = gSaveContext.healthCapacity;
+    cur.gsTokens = gSaveContext.inventory.gsTokens;
+    cur.swch = gPlayState->actorCtx.flags.swch;
+    cur.chest = gPlayState->actorCtx.flags.chest;
+    cur.clear = gPlayState->actorCtx.flags.clear;
+    cur.collect = gPlayState->actorCtx.flags.collect;
+
+    sLogScene = cur.scene;
+    if (prev.valid) {
+        DiffBits16("EventChkInf", prev.eventChkInf, cur.eventChkInf, 14);
+        DiffBits16("ItemGetInf", prev.itemGetInf, cur.itemGetInf, 4);
+        DiffBits16("InfTable", prev.infTable, cur.infTable, 30);
+        DiffBits16("EventInf", prev.eventInf, cur.eventInf, 4);
+        for (int i = 0; i < 7; i++) {
+            if (prev.highScores[i] != cur.highScores[i]) {
+                FlagLog("HighScore[%d] %d -> %d", i, (int)prev.highScores[i], (int)cur.highScores[i]);
+            }
+        }
+        for (int i = 0; i < 24; i++) {
+            if (prev.items[i] != cur.items[i]) {
+                FlagLog("Item slot %d: 0x%02X -> 0x%02X", i, prev.items[i], cur.items[i]);
+            }
+        }
+        DiffBits32("QuestItem", prev.questItems, cur.questItems);
+        if (prev.upgrades != cur.upgrades) {
+            FlagLog("Upgrades 0x%08X -> 0x%08X", (unsigned)prev.upgrades, (unsigned)cur.upgrades);
+        }
+        if (prev.equipment != cur.equipment) {
+            FlagLog("OwnedEquip 0x%04X -> 0x%04X", prev.equipment, cur.equipment);
+        }
+        if (prev.healthCapacity != cur.healthCapacity) {
+            FlagLog("HealthCapacity %d -> %d", prev.healthCapacity, cur.healthCapacity);
+        }
+        if (prev.gsTokens != cur.gsTokens) {
+            FlagLog("GSTokens %d -> %d", (int)prev.gsTokens, (int)cur.gsTokens);
+        }
+        if (prev.scene != cur.scene) {
+            FlagLog("Entered scene 0x%02X", cur.scene);
+        } else {
+            DiffBits32("Scene swch", prev.swch, cur.swch);
+            DiffBits32("Scene chest", prev.chest, cur.chest);
+            DiffBits32("Scene clear", prev.clear, cur.clear);
+            DiffBits32("Scene collect", prev.collect, cur.collect);
+        }
+    }
+    prev = cur;
+    prev.valid = true;
+}
+
+static void DrawFlagWatcherOverlay() {
+    if (!sWatcherOn) {
+        return;
+    }
+    std::vector<std::string> lines;
+    {
+        std::lock_guard<std::mutex> lock(sFlagLogMutex);
+        double now = ImGui::GetTime();
+        for (auto it = sFlagLog.rbegin(); it != sFlagLog.rend() && lines.size() < 14; ++it) {
+            if (now - it->time < 45.0) {
+                lines.push_back(it->text);
+            }
+        }
+    }
+    if (lines.empty()) {
+        return;
+    }
+
+    auto vp = ImGui::GetMainViewport();
+    ImFont* font = ImGui::GetFont();
+    const float size = ImGui::GetFontSize() * 0.8f;
+    const float lineH = size + 2.0f;
+    const float x = vp->Pos.x + vp->Size.x * 0.17f;
+    const float y = vp->Pos.y + vp->Size.y * 0.14f;
+    float w = 0.0f;
+    for (const auto& l : lines) {
+        w = std::max(w, font->CalcTextSizeA(size, FLT_MAX, 0.0f, l.c_str()).x);
+    }
+
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    dl->AddRectFilled(ImVec2(x - 4, y - 4), ImVec2(x + w + 4, y + lines.size() * lineH + 4), IM_COL32(0, 0, 0, 170),
+                      4.0f);
+    for (size_t i = 0; i < lines.size(); i++) {
+        dl->AddText(font, size, ImVec2(x, y + i * lineH), i == 0 ? IM_COL32(255, 220, 80, 255) : IM_COL32_WHITE,
+                    lines[i].c_str());
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Window (list of all achievements)
 // ---------------------------------------------------------------------------------------------
 
@@ -311,9 +493,20 @@ void Window::DrawElement() {
         }
     }
 
-    ImGui::Text(SohGui::T("%d / %d  (%d / %d pts)"), earned, total, earnedPts, totalPts);
+    ImGui::Text("%d / %d  (%d / %d pts)", earned, total, earnedPts, totalPts);
     ImGui::ProgressBar(total ? static_cast<float>(earned) / total : 0.0f, ImVec2(-1, 0));
-    ImGui::TextDisabled(SohGui::T("Detection implemented for %d of %d achievements"), supported, total);
+    ImGui::TextDisabled("Detection implemented for %d of %d achievements", supported, total);
+    bool watcher = CVarGetInteger("gAchievements.FlagWatcher", 0) != 0;
+    if (ImGui::Checkbox("Flag watcher (debug: show changed flags on screen)", &watcher)) {
+        CVarSetInteger("gAchievements.FlagWatcher", watcher ? 1 : 0);
+        Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+    }
+    if (watcher) {
+        ImGui::SameLine();
+        if (ImGui::Button("Clear log")) {
+            ClearFlagLog();
+        }
+    }
 
     static bool sHideLocked = false;
     static bool sOnlySupported = false;
@@ -336,32 +529,33 @@ void Window::DrawElement() {
         ImGui::SameLine();
         ImGui::BeginGroup();
         ImVec4 titleColor = unlocked ? ImVec4(1.0f, 0.8f, 0.2f, 1.0f) : ImVec4(0.7f, 0.7f, 0.7f, 1.0f);
-        ImGui::TextColored(titleColor, "%s (%d)", Name(d), d.points);
-        ImGui::TextWrapped("%s", Desc(d));
+        ImGui::TextColored(titleColor, "%s (%d)", d.nameTH, d.points);
+        ImGui::TextWrapped("%s", d.descTH);
+        ImGui::TextDisabled("%s", d.nameEN);
         if (unlocked) {
             time_t t = static_cast<time_t>(CVarGetInteger(CvarName(d.num).c_str(), 0));
             char buf[32] = "";
             std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", std::localtime(&t));
             ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s", buf);
         } else if (!supportedNow) {
-            ImGui::TextDisabled("%s", SohGui::T("(not detectable yet)"));
+            ImGui::TextDisabled("(not detectable yet)");
         }
         ImGui::EndGroup();
         ImGui::Separator();
         ImGui::PopID();
     }
 
-    if (ImGui::Button(SohGui::T("Reset all achievements"))) {
+    if (ImGui::Button("Reset all achievements")) {
         ImGui::OpenPopup("ResetAchievementsConfirm");
     }
     if (ImGui::BeginPopupModal("ResetAchievementsConfirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("%s", SohGui::T("Really reset every achievement?"));
-        if (ImGui::Button(SohGui::T("Yes"))) {
+        ImGui::Text("Really reset every achievement?");
+        if (ImGui::Button("Yes")) {
             ResetAll();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(SohGui::T("Cancel"))) {
+        if (ImGui::Button("Cancel")) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -373,6 +567,8 @@ void Window::DrawElement() {
 // ---------------------------------------------------------------------------------------------
 
 void ToastWindow::Draw() {
+    DrawFlagWatcherOverlay();
+
     if (sToastQueue.empty()) {
         return;
     }
@@ -416,18 +612,18 @@ void ToastWindow::Draw() {
     const float screenMargin = unit * 1.0f;
 
     char title[160];
-    snprintf(title, sizeof(title), "%s (%d)", Name(*def), def->points);
+    snprintf(title, sizeof(title), "%s (%d)", def->nameTH, def->points);
     const char* legend = "ปลดล็อคความสำเร็จ";
 
     const ImVec2 legendSz = font->CalcTextSizeA(legendSize, FLT_MAX, 0.0f, legend);
     const ImVec2 titleSz = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title);
-    const ImVec2 descFull = font->CalcTextSizeA(descSize, FLT_MAX, 0.0f, Desc(*def));
+    const ImVec2 descFull = font->CalcTextSizeA(descSize, FLT_MAX, 0.0f, def->descTH);
 
     const float textLeft = pad + iconSize + pad;
     const float maxCardW = std::min(vp->Size.x * 0.85f, unit * 48.0f);
     float textW = std::max({ unit * 14.0f, titleSz.x, std::min(descFull.x, unit * 26.0f) });
     textW = std::min(textW, maxCardW - textLeft - pad);
-    const ImVec2 descSz = font->CalcTextSizeA(descSize, FLT_MAX, textW, Desc(*def));
+    const ImVec2 descSz = font->CalcTextSizeA(descSize, FLT_MAX, textW, def->descTH);
 
     const float cardW = textLeft + textW + pad;
     const float textTop = legendSize * 0.6f + pad * 0.4f;
@@ -487,7 +683,7 @@ void ToastWindow::Draw() {
     const float tx = p0.x + textLeft;
     const float ty = p0.y + textTop;
     dl->AddText(font, titleSize, ImVec2(tx, ty), col(1.0f, 1.0f, 1.0f, 1.0f), title);
-    dl->AddText(font, descSize, ImVec2(tx, ty + titleSz.y + gap), col(0.8f, 0.8f, 0.8f, 1.0f), Desc(*def), nullptr,
+    dl->AddText(font, descSize, ImVec2(tx, ty + titleSz.y + gap), col(0.8f, 0.8f, 0.8f, 1.0f), def->descTH, nullptr,
                 textW);
 
     ImGui::End();
@@ -608,6 +804,7 @@ static int sLastBombCount = 0;
 
 static void PollAchievements() {
     TrackBossFight();
+    UpdateFlagWatcher();
 
     static int frameCounter = 0;
     if (!InGame()) {
