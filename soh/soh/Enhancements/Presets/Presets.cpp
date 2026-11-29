@@ -20,6 +20,7 @@
 #include "soh/Enhancements/randomizer/settings.h"
 #include "soh/ShipInit.hpp"
 #include "soh/config/ConfigUpdaters.h"
+#include "soh/SohGui/ThaiText.h"
 
 namespace fs = std::filesystem;
 
@@ -271,10 +272,10 @@ void DrawPresetSelector(std::vector<PresetSection> includeSections, std::string 
             }
         }
     }
-    ImGui::Text("Presets");
+    ImGui::Text("%s", SohGui::T("Presets"));
     if (includedPresets.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, UIWidgets::ColorValues.at(UIWidgets::Colors::Orange));
-        ImGui::Text("No presets with rando options. Make some in Settings -> Presets");
+        ImGui::Text("%s", SohGui::T("No presets with rando options. Make some in Settings -> Presets"));
         ImGui::PopStyleColor();
         return;
     }
@@ -437,7 +438,7 @@ void DrawEditPresetPopup() {
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR).Padding({ 6.0f, 6.0f }));
     }
     if (UIWidgets::Button(
-            "Save", UIWidgets::ButtonOptions({ { .disabled = (nameExists || noneSelected || newPresetName.empty()),
+            SohGui::T("Save"), UIWidgets::ButtonOptions({ { .disabled = (nameExists || noneSelected || newPresetName.empty()),
                                                  .disabledTooltip = disabledTooltip } })
                         .Padding({ 6.0f, 6.0f })
                         .Color(THEME_COLOR))) {
@@ -515,7 +516,7 @@ void DrawEditPresetPopup() {
 
 void PresetsCustomWidget(WidgetInfo& info) {
     ImGui::PushFont(OTRGlobals::Instance->fontMonoLarger);
-    if (UIWidgets::Button("New Preset", UIWidgets::ButtonOptions(
+    if (UIWidgets::Button(SohGui::T("New Preset"), UIWidgets::ButtonOptions(
                                             { { .disabled = (CVarGetInteger(CVAR_SETTING("DisableChanges"), 0) != 0),
                                                 .disabledTooltip = "Disabled because of race lockout" } })
                                             .Size(UIWidgets::Sizes::Inline)
@@ -533,20 +534,20 @@ void PresetsCustomWidget(WidgetInfo& info) {
         DrawEditPresetPopup();
     }
     ImGui::SameLine();
-    UIWidgets::CVarCheckbox("Hide built-in presets", CVAR_GENERAL("HideBuiltInPresets"),
+    UIWidgets::CVarCheckbox(SohGui::T("Hide built-in presets"), CVAR_GENERAL("HideBuiltInPresets"),
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR));
     bool hideBuiltIn = CVarGetInteger(CVAR_GENERAL("HideBuiltInPresets"), 0);
     UIWidgets::PushStyleTabs(THEME_COLOR);
     if (ImGui::BeginTable("PresetWidgetTable", PRESET_SECTION_MAX + 4)) {
-        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthFixed, 400);
+        ImGui::TableSetupColumn(SohGui::T("Name"), ImGuiTableColumnFlags_WidthFixed, 400);
         for (int i = PRESET_SECTION_SETTINGS; i < PRESET_SECTION_MAX; i++) {
             ImGui::TableSetupColumn(blockInfo[i].names[0].c_str());
         }
-        ImGui::TableSetupColumn("Apply", ImGuiTableColumnFlags_WidthFixed,
+        ImGui::TableSetupColumn(SohGui::T("Apply"), ImGuiTableColumnFlags_WidthFixed,
                                 ImGui::CalcTextSize("Apply").x + ImGui::GetStyle().FramePadding.x * 2);
-        ImGui::TableSetupColumn("Edit", ImGuiTableColumnFlags_WidthFixed,
+        ImGui::TableSetupColumn(SohGui::T("Edit"), ImGuiTableColumnFlags_WidthFixed,
                                 ImGui::CalcTextSize("Edit").x + ImGui::GetStyle().FramePadding.x * 2);
-        ImGui::TableSetupColumn("Delete", ImGuiTableColumnFlags_WidthFixed,
+        ImGui::TableSetupColumn(SohGui::T("Delete"), ImGuiTableColumnFlags_WidthFixed,
                                 ImGui::CalcTextSize("Delete").x + ImGui::GetStyle().FramePadding.x * 2);
         BlankButton();
         ImGui::TableNextRow();
@@ -562,7 +563,7 @@ void PresetsCustomWidget(WidgetInfo& info) {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            ImGui::Text("No presets found.");
+            ImGui::Text("%s", SohGui::T("No presets found."));
             ImGui::EndTable();
             UIWidgets::PopStyleTabs();
             ImGui::PopFont();

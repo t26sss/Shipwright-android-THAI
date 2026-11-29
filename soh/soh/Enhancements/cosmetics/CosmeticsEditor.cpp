@@ -49,6 +49,7 @@ extern "C" {
 #include "textures/nintendo_rogo_static/nintendo_rogo_static.h"
 #include "objects/object_gi_rabit_mask/object_gi_rabit_mask.h"
 #include "overlays/ovl_Magic_Wind/ovl_Magic_Wind.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern SaveContext gSaveContext;
 extern PlayState* gPlayState;
@@ -478,7 +479,7 @@ void SetMarginAll(const char* ButtonName, bool SetActivated, const char* tooltip
 }
 
 void ResetPositionAll() {
-    if (UIWidgets::Button("Reset all positions",
+    if (UIWidgets::Button(SohGui::T("Reset all positions"),
                           UIWidgets::ButtonOptions()
                               .Size(ImVec2(200.0f, 0.0f))
                               .Color(THEME_COLOR)
@@ -1506,27 +1507,27 @@ void DrawUseMarginsSlider(const std::string ElementName, const std::string CvarN
 
 void DrawPositionsRadioBoxes(const std::string CvarName, bool NoAnchorEnabled = true) {
     std::string CvarLabel = CvarName + ".PosType";
-    UIWidgets::CVarRadioButton("Original position", CvarLabel.c_str(), 0,
+    UIWidgets::CVarRadioButton(SohGui::T("Original position"), CvarLabel.c_str(), 0,
                                UIWidgets::RadioButtonsOptions()
                                    .Color(THEME_COLOR)
                                    .Tooltip("This will use original intended elements position"));
-    UIWidgets::CVarRadioButton("Anchor to the left", CvarLabel.c_str(), 1,
+    UIWidgets::CVarRadioButton(SohGui::T("Anchor to the left"), CvarLabel.c_str(), 1,
                                UIWidgets::RadioButtonsOptions()
                                    .Color(THEME_COLOR)
                                    .Tooltip("This will make your elements follow the left side of your game window"));
-    UIWidgets::CVarRadioButton("Anchor to the right", CvarLabel.c_str(), 2,
+    UIWidgets::CVarRadioButton(SohGui::T("Anchor to the right"), CvarLabel.c_str(), 2,
                                UIWidgets::RadioButtonsOptions()
                                    .Color(THEME_COLOR)
                                    .Tooltip("This will make your elements follow the right side of your game window"));
     if (NoAnchorEnabled) {
         UIWidgets::CVarRadioButton(
-            "No anchors", CvarLabel.c_str(), 3,
+            SohGui::T("No anchors"), CvarLabel.c_str(), 3,
             UIWidgets::RadioButtonsOptions()
                 .Color(THEME_COLOR)
                 .Tooltip("This will make your elements to not follow any side\nBetter used for center elements"));
     }
     UIWidgets::CVarRadioButton(
-        "Hidden", CvarLabel.c_str(), 4,
+        SohGui::T("Hidden"), CvarLabel.c_str(), 4,
         UIWidgets::RadioButtonsOptions().Color(THEME_COLOR).Tooltip("This will make your elements hidden"));
 }
 
@@ -1535,7 +1536,7 @@ void DrawPositionSlider(const std::string CvarName, int MinY, int MaxY, int MinX
     std::string PosYCvar = CvarName + ".PosY";
     std::string InvisibleLabelX = "##" + PosXCvar;
     std::string InvisibleLabelY = "##" + PosYCvar;
-    UIWidgets::CVarSliderInt("Up <-> Down : %d", PosYCvar.c_str(),
+    UIWidgets::CVarSliderInt(SohGui::T("Up <-> Down : %d"), PosYCvar.c_str(),
                              UIWidgets::IntSliderOptions()
                                  .Min(MinY)
                                  .Max(MaxY)
@@ -1543,7 +1544,7 @@ void DrawPositionSlider(const std::string CvarName, int MinY, int MaxY, int MinX
                                  .Size(ImVec2(300.0f, 0.0f))
                                  .Color(THEME_COLOR)
                                  .Tooltip("This slider is used to move Up and Down your elements."));
-    UIWidgets::CVarSliderInt("Left <-> Right : %d", PosXCvar.c_str(),
+    UIWidgets::CVarSliderInt(SohGui::T("Left <-> Right : %d"), PosXCvar.c_str(),
                              UIWidgets::IntSliderOptions()
                                  .Min(MinX)
                                  .Max(MaxX)
@@ -1623,29 +1624,29 @@ void C_Button_Dropdown(const char* Header_Title, const char* Table_ID, const cha
 
 void Draw_Placements() {
     UIWidgets::PushStyleHeader(THEME_COLOR);
-    ImGui::SeparatorText("General Margins Settings");
-    UIWidgets::CVarSliderInt("Top: %dpx", CVAR_COSMETIC("HUD.Margin.T"),
+    ImGui::SeparatorText(SohGui::T("General Margins Settings"));
+    UIWidgets::CVarSliderInt(SohGui::T("Top: %dpx"), CVAR_COSMETIC("HUD.Margin.T"),
                              UIWidgets::IntSliderOptions()
                                  .Min(static_cast<s16>(ImGui::GetWindowViewport()->Size.y / 2) * -1)
                                  .Max(25)
                                  .DefaultValue(0)
                                  .Size(ImVec2(300.0f, 0.0f))
                                  .Color(THEME_COLOR));
-    UIWidgets::CVarSliderInt("Left: %dpx", CVAR_COSMETIC("HUD.Margin.L"),
+    UIWidgets::CVarSliderInt(SohGui::T("Left: %dpx"), CVAR_COSMETIC("HUD.Margin.L"),
                              UIWidgets::IntSliderOptions()
                                  .Min(-25)
                                  .Max(static_cast<s16>(ImGui::GetWindowViewport()->Size.x))
                                  .DefaultValue(0)
                                  .Size(ImVec2(300.0f, 0.0f))
                                  .Color(THEME_COLOR));
-    UIWidgets::CVarSliderInt("Right: %dpx", CVAR_COSMETIC("HUD.Margin.R"),
+    UIWidgets::CVarSliderInt(SohGui::T("Right: %dpx"), CVAR_COSMETIC("HUD.Margin.R"),
                              UIWidgets::IntSliderOptions()
                                  .Min(static_cast<s16>(ImGui::GetWindowViewport()->Size.x) * -1)
                                  .Max(25)
                                  .DefaultValue(0)
                                  .Size(ImVec2(300.0f, 0.0f))
                                  .Color(THEME_COLOR));
-    UIWidgets::CVarSliderInt("Bottom: %dpx", CVAR_COSMETIC("HUD.Margin.B"),
+    UIWidgets::CVarSliderInt(SohGui::T("Bottom: %dpx"), CVAR_COSMETIC("HUD.Margin.B"),
                              UIWidgets::IntSliderOptions()
                                  .Min(static_cast<s16>(ImGui::GetWindowViewport()->Size.y / 2) * -1)
                                  .Max(25)
@@ -1660,9 +1661,9 @@ void Draw_Placements() {
     ImGui::SameLine();
     ResetPositionAll();
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
-    if (ImGui::CollapsingHeader("Hearts count position")) {
+    if (ImGui::CollapsingHeader(SohGui::T("Hearts count position"))) {
         if (ImGui::BeginTable("tableHeartsCounts", 1, FlagsTable)) {
-            ImGui::TableSetupColumn("Hearts counts settings", FlagsCell, TablesCellsWidth);
+            ImGui::TableSetupColumn(SohGui::T("Hearts counts settings"), FlagsCell, TablesCellsWidth);
             Table_InitHeader(false);
             DrawUseMarginsSlider("Hearts counts", CVAR_COSMETIC("HUD.Hearts"));
             DrawPositionsRadioBoxes(CVAR_COSMETIC("HUD.HeartsCount"));
@@ -1671,7 +1672,7 @@ void Draw_Placements() {
                                static_cast<s16>(ImGui::GetWindowViewport()->Size.x));
             DrawScaleSlider(CVAR_COSMETIC("HUD.HeartsCount"), 0.7f);
             UIWidgets::CVarSliderInt(
-                "Heart line length : %d", CVAR_COSMETIC("HUD.Hearts.LineLength"),
+                SohGui::T("Heart line length : %d"), CVAR_COSMETIC("HUD.Hearts.LineLength"),
                 UIWidgets::IntSliderOptions()
                     .Min(0)
                     .Max(20)
@@ -1682,14 +1683,14 @@ void Draw_Placements() {
             ImGui::EndTable();
         }
     }
-    if (ImGui::CollapsingHeader("Magic Meter position")) {
+    if (ImGui::CollapsingHeader(SohGui::T("Magic Meter position"))) {
         if (ImGui::BeginTable("tablemmpos", 1, FlagsTable)) {
-            ImGui::TableSetupColumn("Magic meter settings", FlagsCell, TablesCellsWidth);
+            ImGui::TableSetupColumn(SohGui::T("Magic meter settings"), FlagsCell, TablesCellsWidth);
             Table_InitHeader(false);
             DrawUseMarginsSlider("Magic meter", CVAR_COSMETIC("HUD.MagicBar"));
             DrawPositionsRadioBoxes(CVAR_COSMETIC("HUD.MagicBar"));
             UIWidgets::CVarRadioButton(
-                "Anchor to life bar", CVAR_COSMETIC("HUD.MagicBar.PosType"), 5,
+                SohGui::T("Anchor to life bar"), CVAR_COSMETIC("HUD.MagicBar.PosType"), 5,
                 UIWidgets::RadioButtonsOptions()
                     .Color(THEME_COLOR)
                     .Tooltip("This will make your elements follow the bottom of the life meter"));
@@ -1701,9 +1702,9 @@ void Draw_Placements() {
         }
     }
     if (CVarGetInteger(CVAR_ENHANCEMENT("VisualAgony"), 0) &&
-        ImGui::CollapsingHeader("Visual stone of agony position")) {
+        ImGui::CollapsingHeader(SohGui::T("Visual stone of agony position"))) {
         if (ImGui::BeginTable("tabledvisualstoneofagony", 1, FlagsTable)) {
-            ImGui::TableSetupColumn("Visual stone of agony settings", FlagsCell, TablesCellsWidth);
+            ImGui::TableSetupColumn(SohGui::T("Visual stone of agony settings"), FlagsCell, TablesCellsWidth);
             Table_InitHeader(false);
             DrawUseMarginsSlider("Visual stone of agony", CVAR_COSMETIC("HUD.VisualSoA"));
             DrawPositionsRadioBoxes(CVAR_COSMETIC("HUD.VisualSoA"));
@@ -1737,9 +1738,9 @@ void Draw_Placements() {
                       CVAR_COSMETIC("HUD.CLeftButton"), CVAR_COSMETIC("HUD.CLeftButton.PosType"), 0.87f);
     C_Button_Dropdown("C Button Right position", "tablecrbtn", "C Button Right settings", "C Button Right",
                       CVAR_COSMETIC("HUD.CRightButton"), CVAR_COSMETIC("HUD.CRightButton.PosType"), 0.87f);
-    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) && ImGui::CollapsingHeader("DPad items position")) {
+    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) && ImGui::CollapsingHeader(SohGui::T("DPad items position"))) {
         if (ImGui::BeginTable("tabledpaditems", 1, FlagsTable)) {
-            ImGui::TableSetupColumn("DPad items settings", FlagsCell, TablesCellsWidth);
+            ImGui::TableSetupColumn(SohGui::T("DPad items settings"), FlagsCell, TablesCellsWidth);
             Table_InitHeader(false);
             DrawUseMarginsSlider("DPad items", CVAR_COSMETIC("HUD.Dpad"));
             DrawPositionsRadioBoxes(CVAR_COSMETIC("HUD.Dpad"));
@@ -1789,28 +1790,28 @@ void Draw_Placements() {
                         "In-game Gameplay Timer", CVAR_COSMETIC("HUD.IGT"), 0,
                         static_cast<int>(ImGui::GetWindowViewport()->Size.y / 2), -50,
                         static_cast<int>(ImGui::GetWindowViewport()->Size.x / 2) + 10, 1.0f);
-    if (ImGui::CollapsingHeader("Enemy Health Bar position")) {
+    if (ImGui::CollapsingHeader(SohGui::T("Enemy Health Bar position"))) {
         if (ImGui::BeginTable("enemyhealthbar", 1, FlagsTable)) {
-            ImGui::TableSetupColumn("Enemy Health Bar settings", FlagsCell, TablesCellsWidth);
+            ImGui::TableSetupColumn(SohGui::T("Enemy Health Bar settings"), FlagsCell, TablesCellsWidth);
             Table_InitHeader(false);
             std::string posTypeCVar = CVAR_COSMETIC("HUD.EnemyHealthBar.PosType");
             UIWidgets::CVarRadioButton(
-                "Anchor to Enemy", CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_ACTOR,
+                SohGui::T("Anchor to Enemy"), CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_ACTOR,
                 UIWidgets::RadioButtonsOptions().Color(THEME_COLOR).Tooltip("This will use enemy on screen position"));
             UIWidgets::CVarRadioButton(
-                "Anchor to the top", CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_TOP,
+                SohGui::T("Anchor to the top"), CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_TOP,
                 UIWidgets::RadioButtonsOptions()
                     .Color(THEME_COLOR)
                     .Tooltip("This will make your elements follow the top edge of your game window"));
             UIWidgets::CVarRadioButton(
-                "Anchor to the bottom", CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_BOTTOM,
+                SohGui::T("Anchor to the bottom"), CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_BOTTOM,
                 UIWidgets::RadioButtonsOptions()
                     .Color(THEME_COLOR)
                     .Tooltip("This will make your elements follow the bottom edge of your game window"));
             DrawPositionSlider(CVAR_COSMETIC("HUD.EnemyHealthBar."), -SCREEN_HEIGHT, SCREEN_HEIGHT,
                                -static_cast<int>(ImGui::GetWindowViewport()->Size.x / 2),
                                static_cast<int>(ImGui::GetWindowViewport()->Size.x / 2));
-            if (UIWidgets::CVarSliderInt("Health Bar Width: %d", CVAR_COSMETIC("HUD.EnemyHealthBar.Width.Value"),
+            if (UIWidgets::CVarSliderInt(SohGui::T("Health Bar Width: %d"), CVAR_COSMETIC("HUD.EnemyHealthBar.Width.Value"),
                                          UIWidgets::IntSliderOptions()
                                              .Min(32)
                                              .Max(128)
@@ -1822,7 +1823,7 @@ void Draw_Placements() {
             }
             ImGui::SameLine();
             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (ImGui::CalcTextSize("g").y * 2));
-            if (UIWidgets::Button("Reset##EnemyHealthBarWidth",
+            if (UIWidgets::Button(SohGui::T("Reset##EnemyHealthBarWidth"),
                                   UIWidgets::ButtonOptions().Size(ImVec2(80, 36)).Padding(ImVec2(5.0f, 0.0f)))) {
                 CVarClear(CVAR_COSMETIC("HUD.EnemyHealthBar.Width.Value"));
                 CVarClear(CVAR_COSMETIC("HUD.EnemyHealthBar.Width.Changed"));
@@ -1856,14 +1857,14 @@ void DrawSillyTab() {
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
     UIWidgets::CVarCheckbox(
-        "Let It Snow", CVAR_GENERAL("LetItSnow"),
+        SohGui::T("Let It Snow"), CVAR_GENERAL("LetItSnow"),
         UIWidgets::CheckboxOptions()
             .Color(THEME_COLOR)
             .Tooltip("Makes snow fall for December holidays.\nWill reset on restart outside of December 23-25."));
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    if (UIWidgets::CVarSliderFloat("Link Body Size", CVAR_COSMETIC("Link.BodySize.Value"),
+    if (UIWidgets::CVarSliderFloat(SohGui::T("Link Body Size"), CVAR_COSMETIC("Link.BodySize.Value"),
                                    UIWidgets::FloatSliderOptions()
                                        .Format("%.3f")
                                        .Min(0.001f)
@@ -1876,7 +1877,7 @@ void DrawSillyTab() {
     }
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (ImGui::CalcTextSize("g").y * 2));
-    if (UIWidgets::Button("Reset##Link_BodySize",
+    if (UIWidgets::Button(SohGui::T("Reset##Link_BodySize"),
                           UIWidgets::ButtonOptions().Size(ImVec2(80, 36)).Padding(ImVec2(5.0f, 0.0f)))) {
         CVarClear(CVAR_COSMETIC("Link.BodySize.Value"));
         CVarClear(CVAR_COSMETIC("Link.BodySize.Changed"));
@@ -1889,7 +1890,7 @@ void DrawSillyTab() {
     }
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
-    if (UIWidgets::CVarSliderFloat("Link Head Scale", CVAR_COSMETIC("Link.HeadScale.Value"),
+    if (UIWidgets::CVarSliderFloat(SohGui::T("Link Head Scale"), CVAR_COSMETIC("Link.HeadScale.Value"),
                                    UIWidgets::FloatSliderOptions()
                                        .Format("%.1fx")
                                        .Min(0.1f)
@@ -1904,7 +1905,7 @@ void DrawSillyTab() {
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    if (UIWidgets::CVarSliderFloat("Link Sword Scale", CVAR_COSMETIC("Link.SwordScale.Value"),
+    if (UIWidgets::CVarSliderFloat(SohGui::T("Link Sword Scale"), CVAR_COSMETIC("Link.SwordScale.Value"),
                                    UIWidgets::FloatSliderOptions()
                                        .Format("%.1fx")
                                        .Min(0.1f)
@@ -1919,7 +1920,7 @@ void DrawSillyTab() {
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    UIWidgets::CVarSliderFloat("Bunny Hood Length", CVAR_COSMETIC("BunnyHood.EarLength"),
+    UIWidgets::CVarSliderFloat(SohGui::T("Bunny Hood Length"), CVAR_COSMETIC("BunnyHood.EarLength"),
                                UIWidgets::FloatSliderOptions()
                                    .Format("%.0f")
                                    .Min(-300.0f)
@@ -1932,7 +1933,7 @@ void DrawSillyTab() {
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    UIWidgets::CVarSliderFloat("Bunny Hood Spread", CVAR_COSMETIC("BunnyHood.EarSpread"),
+    UIWidgets::CVarSliderFloat(SohGui::T("Bunny Hood Spread"), CVAR_COSMETIC("BunnyHood.EarSpread"),
                                UIWidgets::FloatSliderOptions()
                                    .Format("%.0f")
                                    .Min(-300.0f)
@@ -1950,12 +1951,12 @@ void DrawSillyTab() {
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    UIWidgets::CVarCheckbox("Unfix Goron Spin", CVAR_COSMETIC("UnfixGoronSpin"),
+    UIWidgets::CVarCheckbox(SohGui::T("Unfix Goron Spin"), CVAR_COSMETIC("UnfixGoronSpin"),
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR));
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    UIWidgets::CVarSliderFloat("Fairies Size", CVAR_COSMETIC("Fairies.Size"),
+    UIWidgets::CVarSliderFloat(SohGui::T("Fairies Size"), CVAR_COSMETIC("Fairies.Size"),
                                UIWidgets::FloatSliderOptions()
                                    .Format("%.1fx")
                                    .Min(0.1f)
@@ -1968,7 +1969,7 @@ void DrawSillyTab() {
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    UIWidgets::CVarSliderFloat("N64 Logo Spin Speed", CVAR_COSMETIC("N64Logo.SpinSpeed"),
+    UIWidgets::CVarSliderFloat(SohGui::T("N64 Logo Spin Speed"), CVAR_COSMETIC("N64Logo.SpinSpeed"),
                                UIWidgets::FloatSliderOptions()
                                    .Format("%.1fx")
                                    .Min(0.1f)
@@ -1981,7 +1982,7 @@ void DrawSillyTab() {
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    UIWidgets::CVarSliderFloat("Moon Size", CVAR_COSMETIC("Moon.Size"),
+    UIWidgets::CVarSliderFloat(SohGui::T("Moon Size"), CVAR_COSMETIC("Moon.Size"),
                                UIWidgets::FloatSliderOptions()
                                    .Format("%.1fx")
                                    .Min(0.1f)
@@ -1994,7 +1995,7 @@ void DrawSillyTab() {
 
     UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-    if (UIWidgets::CVarSliderFloat("Kak Windmill Speed", CVAR_COSMETIC("Kak.Windmill_Speed.Value"),
+    if (UIWidgets::CVarSliderFloat(SohGui::T("Kak Windmill Speed"), CVAR_COSMETIC("Kak.Windmill_Speed.Value"),
                                    UIWidgets::FloatSliderOptions()
                                        .Format("%.0f")
                                        .Min(100.0f)
@@ -2104,7 +2105,7 @@ void RandomizeColor(CosmeticOption& cosmeticOption, bool manual = true) {
 }
 
 void DrawCosmeticRow(CosmeticOption& cosmeticOption) {
-    if (UIWidgets::CVarColorPicker(cosmeticOption.label.c_str(), cosmeticOption.cvar, cosmeticOption.defaultColor,
+    if (UIWidgets::CVarColorPicker(SohGui::T(cosmeticOption.label.c_str()), cosmeticOption.cvar, cosmeticOption.defaultColor,
                                    cosmeticOption.supportsAlpha, 0, THEME_COLOR)) {
         CVarSetInteger((cosmeticOption.rainbowCvar), 0);
         CVarSetInteger((cosmeticOption.changedCvar), 1);
@@ -2115,7 +2116,7 @@ void DrawCosmeticRow(CosmeticOption& cosmeticOption) {
     // the longest option name
     ImGui::SameLine((ImGui::CalcTextSize("Message Light Blue (None No Shadow)").x * 1.0f) + 60.0f);
     if (UIWidgets::Button(
-            ("Random##" + cosmeticOption.label).c_str(),
+            (std::string(SohGui::T("Random")) + "##" + cosmeticOption.label).c_str(),
             UIWidgets::ButtonOptions().Size(ImVec2(80, 31)).Padding(ImVec2(2.0f, 0.0f)).Color(THEME_COLOR))) {
         RandomizeColor(cosmeticOption);
         ApplyOrResetCustomGfxPatches();
@@ -2123,7 +2124,7 @@ void DrawCosmeticRow(CosmeticOption& cosmeticOption) {
     }
     if (cosmeticOption.supportsRainbow) {
         ImGui::SameLine();
-        if (UIWidgets::CVarCheckbox(("Rainbow##" + cosmeticOption.label).c_str(), cosmeticOption.rainbowCvar,
+        if (UIWidgets::CVarCheckbox((std::string(SohGui::T("Rainbow")) + "##" + cosmeticOption.label).c_str(), cosmeticOption.rainbowCvar,
                                     UIWidgets::CheckboxOptions().Color(THEME_COLOR))) {
             CVarSetInteger((cosmeticOption.changedCvar), 1);
             ApplySideEffects(cosmeticOption);
@@ -2133,12 +2134,12 @@ void DrawCosmeticRow(CosmeticOption& cosmeticOption) {
     }
     ImGui::SameLine();
 
-    UIWidgets::CVarCheckbox(("Locked##" + cosmeticOption.label).c_str(), cosmeticOption.lockedCvar,
+    UIWidgets::CVarCheckbox((std::string(SohGui::T("Locked")) + "##" + cosmeticOption.label).c_str(), cosmeticOption.lockedCvar,
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR));
 
     if (CVarGetInteger((cosmeticOption.changedCvar), 0)) {
         ImGui::SameLine();
-        if (UIWidgets::Button(("Reset##" + cosmeticOption.label).c_str(),
+        if (UIWidgets::Button((std::string(SohGui::T("Reset")) + "##" + cosmeticOption.label).c_str(),
                               UIWidgets::ButtonOptions().Size(ImVec2(80, 31)).Padding(ImVec2(2.0f, 0.0f)))) {
             ResetColor(cosmeticOption);
             ApplyOrResetCustomGfxPatches();
@@ -2149,11 +2150,11 @@ void DrawCosmeticRow(CosmeticOption& cosmeticOption) {
 
 void DrawCosmeticGroup(CosmeticGroup cosmeticGroup) {
     std::string label = groupLabels.at(cosmeticGroup);
-    ImGui::Text("%s", label.c_str());
+    ImGui::Text("%s", SohGui::T(label.c_str()));
     // the longest option name
     ImGui::SameLine((ImGui::CalcTextSize("Message Light Blue (None No Shadow)").x * 1.0f) + 60.0f);
     if (UIWidgets::Button(
-            ("Random##" + label).c_str(),
+            (std::string(SohGui::T("Random")) + "##" + label).c_str(),
             UIWidgets::ButtonOptions().Size(ImVec2(80, 31)).Padding(ImVec2(2.0f, 0.0f)).Color(THEME_COLOR))) {
         for (auto& [id, cosmeticOption] : cosmeticOptions) {
             if (cosmeticOption.group == cosmeticGroup &&
@@ -2165,7 +2166,7 @@ void DrawCosmeticGroup(CosmeticGroup cosmeticGroup) {
         ApplyOrResetCustomGfxPatches();
     }
     ImGui::SameLine();
-    if (UIWidgets::Button(("Reset##" + label).c_str(),
+    if (UIWidgets::Button((std::string(SohGui::T("Reset")) + "##" + label).c_str(),
                           UIWidgets::ButtonOptions().Size(ImVec2(80, 31)).Padding(ImVec2(2.0f, 0.0f)))) {
         for (auto& [id, cosmeticOption] : cosmeticOptions) {
             if (cosmeticOption.group == cosmeticGroup && !CVarGetInteger(cosmeticOption.lockedCvar, 0)) {
@@ -2265,15 +2266,15 @@ void CosmeticsEditorWindow::ApplyDungeonKeyColors() {
 }
 
 void CosmeticsEditorWindow::DrawElement() {
-    UIWidgets::CVarCombobox("Color Scheme", CVAR_COSMETIC("DefaultColorScheme"), colorSchemes,
+    UIWidgets::CVarCombobox(SohGui::T("Color Scheme"), CVAR_COSMETIC("DefaultColorScheme"), colorSchemes,
                             UIWidgets::ComboboxOptions()
                                 .DefaultIndex(COLORSCHEME_N64)
                                 .Color(THEME_COLOR)
                                 .LabelPosition(UIWidgets::LabelPositions::Near)
                                 .ComponentAlignment(UIWidgets::ComponentAlignments::Right));
-    UIWidgets::CVarCheckbox("Sync Rainbow colors", CVAR_COSMETIC("RainbowSync"),
+    UIWidgets::CVarCheckbox(SohGui::T("Sync Rainbow colors"), CVAR_COSMETIC("RainbowSync"),
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR));
-    UIWidgets::CVarSliderFloat("Rainbow Speed", CVAR_COSMETIC("RainbowSpeed"),
+    UIWidgets::CVarSliderFloat(SohGui::T("Rainbow Speed"), CVAR_COSMETIC("RainbowSpeed"),
                                UIWidgets::FloatSliderOptions()
                                    .Format("%.2f")
                                    .Min(0.01f)
@@ -2283,7 +2284,7 @@ void CosmeticsEditorWindow::DrawElement() {
                                    .Size(ImVec2(300.0f, 0.0f))
                                    .Color(THEME_COLOR));
     UIWidgets::CVarCombobox(
-        "Automatically Randomize All Cosmetics", CVAR_COSMETIC("RandomizeCosmeticsGenModes"), cosmeticsRandomizerModes,
+        SohGui::T("Automatically Randomize All Cosmetics"), CVAR_COSMETIC("RandomizeCosmeticsGenModes"), cosmeticsRandomizerModes,
         UIWidgets::ComboboxOptions()
             .DefaultIndex(RANDOMIZE_OFF)
             .Color(THEME_COLOR)
@@ -2294,7 +2295,7 @@ void CosmeticsEditorWindow::DrawElement() {
                      "- On File Load: Randomizes on File Load.\n"
                      "- On File Load (Seeded): Randomizes on file load based on the current randomizer seed/file."));
     UIWidgets::CVarCheckbox(
-        "Advanced Mode", CVAR_COSMETIC("AdvancedMode"),
+        SohGui::T("Advanced Mode"), CVAR_COSMETIC("AdvancedMode"),
         UIWidgets::CheckboxOptions()
             .Color(THEME_COLOR)
             .Tooltip(
@@ -2303,7 +2304,7 @@ void CosmeticsEditorWindow::DrawElement() {
                 "For example, if you have custom Link model, then the Link's Hair color option will most likely not "
                 "apply."));
     if (CVarGetInteger(CVAR_COSMETIC("AdvancedMode"), 0)) {
-        if (UIWidgets::Button("Lock All Advanced",
+        if (UIWidgets::Button(SohGui::T("Lock All Advanced"),
                               UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
             for (auto& [id, cosmeticOption] : cosmeticOptions) {
                 if (cosmeticOption.advancedOption) {
@@ -2312,7 +2313,7 @@ void CosmeticsEditorWindow::DrawElement() {
             }
         }
         ImGui::SameLine();
-        if (UIWidgets::Button("Unlock All Advanced",
+        if (UIWidgets::Button(SohGui::T("Unlock All Advanced"),
                               UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
             for (auto& [id, cosmeticOption] : cosmeticOptions) {
                 if (cosmeticOption.advancedOption) {
@@ -2322,16 +2323,16 @@ void CosmeticsEditorWindow::DrawElement() {
         }
     }
     ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
-    if (UIWidgets::Button("Randomize All", UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
+    if (UIWidgets::Button(SohGui::T("Randomize All"), UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
         CosmeticsEditor_RandomizeAll();
     }
     ImGui::EndDisabled();
 
     ImGui::SameLine();
-    if (UIWidgets::Button("Reset All", UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
+    if (UIWidgets::Button(SohGui::T("Reset All"), UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
         CosmeticsEditor_ResetAll();
     }
-    if (UIWidgets::Button("Lock All", UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
+    if (UIWidgets::Button(SohGui::T("Lock All"), UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
         for (auto& [id, cosmeticOption] : cosmeticOptions) {
             if (!cosmeticOption.advancedOption || CVarGetInteger(CVAR_COSMETIC("AdvancedMode"), 0)) {
                 CVarSetInteger(cosmeticOption.lockedCvar, 1);
@@ -2339,7 +2340,7 @@ void CosmeticsEditorWindow::DrawElement() {
         }
     }
     ImGui::SameLine();
-    if (UIWidgets::Button("Unlock All", UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
+    if (UIWidgets::Button(SohGui::T("Unlock All"), UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
         for (auto& [id, cosmeticOption] : cosmeticOptions) {
             if (!cosmeticOption.advancedOption || CVarGetInteger(CVAR_COSMETIC("AdvancedMode"), 0)) {
                 CVarSetInteger(cosmeticOption.lockedCvar, 0);
@@ -2348,7 +2349,7 @@ void CosmeticsEditorWindow::DrawElement() {
     }
 
     ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
-    if (UIWidgets::Button("Rainbow All", UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
+    if (UIWidgets::Button(SohGui::T("Rainbow All"), UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
         for (auto& [id, cosmeticOption] : cosmeticOptions) {
             if (!CVarGetInteger(cosmeticOption.lockedCvar, 0) &&
                 (!cosmeticOption.advancedOption || CVarGetInteger(CVAR_COSMETIC("AdvancedMode"), 0))) {
@@ -2360,7 +2361,7 @@ void CosmeticsEditorWindow::DrawElement() {
     ImGui::EndDisabled();
 
     ImGui::SameLine();
-    if (UIWidgets::Button("Un-Rainbow All", UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
+    if (UIWidgets::Button(SohGui::T("Un-Rainbow All"), UIWidgets::ButtonOptions().Size(ImVec2(250.0f, 0.0f)).Color(THEME_COLOR))) {
         for (auto& [id, cosmeticOption] : cosmeticOptions) {
             if (!CVarGetInteger(cosmeticOption.lockedCvar, 0) &&
                 (!cosmeticOption.advancedOption || CVarGetInteger(CVAR_COSMETIC("AdvancedMode"), 0))) {
@@ -2373,7 +2374,7 @@ void CosmeticsEditorWindow::DrawElement() {
 
     UIWidgets::PushStyleTabs(THEME_COLOR);
     if (ImGui::BeginTabBar("CosmeticsContextTabBar", ImGuiTabBarFlags_NoCloseWithMiddleMouseButton)) {
-        if (ImGui::BeginTabItem("Link & Items")) {
+        if (ImGui::BeginTabItem(SohGui::T("Link & Items"))) {
 
             UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
@@ -2386,7 +2387,7 @@ void CosmeticsEditorWindow::DrawElement() {
             ImGui::EndTabItem();
         }
 
-        if (HasCustomCosmetics() && ImGui::BeginTabItem("Mods")) {
+        if (HasCustomCosmetics() && ImGui::BeginTabItem(SohGui::T("Mods"))) {
 
             UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
@@ -2394,12 +2395,12 @@ void CosmeticsEditorWindow::DrawElement() {
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Keys")) {
+        if (ImGui::BeginTabItem(SohGui::T("Keys"))) {
 
             ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
             UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
-            if (UIWidgets::Button("Give all keys dungeon-specific colors",
+            if (UIWidgets::Button(SohGui::T("Give all keys dungeon-specific colors"),
                                   UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
                 ApplyDungeonKeyColors();
             }
@@ -2414,7 +2415,7 @@ void CosmeticsEditorWindow::DrawElement() {
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Effects")) {
+        if (ImGui::BeginTabItem(SohGui::T("Effects"))) {
 
             UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
@@ -2422,7 +2423,7 @@ void CosmeticsEditorWindow::DrawElement() {
             DrawCosmeticGroup(COSMETICS_GROUP_ARROWS);
             DrawCosmeticGroup(COSMETICS_GROUP_SPIN_ATTACK);
             DrawCosmeticGroup(COSMETICS_GROUP_TRAILS);
-            if (UIWidgets::CVarSliderInt("Trails Duration: %d", CVAR_COSMETIC("Trails.Duration.Value"),
+            if (UIWidgets::CVarSliderInt(SohGui::T("Trails Duration: %d"), CVAR_COSMETIC("Trails.Duration.Value"),
                                          UIWidgets::IntSliderOptions()
                                              .Min(2)
                                              .Max(20)
@@ -2433,7 +2434,7 @@ void CosmeticsEditorWindow::DrawElement() {
             }
             ImGui::SameLine();
             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (ImGui::CalcTextSize("g").y * 2));
-            if (UIWidgets::Button("Reset##Trails_Duration",
+            if (UIWidgets::Button(SohGui::T("Reset##Trails_Duration"),
                                   UIWidgets::ButtonOptions().Size(ImVec2(80, 36)).Padding(ImVec2(5.0f, 0.0f)))) {
                 CVarClear(CVAR_COSMETIC("Trails.Duration.Value"));
                 CVarClear(CVAR_COSMETIC("Trails.Duration.Changed"));
@@ -2443,7 +2444,7 @@ void CosmeticsEditorWindow::DrawElement() {
 
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("World & NPCs")) {
+        if (ImGui::BeginTabItem(SohGui::T("World & NPCs"))) {
 
             UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
@@ -2453,11 +2454,11 @@ void CosmeticsEditorWindow::DrawElement() {
             DrawCosmeticGroup(COSMETICS_GROUP_NPC);
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Silly")) {
+        if (ImGui::BeginTabItem(SohGui::T("Silly"))) {
             DrawSillyTab();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("HUD")) {
+        if (ImGui::BeginTabItem(SohGui::T("HUD"))) {
 
             UIWidgets::Separator(true, true, 2.0f, 2.0f);
 
@@ -2466,13 +2467,13 @@ void CosmeticsEditorWindow::DrawElement() {
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("HUD Placement")) {
+        if (ImGui::BeginTabItem(SohGui::T("HUD Placement"))) {
             Draw_Placements();
             ImGui::EndTabItem();
         }
 
         if (CVarGetInteger(CVAR_COSMETIC("AdvancedMode"), 0)) {
-            if (ImGui::BeginTabItem("Pause Menu")) {
+            if (ImGui::BeginTabItem(SohGui::T("Pause Menu"))) {
                 UIWidgets::Separator(true, true, 2.0f, 2.0f);
                 DrawCosmeticGroup(COSMETICS_GROUP_KALEIDO);
                 ImGui::EndTabItem();
@@ -2480,7 +2481,7 @@ void CosmeticsEditorWindow::DrawElement() {
         }
 
         if (CVarGetInteger(CVAR_COSMETIC("AdvancedMode"), 0)) {
-            if (ImGui::BeginTabItem("Message")) {
+            if (ImGui::BeginTabItem(SohGui::T("Message"))) {
                 UIWidgets::Separator(true, true, 2.0f, 2.0f);
                 DrawCosmeticGroup(COSMETICS_GROUP_MESSAGE);
                 ImGui::EndTabItem();

@@ -21,6 +21,7 @@ extern PlayState* gPlayState;
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "entrance.h"
 #include "soh/SohGui/UIWidgets.hpp"
+#include "soh/SohGui/ThaiText.h"
 
 using namespace UIWidgets;
 
@@ -694,7 +695,7 @@ void InitEntranceTrackingData() {
 
 void EntranceTrackerSettingsWindow::DrawElement() {
 
-    ImGui::TextWrapped("The entrance tracker will only track shuffled entrances");
+    ImGui::TextWrapped("%s", SohGui::T("The entrance tracker will only track shuffled entrances"));
     Spacer(0);
 
     ImGui::TableNextColumn();
@@ -731,12 +732,12 @@ void EntranceTrackerSettingsWindow::DrawElement() {
 
     if (ImGui::BeginTable("entranceTrackerSubSettings", 2,
                           ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("column 1", ImGuiTableColumnFlags_WidthStretch, 150.0f);
-        ImGui::TableSetupColumn("column 2", ImGuiTableColumnFlags_WidthStretch, 150.0f);
+        ImGui::TableSetupColumn(SohGui::T("column 1"), ImGuiTableColumnFlags_WidthStretch, 150.0f);
+        ImGui::TableSetupColumn(SohGui::T("column 2"), ImGuiTableColumnFlags_WidthStretch, 150.0f);
 
         ImGui::TableNextColumn();
 
-        ImGui::Text("Sort By");
+        ImGui::Text("%s", SohGui::T("Sort By"));
         CVarRadioButton(
             "To", CVAR_TRACKER_ENTRANCE("SortBy"), 0,
             RadioButtonsOptions().Color(THEME_COLOR).Tooltip("Sort entrances by the original source entrance"));
@@ -744,7 +745,7 @@ void EntranceTrackerSettingsWindow::DrawElement() {
             "From", CVAR_TRACKER_ENTRANCE("SortBy"), 1,
             RadioButtonsOptions().Color(THEME_COLOR).Tooltip("Sort entrances by the overrided destination"));
 
-        ImGui::Text("List Items");
+        ImGui::Text("%s", SohGui::T("List Items"));
         CVarCheckbox("Auto scroll", CVAR_TRACKER_ENTRANCE("AutoScroll"),
                      CheckboxOptions()
                          .Tooltip("Automatically scroll to the first available entrance in the current scene")
@@ -774,13 +775,13 @@ void EntranceTrackerSettingsWindow::DrawElement() {
 
         ImGui::TableNextColumn();
 
-        ImGui::Text("Group By");
+        ImGui::Text("%s", SohGui::T("Group By"));
         CVarRadioButton("Area", CVAR_TRACKER_ENTRANCE("GroupBy"), 0,
                         RadioButtonsOptions().Color(THEME_COLOR).Tooltip("Group entrances by their area"));
         CVarRadioButton("Type", CVAR_TRACKER_ENTRANCE("GroupBy"), 1,
                         RadioButtonsOptions().Color(THEME_COLOR).Tooltip("Group entrances by their entrance type"));
 
-        ImGui::Text("Spoiler Reveal");
+        ImGui::Text("%s", SohGui::T("Spoiler Reveal"));
         ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
         CVarCheckbox("Show Source", CVAR_TRACKER_ENTRANCE("ShowFrom"),
                      CheckboxOptions().Tooltip("Reveal the source for undiscovered entrances").Color(THEME_COLOR));
@@ -791,10 +792,10 @@ void EntranceTrackerSettingsWindow::DrawElement() {
     }
 
     ImGui::SetNextItemOpen(false, ImGuiCond_Once);
-    if (ImGui::TreeNode("Legend")) {
-        ImGui::TextColored(ImColor(COLOR_ORANGE), "Last Entrance");
-        ImGui::TextColored(ImColor(COLOR_GREEN), "Available Entrances");
-        ImGui::TextColored(ImColor(COLOR_GRAY), "Undiscovered Entrances");
+    if (ImGui::TreeNode(SohGui::T("Legend"))) {
+        ImGui::TextColored(ImColor(COLOR_ORANGE), "%s", SohGui::T("Last Entrance"));
+        ImGui::TextColored(ImColor(COLOR_GREEN), "%s", SohGui::T("Available Entrances"));
+        ImGui::TextColored(ImColor(COLOR_GRAY), "%s", SohGui::T("Undiscovered Entrances"));
         ImGui::TreePop();
     }
 }
@@ -845,7 +846,7 @@ void EntranceTrackerWindow::DrawElement() {
             static_cast<TrackerWindowType>(CVarGetInteger(CVAR_TRACKER_ENTRANCE("WindowType"), TRACKER_WINDOW_WINDOW)),
             CVarGetInteger(CVAR_TRACKER_ENTRANCE("Draggable"), 1), ImGuiWindowFlags_NoScrollbar)) {
         if (!GameInteractor::IsSaveLoaded()) {
-            ImGui::Text("Waiting for file load..."); // TODO Language
+            ImGui::Text("%s", SohGui::T("Waiting for file load...")); // TODO Language
             Trackers::EndFloatWindows();
             return;
         }
@@ -1047,7 +1048,7 @@ void EntranceTrackerWindow::DrawElement() {
                     if (!locationSearch.IsActive() && undiscovered > 0) {
                         Spacer(0);
                         ImGui::PushStyleColor(ImGuiCol_Text, COLOR_GRAY);
-                        ImGui::TextWrapped("%d Undiscovered", undiscovered);
+                        ImGui::TextWrapped(SohGui::T("%d Undiscovered"), undiscovered);
                         ImGui::PopStyleColor();
                     }
 

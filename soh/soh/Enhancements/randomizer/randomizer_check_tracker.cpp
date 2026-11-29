@@ -38,6 +38,7 @@ extern "C" {
 #include "z64item.h"
 #include "variables.h"
 #include "macros.h"
+#include "soh/SohGui/ThaiText.h"
 extern PlayState* gPlayState;
 }
 
@@ -1307,7 +1308,7 @@ void CheckTrackerWindow::DrawElement() {
             static_cast<TrackerWindowType>(CVarGetInteger(CVAR_TRACKER_CHECK("WindowType"), TRACKER_WINDOW_WINDOW)),
             CVarGetInteger(CVAR_TRACKER_CHECK("Draggable"), 1), ImGuiWindowFlags_NoScrollbar)) {
         if (!GameInteractor::IsSaveLoaded() || !initialized) {
-            ImGui::Text("Waiting for file load..."); // TODO Language
+            ImGui::Text("%s", SohGui::T("Waiting for file load...")); // TODO Language
             Trackers::EndFloatWindows();
             return;
         }
@@ -1336,7 +1337,7 @@ void CheckTrackerWindow::DrawElement() {
         ImGui::TableNextColumn();
         if (CVarGetInteger(CVAR_TRACKER_CHECK("HiddenItemsToggleVisible"), 1) &&
             UIWidgets::CVarCheckbox(
-                "Show Hidden Items", CVAR_TRACKER_CHECK("ShowHidden"),
+                SohGui::T("Show Hidden Items"), CVAR_TRACKER_CHECK("ShowHidden"),
                 UIWidgets::CheckboxOptions(
                     { { .tooltip =
                             "When active, items will show hidden checks by default when updated to this state." } })
@@ -1347,7 +1348,7 @@ void CheckTrackerWindow::DrawElement() {
         }
         if (enableAvailableChecks && CVarGetInteger(CVAR_TRACKER_CHECK("AvailableChecksToggleVisible"), 1)) {
             if (UIWidgets::CVarCheckbox(
-                    "Only Show Available Checks", CVAR_TRACKER_CHECK("OnlyShowAvailable"),
+                    SohGui::T("Only Show Available Checks"), CVAR_TRACKER_CHECK("OnlyShowAvailable"),
                     UIWidgets::CheckboxOptions({ { .tooltip = "When active, unavailable checks will be hidden." } })
                         .Color(THEME_COLOR))) {
                 doAreaScroll = true;
@@ -1355,7 +1356,7 @@ void CheckTrackerWindow::DrawElement() {
             }
         }
         if (CVarGetInteger(CVAR_TRACKER_CHECK("ExpandCollapseButtonsVisible"), 0)) {
-            if (UIWidgets::Button("Expand All", UIWidgets::ButtonOptions()
+            if (UIWidgets::Button(SohGui::T("Expand All"), UIWidgets::ButtonOptions()
                                                     .Color(THEME_COLOR)
                                                     .Size({ ImGui::GetContentRegionAvail().x / 2 - 6, 0 }))) {
                 optCollapseAll = false;
@@ -1364,7 +1365,7 @@ void CheckTrackerWindow::DrawElement() {
             }
             ImGui::SameLine();
             if (UIWidgets::Button(
-                    "Collapse All",
+                    SohGui::T("Collapse All"),
                     UIWidgets::ButtonOptions().Color(THEME_COLOR).Size({ ImGui::GetContentRegionAvail().x - 6, 0 }))) {
                 optExpandAll = false;
                 optCollapseAll = true;
@@ -1389,7 +1390,7 @@ void CheckTrackerWindow::DrawElement() {
             }
             if (checkSearchText.length() < 1) {
                 ImGui::SameLine(20.0f);
-                ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 0.4f), "Search...");
+                ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 0.4f), "%s", SohGui::T("Search..."));
             }
         }
         UIWidgets::PopStyleCombobox();
@@ -2400,7 +2401,7 @@ void ImGuiDrawTwoColorPickerSection(const char* text, const char* cvarMainName, 
             label += "##Hidden";
             ImGui::PushID(label.c_str());
             UIWidgets::CVarCheckbox(
-                "Hidden", cvarHideName,
+                SohGui::T("Hidden"), cvarHideName,
                 UIWidgets::CheckboxOptions(
                     { { .tooltip = "When active, checks will hide by default when updated to this state. Can "
                                    "be overridden with the \"Show Hidden Items\" option." } })
@@ -2528,8 +2529,8 @@ void CheckTrackerWindow::Draw() {
 void CheckTrackerSettingsWindow::DrawElement() {
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, { 8.0f, 8.0f });
     if (ImGui::BeginTable("CheckTrackerSettingsTable", 2, ImGuiTableFlags_BordersH | ImGuiTableFlags_BordersV)) {
-        ImGui::TableSetupColumn("General settings", ImGuiTableColumnFlags_WidthStretch, 200.0f);
-        ImGui::TableSetupColumn("Section settings", ImGuiTableColumnFlags_WidthStretch, 200.0f);
+        ImGui::TableSetupColumn(SohGui::T("General settings"), ImGuiTableColumnFlags_WidthStretch, 200.0f);
+        ImGui::TableSetupColumn(SohGui::T("Section settings"), ImGuiTableColumnFlags_WidthStretch, 200.0f);
         ImGui::TableHeadersRow();
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
@@ -2537,7 +2538,7 @@ void CheckTrackerSettingsWindow::DrawElement() {
 
         SohGui::GetSohMenu()->MenuDrawItem(windowTypeWidget, THEME_COLOR);
 
-        UIWidgets::CVarSliderFloat("Font Size", CVAR_TRACKER_CHECK("FontSize"),
+        UIWidgets::CVarSliderFloat(SohGui::T("Font Size"), CVAR_TRACKER_CHECK("FontSize"),
                                    UIWidgets::FloatSliderOptions()
                                        .Tooltip("Sets the font size used in the check tracker.")
                                        .Format("%.1f")
@@ -2548,11 +2549,11 @@ void CheckTrackerSettingsWindow::DrawElement() {
                                        .DefaultValue(1.0f));
 
         if (CVarGetInteger(CVAR_TRACKER_CHECK("WindowType"), TRACKER_WINDOW_WINDOW) == TRACKER_WINDOW_FLOATING) {
-            UIWidgets::CVarCheckbox("Enable Dragging", CVAR_TRACKER_CHECK("Draggable"),
+            UIWidgets::CVarCheckbox(SohGui::T("Enable Dragging"), CVAR_TRACKER_CHECK("Draggable"),
                                     UIWidgets::CheckboxOptions().Color(THEME_COLOR));
-            UIWidgets::CVarCheckbox("Only Enable While Paused", CVAR_TRACKER_CHECK("ShowOnlyPaused"),
+            UIWidgets::CVarCheckbox(SohGui::T("Only Enable While Paused"), CVAR_TRACKER_CHECK("ShowOnlyPaused"),
                                     UIWidgets::CheckboxOptions().Color(THEME_COLOR));
-            UIWidgets::CVarCombobox("Display Mode", CVAR_TRACKER_CHECK("DisplayType"), showMode,
+            UIWidgets::CVarCombobox(SohGui::T("Display Mode"), CVAR_TRACKER_CHECK("DisplayType"), showMode,
                                     UIWidgets::ComboboxOptions()
                                         .LabelPosition(UIWidgets::LabelPositions::Far)
                                         .ComponentAlignment(UIWidgets::ComponentAlignments::Right)
@@ -2560,13 +2561,13 @@ void CheckTrackerSettingsWindow::DrawElement() {
                                         .DefaultIndex(0));
             if (CVarGetInteger(CVAR_TRACKER_CHECK("DisplayType"), TRACKER_DISPLAY_ALWAYS) ==
                 TRACKER_DISPLAY_COMBO_BUTTON) {
-                UIWidgets::CVarCombobox("Combo Button 1", CVAR_TRACKER_CHECK("ComboButton1"), buttonStrings,
+                UIWidgets::CVarCombobox(SohGui::T("Combo Button 1"), CVAR_TRACKER_CHECK("ComboButton1"), buttonStrings,
                                         UIWidgets::ComboboxOptions()
                                             .LabelPosition(UIWidgets::LabelPositions::Far)
                                             .ComponentAlignment(UIWidgets::ComponentAlignments::Right)
                                             .Color(THEME_COLOR)
                                             .DefaultIndex(TRACKER_COMBO_BUTTON_L));
-                UIWidgets::CVarCombobox("Combo Button 2", CVAR_TRACKER_CHECK("ComboButton2"), buttonStrings,
+                UIWidgets::CVarCombobox(SohGui::T("Combo Button 2"), CVAR_TRACKER_CHECK("ComboButton2"), buttonStrings,
                                         UIWidgets::ComboboxOptions()
                                             .LabelPosition(UIWidgets::LabelPositions::Far)
                                             .ComponentAlignment(UIWidgets::ComponentAlignments::Right)
@@ -2590,22 +2591,22 @@ void CheckTrackerSettingsWindow::DrawElement() {
 
         // Filtering settings
         UIWidgets::CVarCheckbox(
-            "Filter Empty Areas", CVAR_TRACKER_CHECK("HideFilteredAreas"),
+            SohGui::T("Filter Empty Areas"), CVAR_TRACKER_CHECK("HideFilteredAreas"),
             UIWidgets::CheckboxOptions()
                 .Tooltip("If enabled, will hide area headers that have no locations matching filter")
                 .Color(THEME_COLOR)
                 .DefaultValue(true));
 
-        ImGui::SeparatorText("Tracker Header Visibility");
-        UIWidgets::CVarCheckbox("Hidden Items Toggle", CVAR_TRACKER_CHECK("HiddenItemsToggleVisible"),
+        ImGui::SeparatorText(SohGui::T("Tracker Header Visibility"));
+        UIWidgets::CVarCheckbox(SohGui::T("Hidden Items Toggle"), CVAR_TRACKER_CHECK("HiddenItemsToggleVisible"),
                                 UIWidgets::CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
-        UIWidgets::CVarCheckbox("Available Checks Toggle", CVAR_TRACKER_CHECK("AvailableChecksToggleVisible"),
+        UIWidgets::CVarCheckbox(SohGui::T("Available Checks Toggle"), CVAR_TRACKER_CHECK("AvailableChecksToggleVisible"),
                                 UIWidgets::CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
-        UIWidgets::CVarCheckbox("Expand/Collapse Buttons", CVAR_TRACKER_CHECK("ExpandCollapseButtonsVisible"),
+        UIWidgets::CVarCheckbox(SohGui::T("Expand/Collapse Buttons"), CVAR_TRACKER_CHECK("ExpandCollapseButtonsVisible"),
                                 UIWidgets::CheckboxOptions().Color(THEME_COLOR).DefaultValue(false));
-        UIWidgets::CVarCheckbox("Search Input", CVAR_TRACKER_CHECK("SearchInputVisible"),
+        UIWidgets::CVarCheckbox(SohGui::T("Search Input"), CVAR_TRACKER_CHECK("SearchInputVisible"),
                                 UIWidgets::CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
-        UIWidgets::CVarCheckbox("Check Totals", CVAR_TRACKER_CHECK("CheckTotalsVisible"),
+        UIWidgets::CVarCheckbox(SohGui::T("Check Totals"), CVAR_TRACKER_CHECK("CheckTotalsVisible"),
                                 UIWidgets::CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
 
         ImGui::TableNextColumn();

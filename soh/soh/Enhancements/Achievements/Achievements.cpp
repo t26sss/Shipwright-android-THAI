@@ -8,6 +8,7 @@
 // - Achievements without a detection rule yet are still listed (locked) and can't be unlocked.
 
 #include "Achievements.h"
+#include "soh/SohGui/ThaiText.h"
 
 #include <algorithm>
 #include <cstdarg>
@@ -493,9 +494,9 @@ void Window::DrawElement() {
         }
     }
 
-    ImGui::Text("%d / %d  (%d / %d pts)", earned, total, earnedPts, totalPts);
+    ImGui::Text(SohGui::T("%d / %d  (%d / %d pts)"), earned, total, earnedPts, totalPts);
     ImGui::ProgressBar(total ? static_cast<float>(earned) / total : 0.0f, ImVec2(-1, 0));
-    ImGui::TextDisabled("Detection implemented for %d of %d achievements", supported, total);
+    ImGui::TextDisabled(SohGui::T("Detection implemented for %d of %d achievements"), supported, total);
     bool watcher = CVarGetInteger("gAchievements.FlagWatcher", 0) != 0;
     if (ImGui::Checkbox("Flag watcher (debug: show changed flags on screen)", &watcher)) {
         CVarSetInteger("gAchievements.FlagWatcher", watcher ? 1 : 0);
@@ -503,7 +504,7 @@ void Window::DrawElement() {
     }
     if (watcher) {
         ImGui::SameLine();
-        if (ImGui::Button("Clear log")) {
+        if (ImGui::Button(SohGui::T("Clear log"))) {
             ClearFlagLog();
         }
     }
@@ -538,24 +539,24 @@ void Window::DrawElement() {
             std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", std::localtime(&t));
             ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s", buf);
         } else if (!supportedNow) {
-            ImGui::TextDisabled("(not detectable yet)");
+            ImGui::TextDisabled("%s", SohGui::T("(not detectable yet)"));
         }
         ImGui::EndGroup();
         ImGui::Separator();
         ImGui::PopID();
     }
 
-    if (ImGui::Button("Reset all achievements")) {
+    if (ImGui::Button(SohGui::T("Reset all achievements"))) {
         ImGui::OpenPopup("ResetAchievementsConfirm");
     }
     if (ImGui::BeginPopupModal("ResetAchievementsConfirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("Really reset every achievement?");
-        if (ImGui::Button("Yes")) {
+        ImGui::Text("%s", SohGui::T("Really reset every achievement?"));
+        if (ImGui::Button(SohGui::T("Yes"))) {
             ResetAll();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();

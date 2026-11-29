@@ -27,6 +27,7 @@ extern "C" {
 #include "functions.h"
 #include "macros.h"
 #include "message_data_static.h"
+#include "soh/SohGui/ThaiText.h"
 extern PlayState* gPlayState;
 }
 
@@ -274,7 +275,7 @@ static void DrawButtonItemSelector(const char* label, int buttonIndex, UIWidgets
             ImGui::CloseCurrentPopup();
         }
         PopStyleButton();
-        UIWidgets::Tooltip("None");
+        UIWidgets::Tooltip(SohGui::T("None"));
 
         std::vector<ItemMapEntry> possibleItems;
         // Use shouldShowItem helper to filter items based on mode and button type
@@ -526,19 +527,19 @@ void DrawGeneralTab() {
     // Show status message when not in game
     bool canEditName = true;
     if (gSaveContext.gameMode == GAMEMODE_TITLE_SCREEN) {
-        ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "Title Screen");
+        ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "%s", SohGui::T("Title Screen"));
         canEditName = false;
     } else if (gSaveContext.gameMode == GAMEMODE_FILE_SELECT) {
-        ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "File Select");
+        ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "%s", SohGui::T("File Select"));
         canEditName = false;
     } else if (gPlayState == nullptr) {
-        ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "Game Inactive");
+        ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "%s", SohGui::T("Game Inactive"));
         canEditName = false;
     } else {
         // Show file number as text when in game
         const char* fileName =
             (gSaveContext.fileNum >= 0 && gSaveContext.fileNum <= 2) ? fileNumMap[gSaveContext.fileNum] : "Debug";
-        ImGui::Text("File: %s", fileName);
+        ImGui::Text(SohGui::T("File: %s"), fileName);
     }
 
     ImGui::Spacing();
@@ -609,7 +610,7 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("healthCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Health");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Health"));
     ImGui::Spacing();
 
     if (Button("Max Health",
@@ -653,7 +654,7 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("magicCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Magic");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Magic"));
     ImGui::Spacing();
 
     if (Button("Max Magic", ButtonOptions().Size(ImVec2(0, 0)).Color(Colors::DarkGreen).Tooltip("Set max magic"))) {
@@ -704,7 +705,7 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("rupeesCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Rupees");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Rupees"));
     ImGui::Spacing();
 
     int8_t walletLevelMax = (IS_RANDO) ? WALLET_LEVEL_MAX : WALLET_LEVEL_MAX - 1;
@@ -741,7 +742,7 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("timeCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Time");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Time"));
     ImGui::Spacing();
 
     SliderInt("Time of Day", (int32_t*)&gSaveContext.dayTime,
@@ -768,14 +769,14 @@ void DrawGeneralTab() {
     Tooltip("Total number of days elapsed since the start of the game");
     PopStyleInput();
     ImGui::SameLine();
-    ImGui::Text("Days");
+    ImGui::Text("%s", SohGui::T("Days"));
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("equipmentCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Equipment");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Equipment"));
     ImGui::Spacing();
 
-    ImGui::Text("Deaths");
+    ImGui::Text("%s", SohGui::T("Deaths"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##Deaths", ImGuiDataType_U16, &gSaveContext.deaths);
     Tooltip("Total number of deaths");
@@ -784,13 +785,13 @@ void DrawGeneralTab() {
     Checkbox("Has BGS", (bool*)&gSaveContext.bgsFlag,
              CheckboxOptions().Color(THEME_COLOR).Tooltip("Is Biggoron sword unlocked?"));
 
-    ImGui::Text("Sword Health");
+    ImGui::Text("%s", SohGui::T("Sword Health"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##SwordHealth", ImGuiDataType_U16, &gSaveContext.swordHealth);
     Tooltip("Giant's knife health. Default is 8. Must be >0 for Biggoron sword to work");
     PopStyleInput();
 
-    ImGui::Text("BGS Days");
+    ImGui::Text("%s", SohGui::T("BGS Days"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##BgsDayCount", ImGuiDataType_S32, &gSaveContext.bgsDayCount);
     Tooltip("Total number of days elapsed since receiving claim check from Biggoron");
@@ -798,16 +799,16 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("locationCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Location");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Location"));
     ImGui::Spacing();
 
-    ImGui::Text("Entrance Index");
+    ImGui::Text("%s", SohGui::T("Entrance Index"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##EntranceIndex", ImGuiDataType_S32, &gSaveContext.entranceIndex);
     Tooltip("From which entrance did Link arrive?");
     PopStyleInput();
 
-    ImGui::Text("Cutscene Index");
+    ImGui::Text("%s", SohGui::T("Cutscene Index"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##CutsceneIndex", ImGuiDataType_S32, &gSaveContext.cutsceneIndex);
     Tooltip("Which cutscene is this?");
@@ -815,34 +816,34 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("timersCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Timers");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Timers"));
     ImGui::Spacing();
 
-    ImGui::Text("Navi Timer");
+    ImGui::Text("%s", SohGui::T("Navi Timer"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##NaviTimer", ImGuiDataType_U16, &gSaveContext.naviTimer);
     Tooltip("Navi wants to talk at 600 units, decides not to at 3000.");
     PopStyleInput();
 
-    ImGui::Text("Timer State");
+    ImGui::Text("%s", SohGui::T("Timer State"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##TimerState", ImGuiDataType_S16, &gSaveContext.timerState);
     Tooltip("Heat timer, race timer, etc. Has white font");
     PopStyleInput();
 
-    ImGui::Text("Timer Seconds");
+    ImGui::Text("%s", SohGui::T("Timer Seconds"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##TimerSeconds", ImGuiDataType_S16, &gSaveContext.timerSeconds, &INPUT_ONE, NULL);
     Tooltip("Time, in seconds");
     PopStyleInput();
 
-    ImGui::Text("Sub Timer State");
+    ImGui::Text("%s", SohGui::T("Sub Timer State"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##SubTimerState", ImGuiDataType_S16, &gSaveContext.subTimerState);
     Tooltip("Trade timer, Ganon collapse timer, etc. Has yellow font");
     PopStyleInput();
 
-    ImGui::Text("Sub Timer Seconds");
+    ImGui::Text("%s", SohGui::T("Sub Timer Seconds"));
     PushStyleInput(THEME_COLOR);
     ImGui::InputScalar("##SubTimerSeconds", ImGuiDataType_S16, &gSaveContext.subTimerSeconds, &INPUT_ONE, NULL);
     Tooltip("Time, in seconds");
@@ -850,7 +851,7 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("settingsCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Settings");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Settings"));
     ImGui::Spacing();
 
     Combobox("Audio", &gSaveContext.audioSetting, audioMap, comboboxOptionsBase.Tooltip("Sound setting"));
@@ -865,7 +866,7 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("minigamesCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Minigames");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Minigames"));
     ImGui::Spacing();
 
     static std::array<const char*, 7> minigameHS = { "Horseback Archery", "Big Poe Points",
@@ -875,8 +876,8 @@ void DrawGeneralTab() {
 
     for (int i = 0; i < 7; i++) {
         if (i == 2) {
-            if (ImGui::TreeNode("Fishing")) {
-                ImGui::Text("Child Size");
+            if (ImGui::TreeNode(SohGui::T("Fishing"))) {
+                ImGui::Text("%s", SohGui::T("Child Size"));
                 u8 fishSize = gSaveContext.highScores[i] & FishingBits::CHILD_SIZE_MASK;
                 PushStyleInput(THEME_COLOR);
                 if (ImGui::InputScalar("##ChildSize", ImGuiDataType_U8, &fishSize)) {
@@ -895,7 +896,7 @@ void DrawGeneralTab() {
                     gSaveContext.highScores[i] |= (FishingBits::CHILD_CHEATED_MASK * FishBool);
                 }
 
-                ImGui::Text("Adult Size");
+                ImGui::Text("%s", SohGui::T("Adult Size"));
                 fishSize = (gSaveContext.highScores[i] & FishingBits::ADULT_SIZE_MASK) >> FishingBits::ADULT_SIZE_SHIFT;
                 PushStyleInput(THEME_COLOR);
                 if (ImGui::InputScalar("##AdultSize", ImGuiDataType_U8, &fishSize)) {
@@ -940,7 +941,7 @@ void DrawGeneralTab() {
                     gSaveContext.highScores[i] &= ~FishingBits::STOLE_HAT_MASK;
                     gSaveContext.highScores[i] |= (FishingBits::STOLE_HAT_MASK * FishBool);
                 }
-                ImGui::Text("Times Played");
+                ImGui::Text("%s", SohGui::T("Times Played"));
                 fishSize =
                     (gSaveContext.highScores[i] & FishingBits::TIMES_PLAYED_MASK) >> FishingBits::TIMES_PLAYED_SHIFT;
                 PushStyleInput(THEME_COLOR);
@@ -1000,7 +1001,7 @@ void DrawInventoryTab() {
 
     // Items grid card (force to column 0)
     UIWidgets::BeginCard("inventoryGridCard", 0);
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Items");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Items"));
     ImGui::Spacing();
 
     static InventorySlot selectedIndex = SLOT_NONE;
@@ -1127,7 +1128,7 @@ void DrawInventoryTab() {
                     ImGui::CloseCurrentPopup();
                 }
                 PopStyleButton();
-                UIWidgets::Tooltip("None");
+                UIWidgets::Tooltip(SohGui::T("None"));
 
                 std::vector<ItemMapEntry> possibleItems;
                 bool addRocsFeather = false;
@@ -1200,7 +1201,7 @@ void DrawInventoryTab() {
 
     // Action buttons card (force to column 0)
     UIWidgets::BeginCard("inventoryActionsCard", 0);
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Actions");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Actions"));
     ImGui::Spacing();
 
     Checkbox("Restrict to valid items", &restrictToValid,
@@ -1250,7 +1251,7 @@ void DrawInventoryTab() {
 
     // Button Items card (N64 C button layout - force to column 1)
     UIWidgets::BeginCard("buttonItemsCard", 1);
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Button Items");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Button Items"));
     ImGui::Spacing();
 
     // Determine button colors based on color scheme
@@ -1301,7 +1302,7 @@ void DrawInventoryTab() {
     // D-Pad Items card (D-Pad layout - force to column 1)
     if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0)) {
         UIWidgets::BeginCard("dpadItemsCard", 1);
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "D-Pad Items");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("D-Pad Items"));
         ImGui::Spacing();
 
         Colors dpadColor = Colors::LightGray; // Light grey for D-pad buttons (not placeholders)
@@ -1332,7 +1333,7 @@ void DrawInventoryTab() {
     // Trade quest items card (only shown in rando when trade shuffle is enabled)
     if (IS_RANDO && OTRGlobals::Instance->gRandomizer->GetRandoSettingValue(RSK_SHUFFLE_ADULT_TRADE)) {
         UIWidgets::BeginCard("tradeQuestCard");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Adult Trade Quest Items");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Adult Trade Quest Items"));
         ImGui::Spacing();
         for (int i = ITEM_POCKET_EGG; i <= ITEM_CLAIM_CHECK; i++) {
             DrawBGSItemFlag(i);
@@ -1373,7 +1374,7 @@ void DrawFlagArrayWithTooltips(const std::string& name, T& flags, Colors color, 
         // Show tooltip with state name
         if (ImGui::IsItemHovered() && flagIndex < (int32_t)names.size()) {
             ImGui::BeginTooltip();
-            ImGui::Text("Bit %d: %s", flagIndex, names[flagIndex].c_str());
+            ImGui::Text(SohGui::T("Bit %d: %s"), flagIndex, names[flagIndex].c_str());
             ImGui::EndTooltip();
         }
         ImGui::PopID();
@@ -1452,7 +1453,7 @@ void DrawFlagTableArray16(const FlagTable& flagTable, uint16_t row, uint16_t& fl
             if (hasDescription) {
                 ImGui::Text("0x%02X: %s", index, UIWidgets::WrappedText(desc, 60).c_str());
             } else {
-                ImGui::Text("0x%02X: %s (Bit %d)", index, flagTable.name, flagIndex);
+                ImGui::Text(SohGui::T("0x%02X: %s (Bit %d)"), index, flagTable.name, flagIndex);
             }
             ImGui::EndTooltip();
         }
@@ -1553,7 +1554,7 @@ static void DrawFlagTableSearchResults(const FlagTable& flagTable, ImGuiTextFilt
                 if (hasDescription) {
                     ImGui::Text("0x%02X: %s", index, UIWidgets::WrappedText(desc, 60).c_str());
                 } else {
-                    ImGui::Text("0x%02X: %s (Bit %d)", index, flagTable.name, flagIndex);
+                    ImGui::Text(SohGui::T("0x%02X: %s (Bit %d)"), index, flagTable.name, flagIndex);
                 }
                 ImGui::EndTooltip();
             }
@@ -1576,7 +1577,7 @@ static void DrawFlagTableSearchResults(const FlagTable& flagTable, ImGuiTextFilt
     }
 
     if (!hasMatches) {
-        ImGui::Text("No flags match the current search.");
+        ImGui::Text("%s", SohGui::T("No flags match the current search."));
     }
 }
 
@@ -1652,25 +1653,25 @@ void DrawFlagsTab() {
             uint8_t fsMode = OTRGlobals::Instance->gRandomizer->GetRandoSettingValue(RSK_FISHSANITY);
             if (flagTable.flagTableType == RANDOMIZER_INF && fsMode != RO_FISHSANITY_OFF &&
                 fsMode != RO_FISHSANITY_OVERWORLD) {
-                if (ImGui::Button("Catch All (Child)")) {
+                if (ImGui::Button(SohGui::T("Catch All (Child)"))) {
                     for (int k = RAND_INF_CHILD_FISH_1; k <= RAND_INF_CHILD_LOACH_2; k++) {
                         Flags_SetRandomizerInf((RandomizerInf)k);
                     }
                 }
                 ImGui::SameLine();
-                if (ImGui::Button("Uncatch All (Child)")) {
+                if (ImGui::Button(SohGui::T("Uncatch All (Child)"))) {
                     for (int k = RAND_INF_CHILD_FISH_1; k <= RAND_INF_CHILD_LOACH_2; k++) {
                         Flags_UnsetRandomizerInf((RandomizerInf)k);
                     }
                 }
 
-                if (ImGui::Button("Catch All (Adult)")) {
+                if (ImGui::Button(SohGui::T("Catch All (Adult)"))) {
                     for (int k = RAND_INF_ADULT_FISH_1; k <= RAND_INF_ADULT_LOACH; k++) {
                         Flags_SetRandomizerInf((RandomizerInf)k);
                     }
                 }
                 ImGui::SameLine();
-                if (ImGui::Button("Uncatch All (Adult)")) {
+                if (ImGui::Button(SohGui::T("Uncatch All (Adult)"))) {
                     for (int k = RAND_INF_ADULT_FISH_1; k <= RAND_INF_ADULT_LOACH; k++) {
                         Flags_UnsetRandomizerInf((RandomizerInf)k);
                     }
@@ -1691,42 +1692,42 @@ void DrawFlagsTab() {
 
     // Current Scene Section
     UIWidgets::BeginCard("currentSceneCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Current Scene");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Current Scene"));
     ImGui::Spacing();
     if (gPlayState != nullptr) {
         ActorContext* act = &gPlayState->actorCtx;
 
-        ImGui::Text("Switch");
+        ImGui::Text("%s", SohGui::T("Switch"));
         InsertHelpHoverText("Permanently-saved switch flags");
         DrawFlagButtons("swch", act->flags.swch, THEME_COLOR);
 
         ImGui::Spacing();
-        ImGui::Text("Temp Switch");
+        ImGui::Text("%s", SohGui::T("Temp Switch"));
         InsertHelpHoverText("Temporary switch flags. Unset on scene transitions");
         DrawFlagButtons("tempSwch", act->flags.tempSwch, THEME_COLOR);
 
         ImGui::Spacing();
-        ImGui::Text("Clear");
+        ImGui::Text("%s", SohGui::T("Clear"));
         InsertHelpHoverText("Permanently-saved room-clear flags");
         DrawFlagButtons("clear", act->flags.clear, THEME_COLOR);
 
         ImGui::Spacing();
-        ImGui::Text("Temp Clear");
+        ImGui::Text("%s", SohGui::T("Temp Clear"));
         InsertHelpHoverText("Temporary room-clear flags. Unset on scene transitions");
         DrawFlagButtons("tempClear", act->flags.tempClear, THEME_COLOR);
 
         ImGui::Spacing();
-        ImGui::Text("Collect");
+        ImGui::Text("%s", SohGui::T("Collect"));
         InsertHelpHoverText("Permanently-saved collect flags");
         DrawFlagButtons("collect", act->flags.collect, THEME_COLOR);
 
         ImGui::Spacing();
-        ImGui::Text("Temp Collect");
+        ImGui::Text("%s", SohGui::T("Temp Collect"));
         InsertHelpHoverText("Temporary collect flags. Unset on scene transitions");
         DrawFlagButtons("tempCollect", act->flags.tempCollect, THEME_COLOR);
 
         ImGui::Spacing();
-        ImGui::Text("Chest");
+        ImGui::Text("%s", SohGui::T("Chest"));
         InsertHelpHoverText("Permanently-saved chest flags");
         DrawFlagButtons("chest", act->flags.chest, THEME_COLOR);
 
@@ -1760,13 +1761,13 @@ void DrawFlagsTab() {
 
         ImGui::EndGroup();
     } else {
-        ImGui::Text("Current game state does not have an active scene");
+        ImGui::Text("%s", SohGui::T("Current game state does not have an active scene"));
     }
     UIWidgets::EndCard();
 
     // Saved Scene Flags Card
     UIWidgets::BeginCard("savedSceneCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Saved Scene Flags");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Saved Scene Flags"));
     ImGui::Spacing();
 
     static uint32_t selectedSceneFlagMap = 0;
@@ -1774,7 +1775,7 @@ void DrawFlagsTab() {
         selectedSceneFlagMap = 0;
     }
     ImGui::AlignTextToFramePadding();
-    ImGui::Text("Map");
+    ImGui::Text("%s", SohGui::T("Map"));
     ImGui::SameLine();
     PushStyleCombobox(THEME_COLOR);
     if (ImGui::BeginCombo("##Map", SohUtils::GetSceneName(selectedSceneFlagMap).c_str())) {
@@ -1799,33 +1800,33 @@ void DrawFlagsTab() {
     }
 
     ImGui::Spacing();
-    ImGui::Text("Switch");
+    ImGui::Text("%s", SohGui::T("Switch"));
     DrawFlagArray32("Switch", gSaveContext.sceneFlags[selectedSceneFlagMap].swch, THEME_COLOR);
 
     ImGui::Spacing();
-    ImGui::Text("Clear");
+    ImGui::Text("%s", SohGui::T("Clear"));
     DrawFlagArray32("Clear", gSaveContext.sceneFlags[selectedSceneFlagMap].clear, THEME_COLOR);
 
     ImGui::Spacing();
-    ImGui::Text("Collect");
+    ImGui::Text("%s", SohGui::T("Collect"));
     DrawFlagArray32("Collect", gSaveContext.sceneFlags[selectedSceneFlagMap].collect, THEME_COLOR);
 
     ImGui::Spacing();
-    ImGui::Text("Chest");
+    ImGui::Text("%s", SohGui::T("Chest"));
     DrawFlagArray32("Chest", gSaveContext.sceneFlags[selectedSceneFlagMap].chest, THEME_COLOR);
 
     ImGui::Spacing();
-    ImGui::Text("Rooms");
+    ImGui::Text("%s", SohGui::T("Rooms"));
     DrawFlagArray32("Rooms", gSaveContext.sceneFlags[selectedSceneFlagMap].rooms, THEME_COLOR);
 
     ImGui::Spacing();
-    ImGui::Text("Floors");
+    ImGui::Text("%s", SohGui::T("Floors"));
     DrawFlagArray32("Floors", gSaveContext.sceneFlags[selectedSceneFlagMap].floors, THEME_COLOR);
     UIWidgets::EndCard();
 
     // Gold Skulltulas Card
     UIWidgets::BeginCard("gsCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Gold Skulltulas");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Gold Skulltulas"));
     ImGui::Spacing();
 
     PushStyleCombobox(THEME_COLOR);
@@ -1844,7 +1845,7 @@ void DrawFlagsTab() {
     PopStyleCombobox();
 
     ImGui::AlignTextToFramePadding();
-    ImGui::Text("Flags");
+    ImGui::Text("%s", SohGui::T("Flags"));
     uint32_t currentFlags = GET_GS_FLAGS(selectedGsMap);
     uint32_t allFlags = gAreaGsFlags[selectedGsMap];
     uint32_t setMask = 1;
@@ -1985,7 +1986,7 @@ void DrawEquipmentTab() {
         { .columnsPerRow = 2, .minColumnWidth = 350.0f, .fixedColumnWidths = { 450.0f, 450.0f } });
 
     UIWidgets::BeginCard("equipmentCard", 0); // Force to column 0
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Equipment");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Equipment"));
     ImGui::Spacing();
 
     // Get currently equipped items if in game
@@ -2060,7 +2061,7 @@ void DrawEquipmentTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("upgradesCard", 0); // Force to column 0 (under Equipment)
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Upgrades");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Upgrades"));
     ImGui::Spacing();
 
     const std::vector<uint8_t> bulletBagValues = {
@@ -2123,7 +2124,7 @@ void DrawEquipmentTab() {
     const char* STICK_LEVEL_NAMES[4] = { "None", "10 Sticks", "20 Sticks", "30 Sticks" };
     constexpr int8_t STICK_LEVEL_MAX = 3;
     int8_t stickLevel = CUR_UPG_VALUE(UPG_STICKS);
-    ImGui::Text("Deku Stick Capacity");
+    ImGui::Text("%s", SohGui::T("Deku Stick Capacity"));
     PushStyleSlider(THEME_COLOR);
     static const int8_t STICK_LEVEL_MAX_VAR = STICK_LEVEL_MAX;
     if (ImGui::SliderScalar("##stickLevelSlider", ImGuiDataType_S8, &stickLevel, &U8_ZERO, &STICK_LEVEL_MAX_VAR,
@@ -2136,7 +2137,7 @@ void DrawEquipmentTab() {
     const char* NUT_LEVEL_NAMES[4] = { "None", "20 Nuts", "30 Nuts", "40 Nuts" };
     constexpr int8_t NUT_LEVEL_MAX = 3;
     int8_t nutLevel = CUR_UPG_VALUE(UPG_NUTS);
-    ImGui::Text("Deku Nut Capacity");
+    ImGui::Text("%s", SohGui::T("Deku Nut Capacity"));
     PushStyleSlider(THEME_COLOR);
     static const int8_t NUT_LEVEL_MAX_VAR = NUT_LEVEL_MAX;
     if (ImGui::SliderScalar("##nutLevelSlider", ImGuiDataType_S8, &nutLevel, &U8_ZERO, &NUT_LEVEL_MAX_VAR,
@@ -2167,7 +2168,7 @@ void DrawEquipmentTab() {
 
         if (bombchuProgressive || triforceHunt || anyAbilityShuffle) {
             UIWidgets::BeginCard("randomizerSpecificCard", 0);
-            ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Randomizer Specific");
+            ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Randomizer Specific"));
             ImGui::Spacing();
 
             // (a) Bombchu Bag Capacity
@@ -2200,7 +2201,7 @@ void DrawEquipmentTab() {
 
             // (b) Triforce Pieces (moved from the General settings card)
             if (triforceHunt) {
-                ImGui::Text("Triforce Pieces");
+                ImGui::Text("%s", SohGui::T("Triforce Pieces"));
                 PushStyleInput(Colors::Purple);
                 ImGui::InputScalar("##TriforcePieces", ImGuiDataType_U8,
                                    &gSaveContext.ship.quest.data.randomizer.triforcePiecesCollected);
@@ -2332,7 +2333,7 @@ void DrawQuestStatusTab() {
         { .columnsPerRow = 2, .minColumnWidth = 350.0f, .fixedColumnWidths = { 450.0f, 450.0f } });
 
     UIWidgets::BeginCard("medallionsStonesCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Medallions & Stones");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Medallions & Stones"));
     ImGui::Spacing();
 
     for (int32_t i = QUEST_MEDALLION_FOREST; i < QUEST_MEDALLION_LIGHT + 1; i++) {
@@ -2361,7 +2362,7 @@ void DrawQuestStatusTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("songsCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Songs");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Songs"));
     ImGui::Spacing();
 
     for (const auto& [quest, entry] : songMapping) {
@@ -2389,7 +2390,7 @@ void DrawQuestStatusTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("gsTokensCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Gold Skulltula Tokens");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Gold Skulltula Tokens"));
     ImGui::Spacing();
 
     static const int16_t GS_MIN = 0;
@@ -2415,7 +2416,7 @@ void DrawQuestStatusTab() {
     UIWidgets::EndCard();
 
     UIWidgets::BeginCard("pohCard");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Pieces of Heart");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Pieces of Heart"));
     ImGui::Spacing();
 
     static const char* pohNames[4] = { "0", "1", "2", "3" };
@@ -2431,7 +2432,7 @@ void DrawQuestStatusTab() {
         ImGui::EndCombo();
     }
     ImGui::SameLine();
-    ImGui::Text("Pieces of Heart");
+    ImGui::Text("%s", SohGui::T("Pieces of Heart"));
     Tooltip("The number of pieces of heart acquired towards the next heart container");
     PopStyleCombobox();
     UIWidgets::EndCard();
@@ -2514,7 +2515,7 @@ void DrawDungeonItemsTab() {
                 int8_t keys = keyCount;
                 int8_t maxKeys = GetMaxKeysForDungeon(dungeonIndex);
                 int8_t negOne = -1;
-                ImGui::Text("Small Keys");
+                ImGui::Text("%s", SohGui::T("Small Keys"));
                 ImGui::PushItemWidth(150.0f);
                 PushStyleInput(THEME_COLOR);
                 if (ImGui::SliderScalar(keySliderId.c_str(), ImGuiDataType_S8, &keys, &negOne, &maxKeys, "Count: %d")) {
@@ -2558,7 +2559,7 @@ void DrawPlayerTab() {
 
         // Position Card
         UIWidgets::BeginCard("positionCard");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Position");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Position"));
         ImGui::Spacing();
         ImGui::PushItemWidth(ImGui::GetFontSize() * 12);
         PushStyleInput(Colors::Red);
@@ -2578,7 +2579,7 @@ void DrawPlayerTab() {
 
         // Rotation Card
         UIWidgets::BeginCard("rotationCard");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Rotation");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Rotation"));
         ImGui::Spacing();
         ImGui::PushItemWidth(ImGui::GetFontSize() * 12);
         PushStyleInput(Colors::Red);
@@ -2598,7 +2599,7 @@ void DrawPlayerTab() {
 
         // Model Rotation Card
         UIWidgets::BeginCard("modelRotationCard");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Model Rotation");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Model Rotation"));
         ImGui::Spacing();
         ImGui::PushItemWidth(ImGui::GetFontSize() * 12);
         PushStyleInput(Colors::Red);
@@ -2618,7 +2619,7 @@ void DrawPlayerTab() {
 
         // Velocity Card
         UIWidgets::BeginCard("velocityCard");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Velocity");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Velocity"));
         ImGui::Spacing();
         ImGui::PushItemWidth(ImGui::GetFontSize() * 12);
         PushStyleInput(THEME_COLOR);
@@ -2634,7 +2635,7 @@ void DrawPlayerTab() {
 
         // Physics Card
         UIWidgets::BeginCard("physicsCard");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Physics");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Physics"));
         ImGui::Spacing();
         ImGui::PushItemWidth(ImGui::GetFontSize() * 12);
         PushStyleInput(THEME_COLOR);
@@ -2650,15 +2651,15 @@ void DrawPlayerTab() {
 
         // Age Card
         UIWidgets::BeginCard("ageCard");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Age");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Age"));
         ImGui::Spacing();
         ImGui::PushItemWidth(ImGui::GetFontSize() * 10);
         PushStyleCombobox(THEME_COLOR);
-        if (ImGui::BeginCombo("Link Age on Load", gPlayState->linkAgeOnLoad == 0 ? "Adult" : "Child")) {
-            if (ImGui::Selectable("Adult")) {
+        if (ImGui::BeginCombo(SohGui::T("Link Age on Load"), gPlayState->linkAgeOnLoad == 0 ? "Adult" : "Child")) {
+            if (ImGui::Selectable(SohGui::T("Adult"))) {
                 gPlayState->linkAgeOnLoad = 0;
             }
-            if (ImGui::Selectable("Child")) {
+            if (ImGui::Selectable(SohGui::T("Child"))) {
                 gPlayState->linkAgeOnLoad = 1;
             }
             ImGui::EndCombo();
@@ -2669,7 +2670,7 @@ void DrawPlayerTab() {
 
         // Player State Card
         UIWidgets::BeginCard("playerStateCard");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Player State");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Player State"));
         ImGui::Spacing();
 
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16);
@@ -2683,11 +2684,11 @@ void DrawPlayerTab() {
             hasMatches |= DrawStateSearchResults("State 2", player->stateFlags2, state2, playerStateFilter);
             hasMatches |= DrawStateSearchResults("State 3", player->stateFlags3, state3, playerStateFilter);
             if (!hasMatches) {
-                ImGui::Text("No flags match the current search.");
+                ImGui::Text("%s", SohGui::T("No flags match the current search."));
             }
         } else {
             // State Flags 1
-            ImGui::Text("State 1");
+            ImGui::Text("%s", SohGui::T("State 1"));
             DrawFlagArrayWithTooltips("State1", player->stateFlags1, THEME_COLOR, state1);
 
             // Show active State 1 flags
@@ -2696,7 +2697,7 @@ void DrawPlayerTab() {
 
             ImGui::Spacing();
             // State Flags 2
-            ImGui::Text("State 2");
+            ImGui::Text("%s", SohGui::T("State 2"));
             DrawFlagArrayWithTooltips("State2", player->stateFlags2, THEME_COLOR, state2);
 
             // Show active State 2 flags
@@ -2705,7 +2706,7 @@ void DrawPlayerTab() {
 
             ImGui::Spacing();
             // State Flags 3
-            ImGui::Text("State 3");
+            ImGui::Text("%s", SohGui::T("State 3"));
             DrawFlagArrayWithTooltips("State3", player->stateFlags3, THEME_COLOR, state3);
 
             // Show active State 3 flags
@@ -2715,11 +2716,11 @@ void DrawPlayerTab() {
 
         ImGui::Spacing();
         // Rotation Flags (unk_6AE_rotFlags)
-        ImGui::Text("Rotation Flags");
+        ImGui::Text("%s", SohGui::T("Rotation Flags"));
         DrawFlagArray16("Rotation", player->unk_6AE_rotFlags, THEME_COLOR);
 
         ImGui::Spacing();
-        ImGui::Text("Sword State");
+        ImGui::Text("%s", SohGui::T("Sword State"));
         PushStyleCombobox(THEME_COLOR);
         std::string currentSword = "None";
         switch (player->meleeWeaponState) {
@@ -2743,15 +2744,15 @@ void DrawPlayerTab() {
                 break;
         }
         if (ImGui::BeginCombo("##SwordState", currentSword.c_str())) {
-            if (ImGui::Selectable("None"))
+            if (ImGui::Selectable(SohGui::T("None")))
                 player->meleeWeaponState = 0;
-            if (ImGui::Selectable("Kokiri Sword"))
+            if (ImGui::Selectable(SohGui::T("Kokiri Sword")))
                 player->meleeWeaponState = 1;
-            if (ImGui::Selectable("Master Sword"))
+            if (ImGui::Selectable(SohGui::T("Master Sword")))
                 player->meleeWeaponState = 2;
-            if (ImGui::Selectable("Biggoron's Sword"))
+            if (ImGui::Selectable(SohGui::T("Biggoron's Sword")))
                 player->meleeWeaponState = 3;
-            if (ImGui::Selectable("Broken Giant's Knife"))
+            if (ImGui::Selectable(SohGui::T("Broken Giant's Knife")))
                 player->meleeWeaponState = 4;
             ImGui::EndCombo();
         }
@@ -2783,43 +2784,43 @@ void SaveEditorWindow::DrawElement() {
 
     if (ImGui::BeginTabBar("SaveContextTabBar", ImGuiTabBarFlags_NoCloseWithMiddleMouseButton)) {
         ResetBaseOptions();
-        if (ImGui::BeginTabItem("General")) {
+        if (ImGui::BeginTabItem(SohGui::T("General"))) {
             DrawGeneralTab();
             ImGui::EndTabItem();
         }
 
         ResetBaseOptions();
-        if (ImGui::BeginTabItem("Inventory")) {
+        if (ImGui::BeginTabItem(SohGui::T("Inventory"))) {
             DrawInventoryTab();
             ImGui::EndTabItem();
         }
 
         ResetBaseOptions();
-        if (ImGui::BeginTabItem("Equipment")) {
+        if (ImGui::BeginTabItem(SohGui::T("Equipment"))) {
             DrawEquipmentTab();
             ImGui::EndTabItem();
         }
 
         ResetBaseOptions();
-        if (ImGui::BeginTabItem("Quest Status")) {
+        if (ImGui::BeginTabItem(SohGui::T("Quest Status"))) {
             DrawQuestStatusTab();
             ImGui::EndTabItem();
         }
 
         ResetBaseOptions();
-        if (ImGui::BeginTabItem("Dungeon Items")) {
+        if (ImGui::BeginTabItem(SohGui::T("Dungeon Items"))) {
             DrawDungeonItemsTab();
             ImGui::EndTabItem();
         }
 
         ResetBaseOptions();
-        if (ImGui::BeginTabItem("Flags")) {
+        if (ImGui::BeginTabItem(SohGui::T("Flags"))) {
             DrawFlagsTab();
             ImGui::EndTabItem();
         }
 
         ResetBaseOptions();
-        if (ImGui::BeginTabItem("Player")) {
+        if (ImGui::BeginTabItem(SohGui::T("Player"))) {
             DrawPlayerTab();
             ImGui::EndTabItem();
         }

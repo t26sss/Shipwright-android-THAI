@@ -28,6 +28,7 @@
 extern "C" {
 #include <z64.h>
 #include "variables.h"
+#include "soh/SohGui/ThaiText.h"
 extern PlayState* gPlayState;
 }
 
@@ -702,8 +703,8 @@ void HintTrackerSettingsWindow::DrawElement() {
         ImGui::PopStyleVar();
         return;
     }
-    ImGui::TableSetupColumn("General settings", ImGuiTableColumnFlags_WidthStretch, 200.0f);
-    ImGui::TableSetupColumn("Colors", ImGuiTableColumnFlags_WidthStretch, 200.0f);
+    ImGui::TableSetupColumn(SohGui::T("General settings"), ImGuiTableColumnFlags_WidthStretch, 200.0f);
+    ImGui::TableSetupColumn(SohGui::T("Colors"), ImGuiTableColumnFlags_WidthStretch, 200.0f);
     ImGui::TableHeadersRow();
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
@@ -747,12 +748,12 @@ void HintTrackerSettingsWindow::DrawElement() {
         }
     }
 
-    ImGui::SeparatorText("Tracker Header Visibility");
+    ImGui::SeparatorText(SohGui::T("Tracker Header Visibility"));
     SohGui::GetSohMenu()->MenuDrawItem(expandCollapseWidget, THEME_COLOR);
     SohGui::GetSohMenu()->MenuDrawItem(searchInputWidget, THEME_COLOR);
     SohGui::GetSohMenu()->MenuDrawItem(hintTotalsWidget, THEME_COLOR);
 
-    ImGui::SeparatorText("Journal");
+    ImGui::SeparatorText(SohGui::T("Journal"));
     SohGui::GetSohMenu()->MenuDrawItem(hideFoundWidget, THEME_COLOR);
 
     ImGui::TableNextColumn();

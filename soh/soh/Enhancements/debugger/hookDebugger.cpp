@@ -18,19 +18,19 @@ void DrawHookRegisteringInfos(const char* hookName) {
     size_t numHooks = (*hookData[hookName]).size();
 
     if (numHooks == 0) {
-        ImGui::TextColored(grey, "No hooks found");
+        ImGui::TextColored(grey, "%s", SohGui::T("No hooks found"));
         return;
     }
 
-    ImGui::Text("Total Registered: %zu", numHooks);
+    ImGui::Text(SohGui::T("Total Registered: %zu"), numHooks);
 
     if (ImGui::BeginTable(("Table##" + std::string(hookName)).c_str(), 4,
                           ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable |
                               ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit)) {
-        ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed);
-        ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed);
-        ImGui::TableSetupColumn("Registration Info", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("# Calls", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn(SohGui::T("ID"), ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn(SohGui::T("Type"), ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn(SohGui::T("Registration Info"), ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn(SohGui::T("# Calls"), ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableHeadersRow();
         for (auto& [id, hookInfo] : (*hookData[hookName])) {
             ImGui::TableNextRow();
@@ -41,19 +41,19 @@ void DrawHookRegisteringInfos(const char* hookName) {
             ImGui::TableNextColumn();
             switch (hookInfo.registering.type) {
                 case HOOK_TYPE_NORMAL:
-                    ImGui::Text("Normal");
+                    ImGui::Text("%s", SohGui::T("Normal"));
                     break;
                 case HOOK_TYPE_ID:
-                    ImGui::Text("ID");
+                    ImGui::Text("%s", SohGui::T("ID"));
                     break;
                 case HOOK_TYPE_PTR:
-                    ImGui::Text("Ptr");
+                    ImGui::Text("%s", SohGui::T("Ptr"));
                     break;
                 case HOOK_TYPE_FILTER:
-                    ImGui::Text("Filter");
+                    ImGui::Text("%s", SohGui::T("Filter"));
                     break;
                 default:
-                    ImGui::TextColored(red, "[UNKNOWN]");
+                    ImGui::TextColored(red, "%s", SohGui::T("[UNKNOWN]"));
                     break;
             }
 
@@ -69,7 +69,7 @@ void DrawHookRegisteringInfos(const char* hookName) {
                 ImGui::TextWrapped("%s(%d:%d) <-\u00A0%s", hookInfo.registering.file, hookInfo.registering.line,
                                    hookInfo.registering.column, parentFunction.c_str());
             } else {
-                ImGui::TextColored(yellow, "[Unavailable]");
+                ImGui::TextColored(yellow, "%s", SohGui::T("[Unavailable]"));
             }
 
             ImGui::TableNextColumn();
@@ -85,17 +85,17 @@ void HookDebuggerWindow::DrawElement() {
 
     ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
 #ifndef __cpp_lib_source_location
-    ImGui::TextColored(yellow, "Some features of the Hook Debugger are unavailable because SoH was compiled "
+    ImGui::TextColored(yellow, "%s", SohGui::T("Some features of the Hook Debugger are unavailable because SoH was compiled "
                                "without \"<source_location>\" support "
-                               "(\"__cpp_lib_source_location\" not defined in \"<version>\").");
+                               "(\"__cpp_lib_source_location\" not defined in \"<version>\")."));
 #endif
 
-    if (UIWidgets::Button("Expand All", UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
+    if (UIWidgets::Button(SohGui::T("Expand All"), UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
         hookOptCollapseAll = false;
         hookOptExpandAll = true;
     }
     ImGui::SameLine();
-    if (UIWidgets::Button("Collapse All",
+    if (UIWidgets::Button(SohGui::T("Collapse All"),
                           UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
         hookOptExpandAll = false;
         hookOptCollapseAll = true;
@@ -135,6 +135,7 @@ void HookDebuggerWindow::InitElement() {
 #define DEFINE_HOOK(name, _) hookData.insert({ #name, GameInteractor::Instance->GetHookData<GameInteractor::name>() });
 
 #include "../game-interactor/GameInteractor_HookTable.h"
+#include "soh/SohGui/ThaiText.h"
 
 #undef DEFINE_HOOK
 }

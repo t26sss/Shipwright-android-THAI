@@ -3,6 +3,7 @@
 #include "tricks.h"
 #include "soh/SohGui/UIWidgets.hpp"
 #include <unordered_map>
+#include "soh/SohGui/ThaiText.h"
 
 namespace Rando {
 const std::unordered_map<RandomizerArea, std::string> rtAreaNames = {
@@ -103,7 +104,7 @@ const ImVec4 Tricks::GetTagColor(const Tag tag) {
 
 void Tricks::DrawTagChips(const std::set<Tag>& rtTags, std::string trickName) {
     for (const Tag rtTag : rtTags) {
-        std::string tagId = GetTagName(rtTag) + "##" + trickName;
+        std::string tagId = std::string(SohGui::T(GetTagName(rtTag).c_str())) + "##" + trickName;
         ImGui::SameLine();
         ImGui::BeginDisabled();
         UIWidgets::PushStyleButton(GetTagColor(rtTag));
