@@ -4188,4 +4188,12 @@ typedef enum {
     // Default: true when A was pressed this frame. args: Player*, PlayState*, Input*.
     VB_PLAYER_ROLL_BUTTON_PRESSED,
 
+    // Whether holding Z with no target swings the camera behind the player (vanilla: true).
+    // args: Player*
+    VB_PLAYER_Z_PARALLEL_RECENTERS_CAMERA,
+
+    // Whether a camera re-centre behind the player was requested right now (vanilla: false).
+    // args: Player*
+    VB_PLAYER_CAMERA_RECENTER_REQUESTED,
+
 } GIVanillaBehavior;

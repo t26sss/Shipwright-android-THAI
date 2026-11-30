@@ -175,48 +175,52 @@
     <!-- Shoulder Buttons -->
     <Button
         android:id="@+id/buttonLB"
-        android:layout_width="84dp"
-        android:layout_height="46dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:layout_marginStart="16dp"
         android:layout_marginTop="10dp"
-        android:background="@drawable/ic_trigger_button_left"
+        android:background="@drawable/ic_button"
         android:text="L"
+        android:padding="0dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/buttonZL"
         android:textColor="#25FFFFFF"/>
 
     <Button
         android:id="@+id/buttonZR"
-        android:layout_width="84dp"
-        android:layout_height="46dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:layout_marginTop="16dp"
         android:layout_marginEnd="16dp"
-        android:background="@drawable/ic_trigger_button_right"
+        android:background="@drawable/ic_button"
         android:text="ZR"
+        android:padding="0dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         android:textColor="#25FFFFFF"/>
 
     <Button
         android:id="@+id/buttonZL"
-        android:layout_width="84dp"
-        android:layout_height="46dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:layout_marginStart="16dp"
         android:layout_marginTop="16dp"
-        android:background="@drawable/ic_trigger_button_left"
+        android:background="@drawable/ic_button"
         android:text="ZL"
+        android:padding="0dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         android:textColor="#25FFFFFF"/>
 
     <Button
         android:id="@+id/buttonRB"
-        android:layout_width="84dp"
-        android:layout_height="46dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:layout_marginTop="10dp"
         android:layout_marginEnd="16dp"
-        android:background="@drawable/ic_trigger_button_right"
+        android:background="@drawable/ic_button"
         android:text="R"
+        android:padding="0dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/buttonZR"
         android:textColor="#25FFFFFF"/>

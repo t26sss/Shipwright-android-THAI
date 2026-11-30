@@ -34,11 +34,6 @@ static std::map<int32_t, const char*> imguiScaleOptions = {
     { 3, T("X-Large") },
 };
 
-static const std::map<int32_t, const char*> uiLanguageOptions = {
-    { 0, "English" },
-    { 1, "ไทย (Thai)" },
-};
-
 static const std::map<int32_t, const char*> menuThemeOptions = {
     { UIWidgets::Colors::Red, T("Red") },
     { UIWidgets::Colors::DarkRed, T("Dark Red") },
@@ -251,13 +246,6 @@ void SohMenu::AddMenuSettings() {
 
     // General - Settings
     AddWidget(path, T("Menu Settings"), WIDGET_SEPARATOR_TEXT);
-    AddWidget(path, "Menu Language / ภาษาเมนู", WIDGET_CVAR_COMBOBOX)
-        .CVar("gSettings.UILanguage")
-        .RaceDisable(false)
-        .Options(ComboboxOptions()
-                     .Tooltip("Restart the game to apply the new language.\nต้องเปิดเกมใหม่เพื่อเปลี่ยนภาษาเมนู")
-                     .ComboMap(uiLanguageOptions)
-                     .DefaultIndex(0));
     AddWidget(path, T("Menu Theme"), WIDGET_CVAR_COMBOBOX)
         .CVar(CVAR_SETTING("Menu.Theme"))
         .RaceDisable(false)
@@ -702,6 +690,11 @@ void SohMenu::AddMenuSettings() {
               "selected, A uses that item: hold to aim, drag the screen to look around, release to fire. Use "
               "'Edit Touch Button Positions' to line the tap areas up with the icons. Disabled during race "
               "lockout.")));
+    AddWidget(path, T("Z (No Target) Recenters Camera (Vanilla)"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchZRecentersCamera"))
+        .Options(CheckboxOptions().Tooltip(
+            T("Off (default): holding Z with no target does not swing the camera behind you. Double-tap the right "
+              "side of the screen to turn the camera to the way you are facing. On: vanilla behaviour.")));
     AddWidget(path, T("Sprint Button (Stamina)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchSprint"))
         .Options(CheckboxOptions().Tooltip(

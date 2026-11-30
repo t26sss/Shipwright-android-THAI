@@ -26,6 +26,9 @@ void Player_PlayVoiceSfx(Player* player, u16 sfxId);
 #define CVAR_SEPARATE_ROLL CVAR_ENHANCEMENT("SeparateRollButton")
 #define CVAR_TOUCH_SPRINT CVAR_ENHANCEMENT("TouchSprint")
 #define CVAR_TOUCH_ITEM_SELECT CVAR_ENHANCEMENT("TouchItemSelect")
+// When ON, Z with no target swings the camera behind the player like vanilla. Default OFF: it does not,
+// and a double-tap on the right side of the screen does that instead.
+#define CVAR_Z_RECENTERS_CAMERA CVAR_ENHANCEMENT("TouchZRecentersCamera")
 
 // The Java UI calls into this file while the app is starting, before the game (Ship::Context) exists.
 // Reading a CVar then would crash, so every check goes through this first.
@@ -43,6 +46,10 @@ static bool SeparateRollEnabled() {
 
 static bool SprintEnabled() {
     return ChangesAllowed() && CVarGetInteger(CVAR_TOUCH_SPRINT, 0);
+}
+
+static bool TouchRecenterEnabled() {
+    return ChangesAllowed() && !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0);
 }
 
 static bool ItemSelectEnabled() {
@@ -115,6 +122,10 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
 // ---------------------------------------------------------------------------------------------
 static std::atomic<bool> sRollPending{ false };
 static std::atomic<uint32_t> sRollPendingTime{ 0 };
+
+// Double-tap on the right side: how many more player updates the camera is asked to swing behind the player.
+static std::atomic<int> sRecenterFrames{ 0 };
+static constexpr int RECENTER_FRAMES = 16;
 static bool sRollThisFrame = false;
 static constexpr uint32_t ROLL_PENDING_MAX_MS = 250;
 
@@ -181,6 +192,10 @@ static void TickStamina() {
 
 // Runs at the end of every player update (not while paused).
 static void OnPlayerUpdateTouchActions() {
+    const int recenter = sRecenterFrames.load();
+    if (recenter > 0) {
+        sRecenterFrames.store(recenter - 1);
+    }
     const bool pending = sRollPending.exchange(false);
     sRollThisFrame = pending && uint32_t(SDL_GetTicks() - sRollPendingTime.load()) <= ROLL_PENDING_MAX_MS;
     TickStamina();
@@ -191,12 +206,25 @@ static void RegisterTouchActions() {
     sSprintedThisFrame = false;
     PublishStamina();
 
-    COND_HOOK(OnPlayerUpdate, SeparateRollEnabled() || SprintEnabled(), OnPlayerUpdateTouchActions);
+    COND_HOOK(OnPlayerUpdate, SeparateRollEnabled() || SprintEnabled() || TouchRecenterEnabled(),
+              OnPlayerUpdateTouchActions);
 
     // A no longer rolls: only the touch Roll button does. A keeps its other jobs (put away sword, Navi).
     COND_VB_SHOULD(VB_PLAYER_ROLL_BUTTON_PRESSED, CVarGetInteger(CVAR_SEPARATE_ROLL, 0), {
         if (SeparateRollEnabled()) {
             *should = sRollThisFrame;
+        }
+    });
+
+    // Z with no target does not swing the camera behind the player; a double-tap on the right side does.
+    COND_VB_SHOULD(VB_PLAYER_Z_PARALLEL_RECENTERS_CAMERA, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
+        if (TouchRecenterEnabled()) {
+            *should = sRecenterFrames.load() > 0;
+        }
+    });
+    COND_VB_SHOULD(VB_PLAYER_CAMERA_RECENTER_REQUESTED, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
+        if (TouchRecenterEnabled()) {
+            *should = sRecenterFrames.load() > 0;
         }
     });
 
@@ -216,7 +244,8 @@ static void RegisterTouchActions() {
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterTouchActions, { CVAR_SEPARATE_ROLL, CVAR_TOUCH_SPRINT });
+static RegisterShipInitFunc initFunc(RegisterTouchActions,
+                                     { CVAR_SEPARATE_ROLL, CVAR_TOUCH_SPRINT, CVAR_Z_RECENTERS_CAMERA });
 
 #ifdef __ANDROID__
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchRoll(JNIEnv*, jobject) {
@@ -238,6 +267,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeAddCame
     std::lock_guard<std::mutex> lock(sCamMutex);
     sCamDeltaX += dx;
     sCamDeltaY += dy;
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeRecenterCamera(JNIEnv*, jobject) {
+    if (TouchRecenterEnabled()) {
+        sRecenterFrames.store(RECENTER_FRAMES);
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchCUp(JNIEnv*, jobject, jboolean down) {

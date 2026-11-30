@@ -86,7 +86,7 @@ public class MainActivity extends SDLActivity{
     private static final int TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE = 2;
     private static final String SUPPORT_FILES_VERSION_MARKER = ".android_support_files_version";
     // Bump only for support archive/layout changes. Extractor YAML is content-versioned separately.
-    private static final String SUPPORT_FILES_VERSION = "soh-9.3.1-torch-support-2-thai8";
+    private static final String SUPPORT_FILES_VERSION = "soh-9.3.1-torch-support-2-thai2";
     private AlertDialog dataRootMigrationDialog;
     private AlertDialog setupProgressDialog;
 
@@ -905,6 +905,8 @@ public class MainActivity extends SDLActivity{
     public native boolean nativeIsItemSelectEnabled();
     public native boolean nativeIsDpadEquipsEnabled();
     public native void nativeTouchCUp(boolean down);
+    // Double-tap on the right side: turn the camera behind the player (see TouchActions.cpp)
+    public native void nativeRecenterCamera();
     // Finger-drag camera: how far the finger moved since the last event (see TouchActions.cpp).
     public native void nativeAddCameraDelta(float dx, float dy);
     public native boolean nativeIsGamePaused();
@@ -947,6 +949,15 @@ public class MainActivity extends SDLActivity{
     private Button buttonJump, buttonRoll, buttonRun, buttonNavi, buttonZHold;
     // "Z Hold" toggle: while on, Z (the ZL trigger) stays pressed until it is tapped again.
     private boolean zHoldOn = false;
+    // Same for the ZR trigger (shield): hold it briefly, drag, and it stays pressed until pressed again.
+    private boolean zrHoldOn = false;
+    private static final long TRIGGER_LOCK_HOLD_MS = 200;
+    private static final float TRIGGER_LOCK_DRAG_DP = 24f;
+    // Double-tap detection on the right side of the screen
+    private long tapDownTime = 0;
+    private boolean tapMoved = false;
+    private long lastTapTime = 0;
+    private float lastTapX, lastTapY;
     // Tap targets over the HUD's item icons: 0-2 = C-left/down/right, 3-6 = D-pad up/down/left/right.
     private final Button[] itemSlots = new Button[7];
     private int selectedItemSlot = -1;
@@ -1135,8 +1146,8 @@ public class MainActivity extends SDLActivity{
 
         addTouchListener(buttonLB, ControllerButtons.BUTTON_LB);
         addTouchListener(buttonRB, ControllerButtons.BUTTON_RB);
-        addTouchListener(buttonZL, ControllerButtons.AXIS_LT);
-        addTouchListener(buttonZR, ControllerButtons.AXIS_RT);
+        addTriggerLockTouchListener(buttonZL, ControllerButtons.AXIS_LT);
+        addTriggerLockTouchListener(buttonZR, ControllerButtons.AXIS_RT);
 
         addTouchListener(buttonStart, ControllerButtons.BUTTON_START);
         // BACK uses nativeGamepadBackPressed directly; setButton(BUTTON_BACK) feeds ImGuiKey_GamepadBack, unreliable when SDL Gamepads list is empty.
@@ -1939,6 +1950,115 @@ public class MainActivity extends SDLActivity{
         });
     }
 
+    // ---------------- ZL / ZR: hold, drag, and the trigger stays pressed ----------------
+
+    private boolean isTriggerLocked(int axis) {
+        return axis == ControllerButtons.AXIS_LT ? zHoldOn : zrHoldOn;
+    }
+
+    private void setTriggerLock(int axis, boolean on) {
+        if (axis == ControllerButtons.AXIS_LT) {
+            zHoldOn = on;
+        } else {
+            zrHoldOn = on;
+        }
+        setButton(axis, on);
+        refreshTriggerLockVisuals();
+    }
+
+    private void tintLockedButton(Button b, boolean locked) {
+        if (b == null || b.getBackground() == null) return;
+        if (locked) {
+            b.getBackground().setColorFilter(0xAAFFD84A, PorterDuff.Mode.SRC_ATOP);
+        } else {
+            b.getBackground().clearColorFilter();
+        }
+    }
+
+    private void refreshTriggerLockVisuals() {
+        tintLockedButton(buttonZL, zHoldOn);
+        tintLockedButton(buttonZR, zrHoldOn);
+        refreshZHoldVisual();
+    }
+
+    // Press and hold: the trigger is pressed as usual. Keep holding for a moment, then drag in any direction
+    // and it locks, staying pressed after you let go. Press the button again to release it.
+    private void addTriggerLockTouchListener(Button button, int axis) {
+        if (touchEditMode || button == null) {
+            return;
+        }
+        button.setOnTouchListener(new View.OnTouchListener() {
+            private float downX, downY;
+            private long downTime;
+            private boolean ignoreThisTouch = false;
+            private boolean lockedThisTouch = false;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = event.getRawX();
+                        downY = event.getRawY();
+                        downTime = android.os.SystemClock.uptimeMillis();
+                        ignoreThisTouch = false;
+                        lockedThisTouch = false;
+                        if (isTriggerLocked(axis)) {
+                            // Pressing it again while locked releases it
+                            setTriggerLock(axis, false);
+                            ignoreThisTouch = true;
+                            return true;
+                        }
+                        setButton(axis, true);
+                        setTouchButtonPressed(button, true);
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        if (ignoreThisTouch || lockedThisTouch) {
+                            return true;
+                        }
+                        if (android.os.SystemClock.uptimeMillis() - downTime >= TRIGGER_LOCK_HOLD_MS) {
+                            float dx = event.getRawX() - downX;
+                            float dy = event.getRawY() - downY;
+                            if (Math.hypot(dx, dy) >= dpToPixels(TRIGGER_LOCK_DRAG_DP)) {
+                                lockedThisTouch = true;
+                                setTriggerLock(axis, true);
+                                button.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                            }
+                        }
+                        return true;
+                    }
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        if (!ignoreThisTouch && !lockedThisTouch && !isTriggerLocked(axis)) {
+                            setButton(axis, false);
+                        }
+                        setTouchButtonPressed(button, false);
+                        return true;
+                }
+                return false;
+            }
+        });
+        refreshTriggerLockVisuals();
+    }
+
+    // Two quick taps on the right side of the screen turn the camera to the way the player is facing.
+    private void registerRightTap(float x, float y) {
+        final long now = System.currentTimeMillis();
+        boolean isTap = !tapMoved && (now - tapDownTime) < 250 && !mIsAiming && !nativeIsGamePaused();
+        if (!isTap) {
+            lastTapTime = 0;
+            return;
+        }
+        if (lastTapTime > 0 && now - lastTapTime < 350
+                && Math.hypot(x - lastTapX, y - lastTapY) < dpToPixels(80)) {
+            nativeRecenterCamera();
+            lastTapTime = 0;
+        } else {
+            lastTapTime = now;
+            lastTapX = x;
+            lastTapY = y;
+        }
+    }
+
     // Z Hold: tap once to keep Z pressed, tap again to let go.
     private void addZHoldToggleListener(Button button) {
         if (touchEditMode || button == null) {
@@ -1950,9 +2070,7 @@ public class MainActivity extends SDLActivity{
     }
 
     private void setZHold(boolean on) {
-        zHoldOn = on;
-        setButton(ControllerButtons.AXIS_LT, on);
-        refreshZHoldVisual();
+        setTriggerLock(ControllerButtons.AXIS_LT, on);
     }
 
     private void refreshZHoldVisual() {
@@ -2228,6 +2346,8 @@ public class MainActivity extends SDLActivity{
                             rightLastX = event.getX(pointerIndex);
                             rightLastY = event.getY(pointerIndex);
                             rightStickStartY = event.getY(pointerIndex);
+                            tapDownTime = System.currentTimeMillis();
+                            tapMoved = false;
                         }
                         if (mIsAiming) {
                             setCameraTouchActive(true);
@@ -2245,6 +2365,9 @@ public class MainActivity extends SDLActivity{
                         if (pointerIndex >= 0) {
                             float deltaX = event.getX(pointerIndex) - rightStickStartX;
                             float deltaY = event.getY(pointerIndex) - rightStickStartY;
+                            if (Math.hypot(deltaX, deltaY) > dpToPixels(12)) {
+                                tapMoved = true;
+                            }
                             float maxRadius = dpToPixels(51);
                             float distance = (float) Math.sqrt(deltaX * deltaX + deltaY * deltaY);
                             if (distance > maxRadius && distance > 0.0f) {
@@ -2292,6 +2415,8 @@ public class MainActivity extends SDLActivity{
                     case MotionEvent.ACTION_POINTER_UP:
                     case MotionEvent.ACTION_UP:
                         if (event.getPointerId(event.getActionIndex()) == rightStickPointerId) {
+                            int upIndex = event.getActionIndex();
+                            registerRightTap(event.getX(upIndex), event.getY(upIndex));
                             resetRightTouch();
                         }
                         return true;

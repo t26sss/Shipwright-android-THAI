@@ -11556,6 +11556,10 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
                     camMode = CAM_MODE_CLIMBZ;
                 } else {
                     camMode = CAM_MODE_TARGET;
+                    // Android touch: Z with no target need not swing the camera behind the player
+                    if (!GameInteractor_Should(VB_PLAYER_Z_PARALLEL_RECENTERS_CAMERA, true, this)) {
+                        camMode = CAM_MODE_NORMAL;
+                    }
                 }
             } else if (this->stateFlags1 & (PLAYER_STATE1_JUMPING | PLAYER_STATE1_CLIMBING_LADDER)) {
                 if ((Player_Action_80845668 == this->actionFunc) ||
@@ -11571,6 +11575,10 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
                 camMode = CAM_MODE_STILL;
             } else {
                 camMode = CAM_MODE_NORMAL;
+                // Android touch: double-tap on the right side turns the camera behind the player
+                if (GameInteractor_Should(VB_PLAYER_CAMERA_RECENTER_REQUESTED, false, this)) {
+                    camMode = CAM_MODE_TARGET;
+                }
                 if ((this->linearVelocity == 0.0f) &&
                     (!(this->stateFlags1 & PLAYER_STATE1_ON_HORSE) || (this->rideActor->speedXZ == 0.0f))) {
                     // not moving
