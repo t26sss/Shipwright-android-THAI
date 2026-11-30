@@ -2043,3 +2043,7 @@
 { "{} Bit {}: {}", "{} บิต {}: {}" },
 { "{}/{}.json", "{}/{}.json" },
 { "| %d buttons, %d axes, %d hats", "| %d ปุ่ม, %d แกน, %d แฮต" },
+{ "Touch Button Pictures", "รูปบนปุ่มสัมผัส" },
+{ "Touch Button Opacity: %d %%", "ความชัดของปุ่มสัมผัส: %d %%" },
+{ "Shows pictures on the touch buttons. Turn off to go back to the original buttons with letters.", "แสดงรูปบนปุ่มสัมผัส ปิดเพื่อกลับไปใช้ปุ่มตัวอักษรแบบเดิม" },
+{ "Makes the touch buttons clearer (100) or more see-through (10).", "ปรับปุ่มสัมผัสให้ชัด (100) หรือโปร่งใสขึ้น (10)" },

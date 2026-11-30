@@ -81,6 +81,8 @@ public class MainActivity extends SDLActivity{
     private static final String PREF_TOUCH_CONTROLS_HIDDEN = "controlsVisible";
     private static final String PREF_TOUCH_FACE_BUTTON_LAYOUT = "touchFaceButtonLayout";
     private static final String PREF_TOUCH_LEFT_STICK_FLOATING = "touchLeftStickFloating";
+    private static final String PREF_TOUCH_BUTTON_IMAGES = "touchButtonImages";
+    private static final String PREF_TOUCH_BUTTON_OPACITY = "touchButtonOpacity";
     private static final int TOUCH_FACE_BUTTON_LAYOUT_ABXY = 0;
     private static final int TOUCH_FACE_BUTTON_LAYOUT_BAYX = 1;
     private static final int TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE = 2;
@@ -1116,6 +1118,10 @@ public class MainActivity extends SDLActivity{
         startStaminaPolling();
         applyTouchLeftStickMode();
         applyTouchControlsVisibility();
+        applyTouchButtonStyle();
+        applyTouchButtonOpacity();
+        // Start's size is only known after layout: draw its picture again once it has one.
+        buttonStart.post(this::applyTouchButtonStyle);
 
         // Exclude Back/Start from gesture nav zones (they sit at screen edges in landscape).
         // Must be called on each button in its own local coordinates.
@@ -1587,6 +1593,75 @@ public class MainActivity extends SDLActivity{
         runOnUiThread(() -> applyTouchFaceButtonLayout(normalizedLayout));
     }
 
+    // ---------------- Touch button pictures + opacity ----------------
+
+    private final Map<Button, String> touchButtonOrigText = new HashMap<>();
+    private final Map<View, Float> touchViewOrigAlpha = new HashMap<>();
+
+    private boolean touchButtonImagesOn() {
+        return preferences.getBoolean(PREF_TOUCH_BUTTON_IMAGES, true);
+    }
+
+    public void setTouchButtonImagesFromNative(int on) {
+        preferences.edit().putBoolean(PREF_TOUCH_BUTTON_IMAGES, on != 0).apply();
+        runOnUiThread(this::applyTouchButtonStyle);
+    }
+
+    public void setTouchButtonOpacityFromNative(int percent) {
+        int p = Math.max(10, Math.min(100, percent));
+        preferences.edit().putInt(PREF_TOUCH_BUTTON_OPACITY, p).apply();
+        runOnUiThread(this::applyTouchButtonOpacity);
+    }
+
+    // Swaps the letters on A, B, Jump, Navi, Roll, Run, Start, ZL and ZR for the pictures in
+    // res/drawable-nodpi/btn_img_*.png (or back to the original round buttons with letters).
+    private void applyTouchButtonStyle() {
+        if (overlayView == null) return;
+        boolean images = touchButtonImagesOn();
+        Button[] bs = {buttonA, buttonB, buttonJump, buttonNavi, buttonRoll, buttonRun, buttonStart, buttonZL, buttonZR};
+        int[] img = {R.drawable.btn_img_a, R.drawable.btn_img_b, R.drawable.btn_img_jump, R.drawable.btn_img_navi,
+                R.drawable.btn_img_roll, R.drawable.btn_img_run, R.drawable.btn_img_start, R.drawable.btn_img_zl,
+                R.drawable.btn_img_zr};
+        for (int i = 0; i < bs.length; i++) {
+            Button b = bs[i];
+            if (b == null) continue;
+            if (!touchButtonOrigText.containsKey(b)) touchButtonOrigText.put(b, b.getText().toString());
+            if (images) {
+                android.graphics.drawable.Drawable d = androidx.core.content.ContextCompat.getDrawable(this, img[i]);
+                if (d != null && b == buttonStart) {
+                    // The picture is round but Start is a wide button: draw it as a square in the middle.
+                    int side = Math.min(b.getWidth(), b.getHeight());
+                    int inset = b.getWidth() > side ? (b.getWidth() - side) / 2 : dpToPixels(13);
+                    d = new android.graphics.drawable.InsetDrawable(d, inset, 0, inset, 0);
+                }
+                b.setBackground(d);
+                b.setText("");
+            } else {
+                b.setBackgroundResource(b == buttonStart ? R.drawable.ic_rectangular_button : R.drawable.ic_button);
+                if (b != buttonRun) b.setText(touchButtonOrigText.get(b));
+            }
+        }
+        refreshTriggerLockVisuals(); // ZL / ZR stay yellow while locked
+    }
+
+    // One slider for every touch button (the stick is left alone). 100% = the original look.
+    private void applyTouchButtonOpacity() {
+        if (overlayView == null) return;
+        float op = preferences.getInt(PREF_TOUCH_BUTTON_OPACITY, 100) / 100f;
+        for (MoveGroup g : moveGroups) {
+            if (!g.hideable) continue;
+            for (View v : g.moved) {
+                if (v == null) continue;
+                if (!touchViewOrigAlpha.containsKey(v)) {
+                    Float known = viewBaseAlpha.get(v);
+                    touchViewOrigAlpha.put(v, known != null ? known : v.getAlpha());
+                }
+                viewBaseAlpha.put(v, touchViewOrigAlpha.get(v) * op);
+            }
+        }
+        applyButtonVisibility();
+    }
+
     public void setTouchLeftStickFloatingFromNative(boolean floating) {
         preferences.edit().putBoolean(PREF_TOUCH_LEFT_STICK_FLOATING, floating).apply();
         runOnUiThread(this::applyTouchLeftStickMode);
@@ -1814,12 +1889,12 @@ public class MainActivity extends SDLActivity{
                 if (buttonRun != null && buttonRun.getVisibility() == View.VISIBLE) {
                     int v = nativeGetStamina();
                     if (v < 0) {
-                        buttonRun.setText("Run");
+                        buttonRun.setText(touchButtonImagesOn() ? "" : "Run");
                         if (buttonRun.getBackground() != null) buttonRun.getBackground().clearColorFilter();
                     } else {
                         boolean tired = v >= 1000;
                         int pct = v % 1000;
-                        buttonRun.setText(tired ? "Tired" : "Run\n" + pct + "%");
+                        buttonRun.setText(touchButtonImagesOn() ? "" : (tired ? "Tired" : "Run\n" + pct + "%"));
                         if (buttonRun.getBackground() != null) {
                             if (tired) {
                                 buttonRun.getBackground().setColorFilter(0xAAFF3030, PorterDuff.Mode.SRC_ATOP);
