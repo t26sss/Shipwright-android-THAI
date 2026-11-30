@@ -3149,6 +3149,21 @@ static void FileChoose_TouchInput(FileChooseContext* this) {
             }
             break;
         }
+        case CM_QUEST_MENU: {
+            // Quest select: the arrows on both sides switch quest, tapping the logo picks it (same as pressing A).
+            f32 px = (hx * 1080.0f) + 1170.0f;
+            f32 py = hy * 1080.0f;
+            if (py >= 300.0f && py <= 880.0f) {
+                if (px >= 680.0f && px <= 810.0f) {
+                    input->rel.stick_x = -60;
+                } else if (px >= 1530.0f && px <= 1670.0f) {
+                    input->rel.stick_x = 60;
+                } else if (px > 810.0f && px < 1530.0f) {
+                    input->press.button |= BTN_A;
+                }
+            }
+            break;
+        }
         case CM_NAME_ENTRY: {
             // Character grid: 13 columns x 5 rows.
             f32 colF = ((hx * 1080.0f) + 1170.0f - 735.0f) / 74.2f;

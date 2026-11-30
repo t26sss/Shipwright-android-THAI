@@ -4,6 +4,7 @@
  * Description: Displays the Nintendo Logo
  */
 
+#include "soh/Enhancements/TouchMenu/TouchMenu.h"
 #include "global.h"
 #include "alloca.h"
 #include "textures/nintendo_rogo_static/nintendo_rogo_static.h"
@@ -132,6 +133,15 @@ void Title_Main(GameState* thisx) {
     Gfx_SetupFrame(this->state.gfxCtx, 0, 0, 0);
     Title_Calc(this);
     Title_Draw(this);
+
+    // THAI: tap the screen to skip the logo.
+    {
+        float touchHx, touchHy;
+        TouchMenu_MarkActive();
+        if (TouchMenu_ConsumeTap(&touchHx, &touchHy)) {
+            this->exit = 1;
+        }
+    }
 
     if (this->exit) {
         gSaveContext.seqId = (u8)NA_BGM_DISABLED;

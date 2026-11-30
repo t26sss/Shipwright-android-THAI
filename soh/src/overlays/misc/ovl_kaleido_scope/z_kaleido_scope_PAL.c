@@ -3846,6 +3846,12 @@ static void KaleidoScope_TouchInput(PlayState* play, PauseContext* pauseCtx, Inp
     px = (hx * 1080.0f) + 1170.0f;
     py = hy * 1080.0f;
 
+    // Bottom name bar (map / page name on every page) = B, which opens the save prompt.
+    if (px >= 880.0f && px <= 1455.0f && py >= 890.0f && py <= 990.0f) {
+        input->press.button |= BTN_B;
+        return;
+    }
+
     if (py >= 470.0f && py <= 630.0f) {
         if (px >= 540.0f && px <= 700.0f) {
             KaleidoScope_SwitchPage(pauseCtx, 0);

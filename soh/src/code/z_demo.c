@@ -1,3 +1,4 @@
+#include "soh/Enhancements/TouchMenu/TouchMenu.h"
 #include "global.h"
 #include "z64camera.h"
 
@@ -499,6 +500,15 @@ void Cutscene_Command_Terminator(PlayState* play, CutsceneContext* csCtx, CsCmdB
     s32 temp = 0;
 
     bool shouldSkipCommand = cmd->base == 8 && !GameInteractor_Should(VB_PLAY_PULL_MASTER_SWORD_CS, true);
+    // THAI: tap the screen on the PRESS START title to press Start.
+    if (gSaveContext.gameMode == GAMEMODE_TITLE_SCREEN) {
+        float touchHx, touchHy;
+        TouchMenu_MarkActive();
+        if (TouchMenu_ConsumeTap(&touchHx, &touchHy)) {
+            play->state.input[0].press.button |= BTN_START;
+        }
+    }
+
     bool debugCsSkip = CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START) &&
                        (gSaveContext.fileNum != 0xFEDC) && CVarGetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0);
 
