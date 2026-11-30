@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <vector>
 #include <fstream>
 #include <filesystem>
@@ -885,7 +886,7 @@ void PlandomizerDrawIceTrapSetup(uint32_t index) {
             plandoLogData[index].iceTrapName =
                 Rando::Traps::GetTrapName(plandoLogData[index].iceTrapModel.GetRandomizerGet(),
                                           RO_ICE_TRAP_NAMES_SIMILAR)
-                    .name.GetForLanguage(CVarGetInteger(CVAR_SETTING("Languages"), 0))
+                    .name.GetForLanguage(std::min<int32_t>(CVarGetInteger(CVAR_SETTING("Languages"), 0), LANGUAGE_FRA))
                     .c_str();
         }
         ImGui::SameLine();

@@ -1202,7 +1202,7 @@ void DrawItem(ItemTrackerItem item) {
                                            RO_SHUFFLE_SILVER_ON);
                 itemName = Rando::StaticData::RetrieveItem(static_cast<RandomizerGet>(actualItemId))
                                .GetName()
-                               .GetForLanguage(CVarGetInteger(CVAR_SETTING("Languages"), LANGUAGE_ENG));
+                               .GetForLanguage(std::min<int32_t>(CVarGetInteger(CVAR_SETTING("Languages"), LANGUAGE_ENG), LANGUAGE_FRA));
                 break;
             case RG_BRONZE_SCALE:
                 itemName = "Swim";

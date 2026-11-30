@@ -545,6 +545,10 @@ typedef enum {
     LANGUAGE_MAX
 } Language;
 
+// THAI: Thai is selectable as its own language setting. It is not stored in gSaveContext.language;
+// Language_FromSetting() maps it onto the JPN text engine (gThaiMode = 1).
+#define LANGUAGE_THA 4
+
 #define TODO_TRANSLATE "TranslateThis" 
 
 // TODO get these properties from the textures themselves

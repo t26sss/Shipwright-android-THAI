@@ -154,6 +154,25 @@ const char* fontTbl[140] = {
     gMsgCharABControlPadTex,
 };
 
+extern MessageTableEntry* sThaMessageEntryTablePtr;
+extern u8 gThaiMode;
+extern int Thai_KanjiGlyphExists(const char* glyphName);
+
+// THAI: In Thai mode the glyphs come from textures/kanji_tha/ so that the Japanese glyphs stay untouched.
+static void Font_CopyKanjiPath(char* dst, const char* src) {
+    const char* p = gThaiMode ? strstr(src, "textures/kanji/") : NULL;
+
+    // Glyphs the Thai mod does not provide (digits, symbols...) keep using the normal glyph
+    if (p != NULL && Thai_KanjiGlyphExists(p + 15)) {
+        size_t pre = (size_t)(p - src) + 14; // up to and including "textures/kanji"
+        memcpy(dst, src, pre);
+        memcpy(dst + pre, "_tha", 4);
+        strcpy(dst + pre + 4, src + pre);
+    } else {
+        strcpy(dst, src);
+    }
+}
+
 static const char* kanjiFontTbl[] = {
     gMsgKanji8140SpaceTex,
     gMsgKanji8141ToutenTex,
@@ -4153,14 +4172,14 @@ void Font_LoadCharWide(Font* font, u16 character, u16 codePointIndex) {
     // #region SOH [NTSC]
     // This function is called even for non-nstc, but this function would be empty for non-ntsc.
     // To simulate that, we check if the jpn message table is loaded and if not immediately return.
-    if (sJpnMessageEntryTablePtr == NULL) {
+    if (sJpnMessageEntryTablePtr == NULL && sThaMessageEntryTablePtr == NULL) {
         return;
     }
 
     s32 charIndex = Kanji_OffsetFromShiftJIS(character);
     charIndex /= FONT_CHAR_TEX_SIZE;
     if (charIndex < ARRAY_COUNT(kanjiFontTbl))
-        memcpy(&font->charTexBuf[codePointIndex], kanjiFontTbl[charIndex], strlen(kanjiFontTbl[charIndex]) + 1);
+        Font_CopyKanjiPath((char*)&font->charTexBuf[codePointIndex], kanjiFontTbl[charIndex]);
     // #endregion
 }
 
@@ -4244,7 +4263,7 @@ void Font_LoadOrderedFontNTSC(Font* font) {
     // size = font->msgLength = _message_0xFFFD_jpn - _message_0xFFFC_jpn;
     // len = (u32)size / 2;
     // DmaMgr_RequestSync(font->msgBufWide, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset, size);
-    MessageTableEntry* msgEntry = sJpnMessageEntryTablePtr;
+    MessageTableEntry* msgEntry = gThaiMode ? sThaMessageEntryTablePtr : sJpnMessageEntryTablePtr;
 
     while (msgEntry->textId != 0xFFFC) {
         msgEntry++;
@@ -4267,7 +4286,7 @@ void Font_LoadOrderedFontNTSC(Font* font) {
             if ((fontBufIndex * 8) / FONT_CHAR_TEX_SIZE < 256) {
                 sNameGlyphCode[(fontBufIndex * 8) / FONT_CHAR_TEX_SIZE] = font->msgBufWide[codePointIndex];
             }
-            memcpy(&font->fontBuf[fontBufIndex * 8], kanjiFontTbl[offset], strlen(kanjiFontTbl[offset]) + 1);
+            Font_CopyKanjiPath((char*)&font->fontBuf[fontBufIndex * 8], kanjiFontTbl[offset]);
             // DmaMgr_RequestSync(&font->fontBuf[fontBufIndex * 8], (uintptr_t)_kanjiSegmentStart + offset,
             // FONT_CHAR_TEX_SIZE);
             fontBufIndex += FONT_CHAR_TEX_SIZE / 8;

@@ -226,6 +226,7 @@ extern "C" MessageTableEntry* sNesMessageEntryTablePtr;
 extern "C" MessageTableEntry* sGerMessageEntryTablePtr;
 extern "C" MessageTableEntry* sFraMessageEntryTablePtr;
 extern "C" MessageTableEntry* sJpnMessageEntryTablePtr;
+extern "C" MessageTableEntry* sThaMessageEntryTablePtr;
 
 static const std::array<MessageTableEntry**, LANGUAGE_MAX> messageTables = {
     &sNesMessageEntryTablePtr, &sGerMessageEntryTablePtr, &sFraMessageEntryTablePtr, &sJpnMessageEntryTablePtr
@@ -240,6 +241,14 @@ void SohMenu::UpdateLanguageMap(std::map<int32_t, const char*>& languageMap) {
         } else {
             languageMap.erase(i);
         }
+    }
+    // THAI: Thai is a separate language setting
+    if (sThaMessageEntryTablePtr != NULL) {
+        if (!languageMap.contains(LANGUAGE_THA)) {
+            languageMap.insert(std::make_pair(LANGUAGE_THA, languages.at(LANGUAGE_THA)));
+        }
+    } else {
+        languageMap.erase(LANGUAGE_THA);
     }
 }
 
