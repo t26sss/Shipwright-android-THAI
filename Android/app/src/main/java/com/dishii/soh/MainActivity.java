@@ -910,6 +910,9 @@ public class MainActivity extends SDLActivity{
     // Finger-drag camera: how far the finger moved since the last event (see TouchActions.cpp).
     public native void nativeAddCameraDelta(float dx, float dy);
     public native boolean nativeIsGamePaused();
+    public native boolean nativeIsMenuTouchMode();
+    public native boolean nativeIsPauseTapMode();
+    public native void nativeTouchMenuTap(float nx, float ny, float aspect);
 
     public void SetFirstPersonAimingActive(boolean active) {
         if (active && !mIsAiming) {
@@ -2188,6 +2191,50 @@ public class MainActivity extends SDLActivity{
         });
     }
 
+
+    // THAI: while a game menu that understands taps is on screen (file select, name entry), a quick tap is sent to the
+    // game as a screen position instead of moving the stick or camera. Returns true when the event was consumed.
+    private float menuTapDownX, menuTapDownY;
+    private long menuTapDownTime;
+    private boolean menuTapMoved;
+
+    private boolean handleGameMenuTap(MotionEvent event) {
+        if (overlayView == null) {
+            return false;
+        }
+        // consume = a full-screen game menu (taps only); observe = pause menu (forward taps, keep normal controls).
+        final boolean consume = nativeIsMenuTouchMode();
+        if (!consume && !nativeIsPauseTapMode()) {
+            return false;
+        }
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                menuTapDownX = event.getRawX();
+                menuTapDownY = event.getRawY();
+                menuTapDownTime = System.currentTimeMillis();
+                menuTapMoved = false;
+                return consume;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.hypot(event.getRawX() - menuTapDownX, event.getRawY() - menuTapDownY) > dpToPixels(24)) {
+                    menuTapMoved = true;
+                }
+                return consume;
+            case MotionEvent.ACTION_UP: {
+                boolean isTap = !menuTapMoved && (System.currentTimeMillis() - menuTapDownTime) < 600;
+                if (isTap && overlayView.getWidth() > 0 && overlayView.getHeight() > 0) {
+                    int[] loc = new int[2];
+                    overlayView.getLocationOnScreen(loc);
+                    float w = overlayView.getWidth();
+                    float h = overlayView.getHeight();
+                    nativeTouchMenuTap((event.getRawX() - loc[0]) / w, (event.getRawY() - loc[1]) / h, w / h);
+                }
+                return consume;
+            }
+            default:
+                return consume;
+        }
+    }
+
     boolean TouchAreaEnabled = true;
 
     void DisableTouchArea(){
@@ -2238,6 +2285,9 @@ public class MainActivity extends SDLActivity{
         touchArea.setOnTouchListener((view, event) -> {
             if (!TouchAreaEnabled || touchEditMode) {
                 return false;
+            }
+            if (handleGameMenuTap(event)) {
+                return true;
             }
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -2334,6 +2384,9 @@ public class MainActivity extends SDLActivity{
             public boolean onTouch(View v, MotionEvent event) {
                 if (!TouchAreaEnabled) {
                     return false;
+                }
+                if (handleGameMenuTap(event)) {
+                    return true;
                 }
 
                 switch (event.getActionMasked()) {

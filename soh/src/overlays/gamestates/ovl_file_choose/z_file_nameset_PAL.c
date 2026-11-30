@@ -688,6 +688,10 @@ void FileChoose_StartOptions(GameState* thisx) {
 }
 
 static u8 sSelectedSetting;
+
+void FileChoose_TouchSetSelectedSettingPAL(u8 setting) {
+    sSelectedSetting = setting;
+}
 s8 sLastOptionButtonIndex = -1;
 
 /**

@@ -1,6 +1,7 @@
 ﻿#include "file_choose.h"
 
 #include <string.h>
+#include <math.h>
 #include <stdio.h>
 
 #include "textures/title_static/title_static.h"
@@ -18,6 +19,7 @@ extern s16 Thai_NameCharAdvance(u8 nameChar, s16* isMark);
 #include "soh_assets.h"
 #include "soh/Enhancements/boss-rush/BossRush.h"
 #include "soh/Enhancements/speedrun/Speedrun.h"
+#include "soh/Enhancements/TouchMenu/TouchMenu.h"
 #include "soh/Enhancements/FileSelectEnhancements.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <assert.h>
@@ -2984,6 +2986,208 @@ void FileChoose_DrawRandoSaveVersionWarning(GameState* thisx) {
     CLOSE_DISPS(this->state.gfxCtx);
 }
 
+
+// THAI: touch input for the file select screen. Layout numbers were measured from screenshots of the Thai build
+// (2340x1080). hx is the horizontal offset from the screen centre and hy the distance from the top, both in screen
+// heights, so they hold at any resolution.
+// Moves the highlighted row of the settings screen (the selected row lives in the name-entry source files).
+void FileChoose_TouchSetSelectedSettingNES(u8 setting);
+void FileChoose_TouchSetSelectedSettingPAL(u8 setting);
+static void FileChoose_TouchSetSelectedSetting(u8 setting) {
+    FileChoose_TouchSetSelectedSettingNES(setting);
+    FileChoose_TouchSetSelectedSettingPAL(setting);
+}
+
+static s16 sTouchPressDelay = 0;
+static s16 sTouchConfigMode = -1;
+static s16 sTouchMenuMode = -1;
+
+static bool FileChoose_TouchIn(f32 hx, f32 hy, f32 left, f32 right, f32 top, f32 bottom) {
+    return hx >= left && hx <= right && hy >= top && hy <= bottom;
+}
+
+// Returns the row under the tap: 0-2 = files, 3 = copy/erase "cancel" (or copy on the main menu), 4 = erase, 5 = options.
+// The copy and erase screens draw the file buttons lower than the main menu, so they have their own rows.
+static s16 FileChoose_TouchFindRow(f32 hx, f32 hy, bool isMainMenu) {
+    if (isMainMenu) {
+        if (FileChoose_TouchIn(hx, hy, -0.43f, 0.29f, 0.300f, 0.384f)) {
+            return 0;
+        }
+        if (FileChoose_TouchIn(hx, hy, -0.43f, 0.29f, 0.384f, 0.454f)) {
+            return 1;
+        }
+        if (FileChoose_TouchIn(hx, hy, -0.43f, 0.29f, 0.454f, 0.530f)) {
+            return 2;
+        }
+        if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.550f, 0.620f)) {
+            return 3;
+        }
+        if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.620f, 0.705f)) {
+            return 4;
+        }
+        if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.720f, 0.795f)) {
+            return 5;
+        }
+        return -1;
+    }
+    if (FileChoose_TouchIn(hx, hy, -0.43f, 0.29f, 0.515f, 0.585f)) {
+        return 0;
+    }
+    if (FileChoose_TouchIn(hx, hy, -0.43f, 0.29f, 0.585f, 0.655f)) {
+        return 1;
+    }
+    if (FileChoose_TouchIn(hx, hy, -0.43f, 0.29f, 0.655f, 0.722f)) {
+        return 2;
+    }
+    if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.722f, 0.795f)) {
+        return 3; // cancel
+    }
+    return -1;
+}
+
+static void FileChoose_TouchInput(FileChooseContext* this) {
+    Input* input = &this->state.input[0];
+    f32 hx, hy;
+
+    TouchMenu_MarkActive();
+
+    // The cursor was moved a couple of frames ago; now press A so the menu sees "cursor on X, A pressed".
+    if (sTouchPressDelay > 0) {
+        sTouchPressDelay--;
+        if (sTouchPressDelay == 0) {
+            if (this->configMode == sTouchConfigMode && this->menuMode == sTouchMenuMode) {
+                input->press.button |= BTN_A;
+            }
+        }
+    }
+
+    if (!TouchMenu_ConsumeTap(&hx, &hy)) {
+        return;
+    }
+
+    // "Open this file?" screen: Yes / Quit buttons (same spot as the copy/erase confirm buttons).
+    if (this->menuMode == FS_MENU_MODE_SELECT) {
+        if (this->selectMode == SM_CONFIRM_FILE) {
+            s16 sel = -1;
+            if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.655f, 0.722f)) {
+                sel = FS_BTN_SELECT_YES;
+            } else if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.725f, 0.795f)) {
+                sel = FS_BTN_SELECT_QUIT;
+            }
+            if (sel >= 0) {
+                this->buttonIndex = sel;
+                sTouchConfigMode = this->configMode;
+                sTouchMenuMode = this->menuMode;
+                sTouchPressDelay = 2;
+            }
+        }
+        return;
+    }
+    if (this->menuMode != FS_MENU_MODE_CONFIG) {
+        return;
+    }
+
+    switch (this->configMode) {
+        case CM_MAIN_MENU:
+        case CM_SELECT_COPY_SOURCE:
+        case CM_SELECT_COPY_DEST:
+        case CM_ERASE_SELECT: {
+            s16 row = FileChoose_TouchFindRow(hx, hy, this->configMode == CM_MAIN_MENU);
+            if (row >= 0) {
+                this->buttonIndex = row;
+                sTouchConfigMode = this->configMode;
+                sTouchMenuMode = this->menuMode;
+                sTouchPressDelay = 2;
+            }
+            break;
+        }
+        case CM_COPY_CONFIRM:
+        case CM_ERASE_CONFIRM: {
+            // Confirm screens: "confirm" button at the top, "cancel" below it.
+            s16 sel = -1;
+            if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.655f, 0.722f)) {
+                sel = FS_BTN_CONFIRM_YES;
+            } else if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.725f, 0.795f)) {
+                sel = FS_BTN_CONFIRM_QUIT;
+            }
+            if (sel >= 0) {
+                this->buttonIndex = sel;
+                sTouchConfigMode = this->configMode;
+                sTouchMenuMode = this->menuMode;
+                sTouchPressDelay = 2;
+            }
+            break;
+        }
+        case CM_OPTIONS_MENU: {
+            // Settings screen: tap a value to pick it. Row 0 = sound, row 1 = Z-targeting.
+            f32 px = (hx * 1080.0f) + 1170.0f;
+            f32 py = hy * 1080.0f;
+            if (py >= 410.0f && py <= 515.0f) {
+                static const f32 sL[] = { 700.0f, 965.0f, 1225.0f, 1430.0f };
+                static const f32 sR[] = { 935.0f, 1150.0f, 1365.0f, 1645.0f };
+                s16 i;
+                for (i = 0; i < 4; i++) {
+                    if (px >= sL[i] && px <= sR[i]) {
+                        gSaveContext.audioSetting = i;
+                        FileChoose_TouchSetSelectedSetting(0);
+                        Audio_PlaySfxGeneral(NA_SE_SY_FSEL_CURSOR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                             &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+                        break;
+                    }
+                }
+            } else if (py >= 595.0f && py <= 700.0f) {
+                if (px >= 735.0f && px <= 895.0f) {
+                    gSaveContext.zTargetSetting = 0; // switch
+                } else if (px >= 955.0f && px <= 1155.0f) {
+                    gSaveContext.zTargetSetting = 1; // hold
+                } else {
+                    break;
+                }
+                FileChoose_TouchSetSelectedSetting(1);
+                Audio_PlaySfxGeneral(NA_SE_SY_FSEL_CURSOR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+            }
+            break;
+        }
+        case CM_NAME_ENTRY: {
+            // Character grid: 13 columns x 5 rows.
+            f32 colF = ((hx * 1080.0f) + 1170.0f - 735.0f) / 74.2f;
+            f32 rowF = ((hy * 1080.0f) - 395.0f) / 74.0f;
+            s16 col = (s16)floorf(colF + 0.5f);
+            s16 row = (s16)floorf(rowF + 0.5f);
+            if (col >= 0 && col <= 12 && row >= 0 && row <= 4 && fabsf(colF - col) < 0.5f &&
+                fabsf(rowF - row) < 0.5f) {
+                this->kbdX = col;
+                this->kbdY = row;
+                this->charIndex = row * 13 + col;
+                sTouchConfigMode = this->configMode;
+                sTouchMenuMode = this->menuMode;
+                sTouchPressDelay = 2;
+            } else if (hy >= 0.705f && hy <= 0.770f) {
+                // Bottom buttons: Hiragana/Thai-consonants, Katakana/vowels, English, backspace, end.
+                static const f32 sBtnLeft[] = { 727.0f, 948.0f, 1170.0f, 1320.0f, 1467.0f };
+                static const f32 sBtnRight[] = { 922.0f, 1147.0f, 1295.0f, 1443.0f, 1660.0f };
+                f32 px = (hx * 1080.0f) + 1170.0f;
+                s16 i;
+                for (i = 0; i < 5; i++) {
+                    if (px >= sBtnLeft[i] - 10.0f && px <= sBtnRight[i] + 10.0f) {
+                        this->kbdY = 5;
+                        this->kbdX = i;
+                        this->kbdButton = i;
+                        sTouchConfigMode = this->configMode;
+                        sTouchMenuMode = this->menuMode;
+                        sTouchPressDelay = 2;
+                        break;
+                    }
+                }
+            }
+            break;
+        }
+        default:
+            break;
+    }
+}
+
 void FileChoose_Main(GameState* thisx) {
     static void* controlsTextures[] = {
         gFileSelControlsENGTex,
@@ -3034,6 +3238,8 @@ void FileChoose_Main(GameState* thisx) {
     gSPSegment(POLY_OPA_DISP++, 0x02, this->parameterSegment);
 
     Gfx_SetupFrame(this->state.gfxCtx, 0, 0, 0);
+
+    FileChoose_TouchInput(this);
 
     this->stickRelX = input->rel.stick_x;
     this->stickRelY = input->rel.stick_y;

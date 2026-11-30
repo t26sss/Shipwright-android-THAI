@@ -22,6 +22,8 @@
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/SaveManager.h"
 #include "soh/Enhancements/kaleido.h"
+#include <math.h>
+#include "soh/Enhancements/TouchMenu/TouchMenu.h"
 #include <soh_assets.h>
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -3830,6 +3832,177 @@ void KaleidoScope_UpdateDungeonMap(PlayState* play) {
     }
 }
 
+// THAI: touch input for the pause menu. px/py are screen pixels at a 2340x1080 reference size (measured from
+// screenshots). Handles the Z / R page tabs on every page and picking a slot on the item, equipment and quest pages.
+// Tapping the already-selected equipment presses A (equips it). The overworld map page selects its blue dots;
+// dungeon maps are not handled yet.
+static void KaleidoScope_TouchInput(PlayState* play, PauseContext* pauseCtx, Input* input) {
+    f32 hx, hy, px, py;
+
+    TouchMenu_MarkPauseActive();
+    if (!TouchMenu_ConsumeTap(&hx, &hy)) {
+        return;
+    }
+    px = (hx * 1080.0f) + 1170.0f;
+    py = hy * 1080.0f;
+
+    if (py >= 470.0f && py <= 630.0f) {
+        if (px >= 540.0f && px <= 700.0f) {
+            KaleidoScope_SwitchPage(pauseCtx, 0);
+            return;
+        }
+        if (px >= 1690.0f && px <= 1800.0f) {
+            KaleidoScope_SwitchPage(pauseCtx, 2);
+            return;
+        }
+    }
+
+    if (pauseCtx->pageIndex == PAUSE_ITEM) {
+        // Item grid: 6 columns x 4 rows. Slot 0 is centred at (797, 342), 147/148 px apart.
+        f32 colF = (px - 797.0f) / 147.0f;
+        f32 rowF = (py - 342.0f) / 148.0f;
+        s16 col = (s16)floorf(colF + 0.5f);
+        s16 row = (s16)floorf(rowF + 0.5f);
+        if (col >= 0 && col <= 5 && row >= 0 && row <= 3 && fabsf(colF - col) < 0.5f && fabsf(rowF - row) < 0.5f) {
+            s16 slot = row * 6 + col;
+            // Empty slots are skipped: the cursor code would slide off them on its own.
+            if (gSaveContext.inventory.items[slot] != ITEM_NONE) {
+                pauseCtx->cursorSpecialPos = 0;
+                pauseCtx->cursorX[PAUSE_ITEM] = col;
+                pauseCtx->cursorY[PAUSE_ITEM] = row;
+                pauseCtx->cursorPoint[PAUSE_ITEM] = slot;
+                pauseCtx->cursorSlot[PAUSE_ITEM] = slot;
+                pauseCtx->cursorItem[PAUSE_ITEM] = gSaveContext.inventory.items[slot];
+                Audio_PlaySfxGeneral(NA_SE_SY_CURSOR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+            }
+        }
+    } else if (pauseCtx->pageIndex == PAUSE_EQUIP) {
+        // Equipment: column 0 = upgrades (x 715), columns 1-3 = swords/shields/tunics/boots (x 1296 + 148 per column).
+        // Rows (sword, shield, tunic, boots) are 148 px apart starting at y 342.
+        f32 rowF = (py - 342.0f) / 148.0f;
+        s16 row = (s16)floorf(rowF + 0.5f);
+        s16 col = -1;
+        if (px >= 640.0f && px <= 790.0f) {
+            col = 0;
+        } else if (px >= 1220.0f && px <= 1670.0f) {
+            col = 1 + (s16)floorf(((px - 1296.0f) / 148.0f) + 0.5f);
+            if (col < 1) {
+                col = 1;
+            }
+        }
+        if (col >= 0 && col <= 3 && row >= 0 && row <= 3 && fabsf(rowF - row) < 0.5f) {
+            s16 point = col + row * 4;
+            bool valid;
+            if (col == 0) {
+                valid = (row == 0) ? ((CUR_UPG_VALUE(UPG_BULLET_BAG) != 0) || (CUR_UPG_VALUE(UPG_QUIVER) != 0))
+                                   : (CUR_UPG_VALUE(row) != 0);
+            } else {
+                valid = (gBitFlags[point - 1] & gSaveContext.inventory.equipment) != 0;
+            }
+            if (valid) {
+                if (pauseCtx->cursorSpecialPos == 0 && pauseCtx->cursorX[PAUSE_EQUIP] == col &&
+                    pauseCtx->cursorY[PAUSE_EQUIP] == row) {
+                    // Second tap on the highlighted piece of equipment: same as pressing A.
+                    input->press.button |= BTN_A;
+                } else {
+                    pauseCtx->cursorSpecialPos = 0;
+                    pauseCtx->cursorX[PAUSE_EQUIP] = col;
+                    pauseCtx->cursorY[PAUSE_EQUIP] = row;
+                    pauseCtx->cursorPoint[PAUSE_EQUIP] = point;
+                    Audio_PlaySfxGeneral(NA_SE_SY_CURSOR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                         &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+                }
+            }
+        }
+    } else if (pauseCtx->pageIndex == PAUSE_QUEST) {
+        // Quest page: slot positions come from the game's own tables (D_8082B138/198/1F8, in vertex units).
+        // 4.7 px per unit with the page centred at (1165, 537) was fitted to the screenshots.
+        f32 ux = (px - 1165.0f) / 4.7f;
+        f32 uy = (537.0f - py) / 4.7f;
+        s16 i;
+        s16 hit = -1;
+        f32 bestDist = 1000.0f;
+        for (i = 0; i <= 24; i++) {
+            f32 size = (f32)D_8082B1F8[i];
+            f32 cx = D_8082B138[i] + size / 2.0f;
+            f32 cy = D_8082B198[i] - size / 2.0f;
+            f32 reach = (size / 2.0f < 9.0f ? 9.0f : size / 2.0f) + 2.0f;
+            f32 reachX = reach;
+            f32 reachY = reach;
+            f32 dx, dy;
+            if (i == 23) {
+                // The gold skulltula box is wide: also accept taps on the "100" counter.
+                cx = -84.0f;
+                reachX = 24.0f;
+                reachY = 12.0f;
+            }
+            dx = fabsf(ux - cx);
+            dy = fabsf(uy - cy);
+            if (dx <= reachX && dy <= reachY && (dx + dy) < bestDist) {
+                bestDist = dx + dy;
+                hit = i;
+            }
+        }
+        if (hit >= 0 && KaleidoScope_UpdateQuestStatusPoint(pauseCtx, hit) != 0) {
+            s16 item;
+            pauseCtx->cursorSpecialPos = 0;
+            pauseCtx->cursorPoint[PAUSE_QUEST] = hit;
+            if (hit != 0x18) {
+                if (CHECK_QUEST_ITEM(hit)) {
+                    item = (hit < 6) ? (hit + 0x66) : (hit < 0x12) ? (hit + 0x54) : (hit + 0x5A);
+                } else {
+                    item = PAUSE_ITEM_NONE;
+                }
+            } else {
+                item = ((gSaveContext.inventory.questItems & 0xF0000000) != 0) ? 0x72 : PAUSE_ITEM_NONE;
+            }
+            pauseCtx->cursorItem[PAUSE_QUEST] = item;
+            pauseCtx->cursorSlot[PAUSE_QUEST] = hit;
+            pauseCtx->unk_1E4 = 0;
+            pauseCtx->nameDisplayTimer = 0;
+            Audio_PlaySfxGeneral(NA_SE_SY_CURSOR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                 &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+        }
+    } else if (pauseCtx->pageIndex == PAUSE_MAP && !sInDungeonScene) {
+        // Overworld map: tap one of the blue dots to look at that area. The dot positions are read from the game's
+        // own vertex data (mapPageVtx[124 + 4 * i]); same 4.7 px per unit / (1165, 537) centre as the quest page.
+        f32 ux = (px - 1165.0f) / 4.7f;
+        f32 uy = (537.0f - py) / 4.7f;
+        s16 i;
+        s16 hit = -1;
+        f32 bestDist = 1000.0f;
+        if (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0)) {
+            ux = -ux;
+        }
+        for (i = 0; i < 12; i++) {
+            Vtx* dot = &pauseCtx->mapPageVtx[124 + i * 4];
+            f32 w, h, cx, cy, dist;
+            if (pauseCtx->worldMapPoints[i] == 0) {
+                continue;
+            }
+            w = (f32)(dot[1].v.ob[0] - dot[0].v.ob[0]);
+            h = (f32)(dot[0].v.ob[1] - dot[2].v.ob[1]);
+            cx = dot[0].v.ob[0] + w / 2.0f;
+            cy = dot[0].v.ob[1] - h / 2.0f;
+            dist = fabsf(ux - cx) + fabsf(uy - cy);
+            if (dist <= 14.0f && dist < bestDist) {
+                bestDist = dist;
+                hit = i;
+            }
+        }
+        if (hit >= 0) {
+            pauseCtx->cursorSpecialPos = 0;
+            pauseCtx->cursorPoint[PAUSE_WORLD_MAP] = hit;
+            pauseCtx->cursorItem[PAUSE_MAP] = hit;
+            pauseCtx->cursorSlot[PAUSE_MAP] = hit + 0x1F;
+            KaleidoScope_SetCursorVtx(pauseCtx, pauseCtx->cursorSlot[PAUSE_MAP] * 4, pauseCtx->mapPageVtx);
+            Audio_PlaySfxGeneral(NA_SE_SY_CURSOR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                 &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+        }
+    }
+}
+
 void KaleidoScope_Update(PlayState* play) {
     static s16 D_8082B258 = 0;
     static s16 D_8082B25C = 10;
@@ -3857,6 +4030,7 @@ void KaleidoScope_Update(PlayState* play) {
             pauseCtx->stickRelX = input->rel.stick_x;
             pauseCtx->stickRelY = input->rel.stick_y;
             KaleidoScope_UpdateCursorSize(&play->pauseCtx);
+            KaleidoScope_TouchInput(play, pauseCtx, input);
             KaleidoScope_HandlePageToggles(pauseCtx, input);
         } else if ((pauseCtx->pageIndex == PAUSE_QUEST) && ((pauseCtx->unk_1E4 < 3) || (pauseCtx->unk_1E4 == 5))) {
             KaleidoScope_UpdateCursorSize(&play->pauseCtx);
