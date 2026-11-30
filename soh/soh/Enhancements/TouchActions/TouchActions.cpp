@@ -21,6 +21,11 @@ extern PlayState* gPlayState;
 
 void Player_Action_80842180(Player* player, PlayState* play); // untargeted walking/running
 void Player_PlayVoiceSfx(Player* player, u16 sfxId);
+
+// Item helpers from z_player.c
+void Player_UseItem(PlayState* play, Player* player, s32 item);
+s32 Player_GetItemOnButton(PlayState* play, s32 index);
+s32 Player_ItemIsInUse(Player* player, s32 item);
 }
 
 #define CVAR_SEPARATE_ROLL CVAR_ENHANCEMENT("SeparateRollButton")
@@ -80,6 +85,67 @@ extern "C" void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY) {
     *camY = sCamDeltaY;
     sCamDeltaX = 0.0f;
     sCamDeltaY = 0.0f;
+}
+
+// Items that are simply taken out when their button is pressed (and used by pressing again). Selecting
+// one of these takes it out right away; the others (ocarina, bottles, magic, nuts, masks...) would be
+// used on the spot, so for them selecting only chooses what A will do.
+static bool IsTakeOutItem(s32 item) {
+    switch (item) {
+        case ITEM_STICK:
+        case ITEM_BOW:
+        case ITEM_BOW_ARROW_FIRE:
+        case ITEM_BOW_ARROW_ICE:
+        case ITEM_BOW_ARROW_LIGHT:
+        case ITEM_SLINGSHOT:
+        case ITEM_BOOMERANG:
+        case ITEM_HOOKSHOT:
+        case ITEM_LONGSHOT:
+        case ITEM_HAMMER:
+        case ITEM_BOMB:
+        case ITEM_BOMBCHU:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Slot whose item we have taken out because it was selected (-1 = none)
+static int sAppliedSlot = -1;
+
+// Runs from the player's item handling every update. Selecting an icon takes the item out (like the first
+// press of its C button); selecting nothing puts it away again. Using it is still A (see the remap above).
+extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* play) {
+    if (player == nullptr || play == nullptr) {
+        return;
+    }
+    const int wanted = sSelectedItem.load();
+    if (wanted == sAppliedSlot) {
+        return;
+    }
+
+    if (wanted < 0) {
+        // Deselected: put away what we took out, if it is still in hand
+        const s32 previous = Player_GetItemOnButton(play, sAppliedSlot + 1);
+        if (previous < ITEM_NONE_FE && Player_ItemIsInUse(player, previous)) {
+            Player_UseItem(play, player, ITEM_NONE);
+        }
+        sAppliedSlot = -1;
+        return;
+    }
+
+    if (!ItemSelectEnabled()) {
+        return;
+    }
+    const s32 buttonIndex = wanted + 1; // slots 0-6 are C-left, C-down, C-right, D-pad up/down/left/right
+    const s32 item = Player_GetItemOnButton(play, buttonIndex);
+    if (item < ITEM_NONE_FE && IsTakeOutItem(item)) {
+        player->heldItemButton = (s8)buttonIndex;
+        if (!Player_ItemIsInUse(player, item)) {
+            Player_UseItem(play, player, item); // takes it out, does not use it
+        }
+    }
+    sAppliedSlot = wanted;
 }
 
 // Touch "Navi" button = C-up (talk to Navi / first-person look). Injected into the player's input copy.

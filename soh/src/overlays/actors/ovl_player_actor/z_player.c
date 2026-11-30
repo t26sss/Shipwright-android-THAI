@@ -41,6 +41,8 @@
 extern void Ship_Mobile_HandleTouchCamera(f32* camX, f32* camY);
 // Finger-drag camera movement accumulated since the last call (see TouchActions.cpp)
 extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
+// Takes out / puts away the item chosen by tapping its HUD icon (see TouchActions.cpp)
+extern void TouchActions_ProcessItemSelection(Player* player, PlayState* play);
 extern bool Ship_Mobile_IsTouchItemButtonPulse(void);
 extern bool Ship_Mobile_IsItemButtonHeld(void);
 #endif
@@ -2547,6 +2549,7 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
         }
 
 #ifdef __ANDROID__
+        TouchActions_ProcessItemSelection(this, play);
         if (Ship_Mobile_IsTouchItemButtonPulse() && this->heldItemButton > 0 &&
             this->heldItemButton < (s8)ARRAY_COUNT(sItemButtons)) {
             sControlInput->press.button |= sItemButtons[this->heldItemButton];

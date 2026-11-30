@@ -34,11 +34,6 @@ static std::map<int32_t, const char*> imguiScaleOptions = {
     { 3, T("X-Large") },
 };
 
-static const std::map<int32_t, const char*> uiLanguageOptions = {
-    { 0, "English" },
-    { 1, "ไทย (Thai)" },
-};
-
 static const std::map<int32_t, const char*> menuThemeOptions = {
     { UIWidgets::Colors::Red, T("Red") },
     { UIWidgets::Colors::DarkRed, T("Dark Red") },
@@ -226,7 +221,6 @@ extern "C" MessageTableEntry* sNesMessageEntryTablePtr;
 extern "C" MessageTableEntry* sGerMessageEntryTablePtr;
 extern "C" MessageTableEntry* sFraMessageEntryTablePtr;
 extern "C" MessageTableEntry* sJpnMessageEntryTablePtr;
-extern "C" MessageTableEntry* sThaMessageEntryTablePtr;
 
 static const std::array<MessageTableEntry**, LANGUAGE_MAX> messageTables = {
     &sNesMessageEntryTablePtr, &sGerMessageEntryTablePtr, &sFraMessageEntryTablePtr, &sJpnMessageEntryTablePtr
@@ -242,14 +236,6 @@ void SohMenu::UpdateLanguageMap(std::map<int32_t, const char*>& languageMap) {
             languageMap.erase(i);
         }
     }
-    // THAI: Thai is a separate language setting
-    if (sThaMessageEntryTablePtr != NULL) {
-        if (!languageMap.contains(LANGUAGE_THA)) {
-            languageMap.insert(std::make_pair(LANGUAGE_THA, languages.at(LANGUAGE_THA)));
-        }
-    } else {
-        languageMap.erase(LANGUAGE_THA);
-    }
 }
 
 void SohMenu::AddMenuSettings() {
@@ -260,13 +246,6 @@ void SohMenu::AddMenuSettings() {
 
     // General - Settings
     AddWidget(path, T("Menu Settings"), WIDGET_SEPARATOR_TEXT);
-    AddWidget(path, "Menu Language / ภาษาเมนู", WIDGET_CVAR_COMBOBOX)
-        .CVar("gSettings.UILanguage")
-        .RaceDisable(false)
-        .Options(ComboboxOptions()
-                     .Tooltip("Restart the game to apply the new language.\nต้องเปิดเกมใหม่เพื่อเปลี่ยนภาษาเมนู")
-                     .ComboMap(uiLanguageOptions)
-                     .DefaultIndex(0));
     AddWidget(path, T("Menu Theme"), WIDGET_CVAR_COMBOBOX)
         .CVar(CVAR_SETTING("Menu.Theme"))
         .RaceDisable(false)
