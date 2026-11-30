@@ -3846,6 +3846,16 @@ static void KaleidoScope_TouchInput(PlayState* play, PauseContext* pauseCtx, Inp
     px = (hx * 1080.0f) + 1170.0f;
     py = hy * 1080.0f;
 
+    // The A / B / Start buttons of the HUD (wherever the HUD settings put them): A confirms, B opens the save
+    // prompt, Start closes the pause menu.
+    {
+        int hudId;
+        if (TouchMenu_HudButtonAt(px, py, &hudId)) {
+            input->press.button |= (hudId == 0) ? BTN_A : (hudId == 1) ? BTN_B : BTN_START;
+            return;
+        }
+    }
+
     // Bottom name bar (map / page name on every page) = B, which opens the save prompt.
     if (px >= 880.0f && px <= 1455.0f && py >= 890.0f && py <= 990.0f) {
         input->press.button |= BTN_B;

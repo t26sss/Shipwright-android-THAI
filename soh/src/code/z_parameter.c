@@ -22,6 +22,7 @@
 #include "soh/Enhancements/gameplaystats.h"
 #include "soh/ObjectExtension/ActorMaximumHealth.h"
 #include "soh/Enhancements/speedrun/Speedrun.h"
+#include "soh/Enhancements/TouchMenu/TouchMenu.h"
 
 #include "message_data_static.h"
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -4150,6 +4151,8 @@ void Interface_DrawItemButtons(PlayState* play) {
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, bButtonColor.r, bButtonColor.g, bButtonColor.b, interfaceCtx->bAlpha);
     gDPSetEnvColor(OVERLAY_DISP++, 0, 0, 0, 255);
 
+    // THAI: remember where the B button is so the pause menu can be tapped there
+    TouchMenu_SetHudButton(1, PosX_BtnB + BBtnScaled / 2.0f, PosY_BtnB + BBtnScaled / 2.0f, interfaceCtx->bAlpha);
     OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, gButtonBackgroundTex, BBtn_Size, BBtn_Size, PosX_BtnB, PosY_BtnB,
                                   BBtnScaled, BBtnScaled, BBtn_factor, BBtn_factor);
 
@@ -4185,6 +4188,9 @@ void Interface_DrawItemButtons(PlayState* play) {
 
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, startButtonColor.r, startButtonColor.g, startButtonColor.b,
                             interfaceCtx->startAlpha);
+            // THAI: remember where the Start button is so the pause menu can be tapped there
+            TouchMenu_SetHudButton(2, PosX_StartBtn + StartBTN_W_Scaled / 2.0f, PosY_StartBtn + StartBTN_H_Scaled / 2.0f,
+                                   interfaceCtx->startAlpha);
             gSPWideTextureRectangle(OVERLAY_DISP++, PosX_StartBtn << 2, PosY_StartBtn << 2,
                                     (PosX_StartBtn + StartBTN_W_Scaled) << 2, (PosY_StartBtn + StartBTN_H_Scaled) << 2,
                                     G_TX_RENDERTILE, 0, 0, StartBTN_W_factor, StartBTN_H_factor);
@@ -5766,6 +5772,8 @@ void Interface_Draw(PlayState* play) {
         gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
         gDPSetPrimColor(OVERLAY_DISP++, 0, 0, aButtonColor.r, aButtonColor.g, aButtonColor.b, interfaceCtx->aAlpha);
         if (fullUi) {
+            // THAI: remember where the A button is so the pause menu can be tapped there
+            TouchMenu_SetHudButton(0, PosX_BtnA + 23.0f, PosY_BtnA + 23.0f, interfaceCtx->aAlpha);
             Interface_DrawActionButton(play, PosX_BtnA, PosY_BtnA);
         }
         gDPPipeSync(OVERLAY_DISP++);

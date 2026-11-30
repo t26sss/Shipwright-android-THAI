@@ -20,6 +20,12 @@ void TouchMenu_MarkPauseActive(void);
 // measured in screen heights (so they do not depend on resolution or on widescreen).
 bool TouchMenu_ConsumeTap(float* hx, float* hy);
 
+// The HUD buttons shown at the top of the pause screen (A = 0, B = 1, Start = 2). The HUD code reports where it drew
+// each one (centre in 4:3 screen units, so it follows the HUD position settings); the pause menu asks which one a
+// tap landed on. px/py are in the 2340x1080 reference pixels used by the pause menu touch code.
+void TouchMenu_SetHudButton(int id, float centerX, float centerY, float alpha);
+bool TouchMenu_HudButtonAt(float px, float py, int* id);
+
 #ifdef __cplusplus
 }
 #endif
