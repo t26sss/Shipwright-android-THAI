@@ -3070,12 +3070,12 @@ static void FileChoose_TouchInput(FileChooseContext* this) {
         if (this->selectMode == SM_CONFIRM_FILE) {
             s16 sel = -1;
             if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.655f, 0.722f)) {
-                sel = FS_BTN_SELECT_YES;
+                sel = FS_BTN_CONFIRM_YES;
             } else if (FileChoose_TouchIn(hx, hy, -0.43f, -0.15f, 0.725f, 0.795f)) {
-                sel = FS_BTN_SELECT_QUIT;
+                sel = FS_BTN_CONFIRM_QUIT;
             }
             if (sel >= 0) {
-                this->buttonIndex = sel;
+                this->confirmButtonIndex = sel;
                 sTouchConfigMode = this->configMode;
                 sTouchMenuMode = this->menuMode;
                 sTouchPressDelay = 2;
@@ -3111,7 +3111,7 @@ static void FileChoose_TouchInput(FileChooseContext* this) {
                 sel = FS_BTN_CONFIRM_QUIT;
             }
             if (sel >= 0) {
-                this->buttonIndex = sel;
+                this->confirmButtonIndex = sel;
                 sTouchConfigMode = this->configMode;
                 sTouchMenuMode = this->menuMode;
                 sTouchPressDelay = 2;
