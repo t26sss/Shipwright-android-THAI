@@ -2390,7 +2390,9 @@ public class MainActivity extends SDLActivity{
                         float dx = downX - ringCx;
                         float dy = downY - ringCy;
                         if (dx * dx + dy * dy > hitRadius * hitRadius) {
-                            return false;
+                            // Not on the stick: do not start it, but keep receiving this touch so that taps on game
+                            // menus (handleGameMenuTap, which needs the finger-up event) still work.
+                            return true;
                         }
                     }
                     leftStickPointerId = event.getPointerId(actionIndex);
