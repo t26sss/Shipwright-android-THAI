@@ -4047,6 +4047,25 @@ void KaleidoScope_Update(PlayState* play) {
         }
     }
 
+    // THAI: tap Yes / No on the save prompt (state 7, unk_1EC 1 = waiting for the choice).
+    if (pauseCtx->state == 7 && pauseCtx->unk_1EC == 1) {
+        float touchHx, touchHy;
+        TouchMenu_MarkPauseActive();
+        if (TouchMenu_ConsumeTap(&touchHx, &touchHy)) {
+            f32 px = (touchHx * 1080.0f) + 1170.0f;
+            f32 py = touchHy * 1080.0f;
+            if (py >= 480.0f && py <= 730.0f) {
+                if (px >= 880.0f && px <= 1140.0f) {
+                    pauseCtx->promptChoice = 0;
+                    input->press.button |= BTN_A;
+                } else if (px >= 1230.0f && px <= 1450.0f) {
+                    pauseCtx->promptChoice = 4;
+                    input->press.button |= BTN_A;
+                }
+            }
+        }
+    }
+
     switch (pauseCtx->state) {
         case 3:
             for (int buttonIndex = 0; buttonIndex < ARRAY_COUNT(gSaveContext.buttonStatus); buttonIndex++) {
