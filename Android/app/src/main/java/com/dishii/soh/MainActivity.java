@@ -2345,10 +2345,14 @@ public class MainActivity extends SDLActivity{
                         deltaX *= scale;
                         deltaY *= scale;
                     }
-                    // The ring may be scaled; the knob lives inside it, so divide by the scale.
-                    leftJoystickKnob.setX(leftJoystick.getWidth() / 2.0f + deltaX / stickScale -
+                    // Knob travel is mapped to the ring: full stick = knob touching the inside of the ring edge.
+                    final float knobTravelX = Math.max(0.0f,
+                            (leftJoystick.getWidth() - leftJoystickKnob.getWidth()) / 2.0f);
+                    final float knobTravelY = Math.max(0.0f,
+                            (leftJoystick.getHeight() - leftJoystickKnob.getHeight()) / 2.0f);
+                    leftJoystickKnob.setX(leftJoystick.getWidth() / 2.0f + deltaX / maxRadius * knobTravelX -
                             leftJoystickKnob.getWidth() / 2.0f);
-                    leftJoystickKnob.setY(leftJoystick.getHeight() / 2.0f + deltaY / stickScale -
+                    leftJoystickKnob.setY(leftJoystick.getHeight() / 2.0f + deltaY / maxRadius * knobTravelY -
                             leftJoystickKnob.getHeight() / 2.0f);
                     setAxis(ControllerButtons.AXIS_LX, (short) (deltaX / maxRadius * Short.MAX_VALUE));
                     setAxis(ControllerButtons.AXIS_LY, (short) (deltaY / maxRadius * Short.MAX_VALUE));

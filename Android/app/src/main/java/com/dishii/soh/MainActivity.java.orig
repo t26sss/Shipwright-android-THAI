@@ -2197,14 +2197,20 @@ public class MainActivity extends SDLActivity{
     private float menuTapDownX, menuTapDownY;
     private long menuTapDownTime;
     private boolean menuTapMoved;
+    // The left stick only starts after the finger has dragged; a plain tap in a menu never moves it.
+    private boolean leftStickEngaged = true;
+
+    private boolean isGameMenuTapActive() {
+        return nativeIsMenuTouchMode() || nativeIsPauseTapMode();
+    }
 
     private boolean handleGameMenuTap(MotionEvent event) {
         if (overlayView == null) {
             return false;
         }
-        // consume = a full-screen game menu (taps only); observe = pause menu (forward taps, keep normal controls).
-        final boolean consume = nativeIsMenuTouchMode();
-        if (!consume && !nativeIsPauseTapMode()) {
+        // Taps are forwarded to the game in every menu, but the touch controls keep working (analog stays usable).
+        final boolean consume = false;
+        if (!isGameMenuTapActive()) {
             return false;
         }
         switch (event.getActionMasked()) {
@@ -2312,13 +2318,22 @@ public class MainActivity extends SDLActivity{
                         leftStickStartY = leftJoystick.getY() + leftJoystick.getHeight() / 2.0f;
                     }
                     centerLeftKnob();
-                    leftJoystick.setVisibility(View.VISIBLE);
+                    leftStickEngaged = !isGameMenuTapActive();
+                    leftJoystick.setVisibility(leftStickEngaged ? View.VISIBLE : View.INVISIBLE);
                     return true;
                 }
                 case MotionEvent.ACTION_MOVE: {
                     int idx = event.findPointerIndex(leftStickPointerId);
                     if (idx < 0) {
                         return true;
+                    }
+                    if (!leftStickEngaged) {
+                        if (Math.hypot(event.getX(idx) - leftStickStartX, event.getY(idx) - leftStickStartY)
+                                <= dpToPixels(24)) {
+                            return true;
+                        }
+                        leftStickEngaged = true;
+                        leftJoystick.setVisibility(View.VISIBLE);
                     }
                     final float stickScale = getStickScale();
                     final float maxRadius = dpToPixels(51) * stickScale;
