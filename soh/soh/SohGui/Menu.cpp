@@ -12,6 +12,11 @@
 #include "soh/Enhancements/speedrun/Speedrun.h"
 #include "soh/OTRGlobals.h"
 #include "SohModals.h"
+#include <imgui_internal.h>
+#ifdef __ANDROID__
+#include <jni.h>
+#include <SDL.h>
+#endif
 
 extern "C" {
 #include "z64.h"
@@ -570,11 +575,81 @@ void Menu::MenuDrawItem(WidgetInfo& widget, UIWidgets::Colors menuThemeIndex) {
     }
 }
 
+#ifdef __ANDROID__
+// THAI: tell the Java activity when the menu opens/closes so the touch overlay stops swallowing taps while the menu is
+// open (MainActivity.setTouchControlsMenuVisibleFromNative was never called before).
+static void NotifyAndroidMenuVisible(bool visible) {
+    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    jobject activity = (jobject)SDL_AndroidGetActivity();
+    if (env == nullptr || activity == nullptr) {
+        return;
+    }
+    jclass activityClass = env->GetObjectClass(activity);
+    if (activityClass != nullptr) {
+        jmethodID method = env->GetMethodID(activityClass, "setTouchControlsMenuVisibleFromNative", "(Z)V");
+        if (method != nullptr) {
+            env->CallVoidMethod(activity, method, visible ? JNI_TRUE : JNI_FALSE);
+        }
+        env->DeleteLocalRef(activityClass);
+    }
+    env->DeleteLocalRef(activity);
+}
+#endif
+
+// THAI: drag a finger to scroll the current child window. Call it near the end of the child, before EndChild().
+// A drag that starts mostly vertical scrolls (and cancels the widget under the finger); a mostly horizontal drag is left
+// alone so sliders still work. The scrollbar itself is not touched.
+static void TouchDragScroll() {
+    ImGuiContext& g = *ImGui::GetCurrentContext();
+    ImGuiWindow* win = g.CurrentWindow;
+    static ImGuiID dragWindow = 0;
+    static int dragMode = 0; // 0 = undecided, 1 = scrolling, 2 = leave to widgets
+    ImGuiIO& io = g.IO;
+
+    if (io.MouseClicked[0] && io.MousePos.x < win->InnerRect.Max.x &&
+        ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) {
+        dragWindow = win->ID;
+        dragMode = 0;
+    }
+    if (dragWindow != win->ID) {
+        return;
+    }
+    if (!io.MouseDown[0]) {
+        dragWindow = 0;
+        dragMode = 0;
+        return;
+    }
+    if (dragMode == 0) {
+        ImVec2 d = ImGui::GetMouseDragDelta(0, 0.0f);
+        if (fabsf(d.x) + fabsf(d.y) < 10.0f) {
+            return;
+        }
+        dragMode = fabsf(d.y) > fabsf(d.x) ? 1 : 2;
+        if (dragMode == 1) {
+            ImGui::ClearActiveID(); // do not "click" the button/checkbox the finger started on
+        }
+    }
+    if (dragMode == 1) {
+        ImGui::SetScrollY(win, win->Scroll.y - io.MouseDelta.y);
+    }
+}
+
+
 void Menu::Draw() {
     // Runs before the other windows draw, so this also keeps them hidden during a speedrun.
     if (Speedrun_EnforceGuiLockdown(*this)) {
         return;
     }
+#ifdef __ANDROID__
+    {
+        static bool lastMenuVisible = false;
+        bool nowVisible = IsVisible();
+        if (nowVisible != lastMenuVisible) {
+            lastMenuVisible = nowVisible;
+            NotifyAndroidMenuVisible(nowVisible);
+        }
+    }
+#endif
     if (!IsVisible()) {
         return;
     }
@@ -582,6 +657,7 @@ void Menu::Draw() {
     // Sync up the IsVisible flag if it was changed by ImGui
     SyncVisibilityConsoleVariable();
 }
+
 
 static bool freshOpen = true;
 void Menu::DrawElement() {
@@ -882,6 +958,7 @@ void Menu::DrawElement() {
             sectionIndex = nextIndex;
         }
     }
+    TouchDragScroll();
     ImGui::EndChild();
     ImGui::PopFont();
 
@@ -956,6 +1033,7 @@ void Menu::DrawElement() {
         }
     }
     if (!useColumns || menuSearchText.length() > 0) {
+        TouchDragScroll();
         ImGui::EndChild();
     }
 
