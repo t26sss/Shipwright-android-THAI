@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "Plandomizer.h"
 #include <soh/SohGui/SohGui.hpp>
 #include "soh/SohGui/UIWidgets.hpp"
@@ -878,7 +879,7 @@ void PlandomizerDrawIceTrapSetup(uint32_t index) {
                                                            .Padding(ImVec2(10.f, 6.f)))) {
             plandoLogData[index].iceTrapName =
                 Rando::Traps::GetTrapName(plandoLogData[index].iceTrapModel.GetRandomizerGet())
-                    .GetForLanguage(CVarGetInteger(CVAR_SETTING("Languages"), 0))
+                    .GetForLanguage(std::min<int32_t>(CVarGetInteger(CVAR_SETTING("Languages"), 0), LANGUAGE_FRA))
                     .c_str();
         }
         ImGui::SameLine();

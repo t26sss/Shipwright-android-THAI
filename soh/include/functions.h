@@ -2456,6 +2456,7 @@ void Message_DrawText(PlayState* play, Gfx** gfxP);
 // #region SOH [NTSC Support]
 s32 Kanji_OffsetFromShiftJIS(u32 arg0);
 void Font_LoadOrderedFontNTSC(Font* font);
+u8 Language_FromSetting(u8 setting);
 // #endregion
 
 // #region SOH [General]

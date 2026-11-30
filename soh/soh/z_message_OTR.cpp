@@ -1,3 +1,4 @@
+#include <unordered_set>
 #include <libultraship/libultraship.h>
 #include "soh/resource/type/Scene.h"
 #include <ship/utils/StringHelper.h>
@@ -12,6 +13,7 @@ extern "C" MessageTableEntry* sNesMessageEntryTablePtr;
 extern "C" MessageTableEntry* sGerMessageEntryTablePtr;
 extern "C" MessageTableEntry* sFraMessageEntryTablePtr;
 extern "C" MessageTableEntry* sJpnMessageEntryTablePtr;
+extern "C" MessageTableEntry* sThaMessageEntryTablePtr;
 extern "C" MessageTableEntry* sStaffMessageEntryTablePtr;
 // extern "C" MessageTableEntry* _message_0xFFFC_nes;
 
@@ -41,6 +43,24 @@ static void OTRMessage_LoadCustom(const std::string& folderPath, MessageTableEnt
             }
         }
     }
+}
+
+// THAI: true if the Thai mod provides this kanji-slot glyph in textures/kanji_tha/ (otherwise the normal glyph is used)
+extern "C" int Thai_KanjiGlyphExists(const char* glyphName) {
+    static std::unordered_set<std::string> sGlyphs;
+    static bool sLoaded = false;
+
+    if (!sLoaded) {
+        sLoaded = true;
+        auto lst = Ship::Context::GetInstance()->GetResourceManager()->GetArchiveManager()->ListFiles(
+            "textures/kanji_tha/*");
+        if (lst != nullptr) {
+            for (auto& path : *lst) {
+                sGlyphs.insert(path.substr(path.find_last_of('/') + 1));
+            }
+        }
+    }
+    return sGlyphs.count(glyphName) != 0;
 }
 
 MessageTableEntry* OTRMessage_LoadTable(const std::string& filePath, bool isNES) {
@@ -85,6 +105,10 @@ extern "C" void OTRMessage_Init() {
     }
     if (sJpnMessageEntryTablePtr == NULL) {
         sJpnMessageEntryTablePtr = OTRMessage_LoadTable("text/jpn_message_data_static/jpn_message_data_static", false);
+    }
+    // THAI: separate Thai language table (provided by the Thai mod)
+    if (sThaMessageEntryTablePtr == NULL) {
+        sThaMessageEntryTablePtr = OTRMessage_LoadTable("text/tha_message_data_static/tha_message_data_static", false);
     }
     // Note: Make sure this loads after PAL nes_message_data_static, so that message 0xFFFC is definitely loaded if it
     // exists

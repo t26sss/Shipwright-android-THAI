@@ -49,6 +49,22 @@ MessageTableEntry* sNesMessageEntryTablePtr = NULL;
 MessageTableEntry* sGerMessageEntryTablePtr = NULL;
 MessageTableEntry* sFraMessageEntryTablePtr = NULL;
 MessageTableEntry* sJpnMessageEntryTablePtr = NULL;
+// THAI: Thai text table (text/tha_message_data_static) and the flag that selects it
+MessageTableEntry* sThaMessageEntryTablePtr = NULL;
+u8 gThaiMode = 0;
+
+// THAI: converts the language setting (0..3 or LANGUAGE_THA) into gSaveContext.language
+u8 Language_FromSetting(u8 setting) {
+    gThaiMode = 0;
+    if (setting == LANGUAGE_THA) {
+        if (sThaMessageEntryTablePtr == NULL) {
+            return LANGUAGE_ENG;
+        }
+        gThaiMode = 1;
+        return LANGUAGE_JPN;
+    }
+    return setting;
+}
 MessageTableEntry* sStaffMessageEntryTablePtr = NULL;
 
 char* _message_0xFFFC_nes;
@@ -303,7 +319,7 @@ void Message_FindMessageJPN(PlayState* play, u16 textId) {
     const char* nextSeg;
     const char* seg;
     Font* font = &play->msgCtx.font;
-    MessageTableEntry* messageTableEntry = sJpnMessageEntryTablePtr;
+    MessageTableEntry* messageTableEntry = gThaiMode ? sThaMessageEntryTablePtr : sJpnMessageEntryTablePtr;
 
     seg = messageTableEntry->segment;
 
@@ -325,7 +341,7 @@ void Message_FindMessageJPN(PlayState* play, u16 textId) {
 
     // "Message not found!!!"
     osSyncPrintf(" メッセージが,見つからなかった！！！ = %x\n", textId);
-    messageTableEntry = sJpnMessageEntryTablePtr;
+    messageTableEntry = gThaiMode ? sThaMessageEntryTablePtr : sJpnMessageEntryTablePtr;
 
     foundSeg = messageTableEntry->segment;
     font->charTexBuf[0] = messageTableEntry->typePos;

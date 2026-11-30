@@ -11,6 +11,7 @@ extern MessageTableEntry* sNesMessageEntryTablePtr;
 extern MessageTableEntry* sGerMessageEntryTablePtr;
 extern MessageTableEntry* sFraMessageEntryTablePtr;
 extern MessageTableEntry* sJpnMessageEntryTablePtr;
+extern u8 gThaiMode;
 
 SpeedMeter D_801664D0;
 VisCvg sVisCvg;
@@ -343,9 +344,9 @@ void GameState_Update(GameState* gameState) {
         func_800C49F4(gfxCtx);
     }
 
-    gSaveContext.language = CVarGetInteger(CVAR_SETTING("Languages"), LANGUAGE_ENG);
+    gSaveContext.language = Language_FromSetting(CVarGetInteger(CVAR_SETTING("Languages"), LANGUAGE_ENG));
 
-    if (gSaveContext.language == LANGUAGE_JPN && sJpnMessageEntryTablePtr == NULL) {
+    if (gSaveContext.language == LANGUAGE_JPN && !gThaiMode && sJpnMessageEntryTablePtr == NULL) {
         gSaveContext.language = LANGUAGE_ENG;
     } else if (gSaveContext.language == LANGUAGE_GER && sGerMessageEntryTablePtr == NULL) {
         gSaveContext.language = LANGUAGE_ENG;
