@@ -10,6 +10,7 @@
 #include "soh/OTRGlobals.h"
 #include "soh/SohGui/UIWidgets.hpp"
 #include "soh/SohGui/SohGui.hpp"
+#include "soh/SohGui/ThaiText.h"
 
 using namespace UIWidgets;
 
@@ -408,7 +409,7 @@ InputViewerSettingsWindow::~InputViewerSettingsWindow() {
 
 void InputViewerSettingsWindow::DrawElement() {
     // gInputViewer.Scale
-    CVarSliderFloat("Input Viewer Scale: %.2f", CVAR_INPUT_VIEWER("Scale"),
+    CVarSliderFloat(SohGui::T("Input Viewer Scale: %.2f"), CVAR_INPUT_VIEWER("Scale"),
                     FloatSliderOptions()
                         .Color(THEME_COLOR)
                         .DefaultValue(1.0f)
@@ -418,23 +419,23 @@ void InputViewerSettingsWindow::DrawElement() {
                         .Tooltip("Sets the on screen size of the input viewer"));
 
     // gInputViewer.EnableDragging
-    CVarCheckbox("Enable Dragging", CVAR_INPUT_VIEWER("EnableDragging"),
+    CVarCheckbox(SohGui::T("Enable Dragging"), CVAR_INPUT_VIEWER("EnableDragging"),
                  CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
 
     UIWidgets::PaddedSeparator(true, true);
 
     // gInputViewer.ShowBackground
-    CVarCheckbox("Show Background Layer", CVAR_INPUT_VIEWER("ShowBackground"),
+    CVarCheckbox(SohGui::T("Show Background Layer"), CVAR_INPUT_VIEWER("ShowBackground"),
                  CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
 
     UIWidgets::PaddedSeparator(true, true);
 
     PushStyleHeader(THEME_COLOR);
-    if (ImGui::CollapsingHeader("Buttons")) {
+    if (ImGui::CollapsingHeader(SohGui::T("Buttons"))) {
 
         // gInputViewer.ButtonOutlineMode
         CVarCombobox(
-            "Button Outlines/Backgrounds", CVAR_INPUT_VIEWER("ButtonOutlineMode"), buttonOutlineOptions,
+            SohGui::T("Button Outlines/Backgrounds"), CVAR_INPUT_VIEWER("ButtonOutlineMode"), buttonOutlineOptions,
             ComboboxOptions({ { .disabled = !CVarGetInteger(CVAR_INPUT_VIEWER("UseGlobalButtonOutlineMode"), 1),
                                 .disabledTooltip = "Disabled because Global Button Outline is off" } })
                 .Color(THEME_COLOR)
@@ -443,7 +444,7 @@ void InputViewerSettingsWindow::DrawElement() {
                          "custom input viewers."));
 
         // gInputViewer.UseGlobalButtonOutlineMode
-        CVarCheckbox("Use for all buttons", CVAR_INPUT_VIEWER("UseGlobalButtonOutlineMode"),
+        CVarCheckbox(SohGui::T("Use for all buttons"), CVAR_INPUT_VIEWER("UseGlobalButtonOutlineMode"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
 
         UIWidgets::PaddedSeparator();
@@ -451,7 +452,7 @@ void InputViewerSettingsWindow::DrawElement() {
         bool useIndividualOutlines = !CVarGetInteger(CVAR_INPUT_VIEWER("UseGlobalButtonOutlineMode"), 1);
 
         // gInputViewer.ABtn
-        CVarCheckbox("Show A-Button Layers", CVAR_INPUT_VIEWER("ABtn"),
+        CVarCheckbox(SohGui::T("Show A-Button Layers"), CVAR_INPUT_VIEWER("ABtn"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("ABtn"), 1)) {
             ImGui::Indent();
@@ -460,7 +461,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.BBtn
-        CVarCheckbox("Show B-Button Layers", CVAR_INPUT_VIEWER("BBtn"),
+        CVarCheckbox(SohGui::T("Show B-Button Layers"), CVAR_INPUT_VIEWER("BBtn"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("BBtn"), 1)) {
             ImGui::Indent();
@@ -469,7 +470,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.CUp
-        CVarCheckbox("Show C-Up Layers", CVAR_INPUT_VIEWER("CUp"),
+        CVarCheckbox(SohGui::T("Show C-Up Layers"), CVAR_INPUT_VIEWER("CUp"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("CUp"), 1)) {
             ImGui::Indent();
@@ -478,7 +479,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.CRight
-        CVarCheckbox("Show C-Right Layers", CVAR_INPUT_VIEWER("CRight"),
+        CVarCheckbox(SohGui::T("Show C-Right Layers"), CVAR_INPUT_VIEWER("CRight"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("CRight"), 1)) {
             ImGui::Indent();
@@ -487,7 +488,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.CDown
-        CVarCheckbox("Show C-Down Layers", CVAR_INPUT_VIEWER("CDown"),
+        CVarCheckbox(SohGui::T("Show C-Down Layers"), CVAR_INPUT_VIEWER("CDown"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("CDown"), 1)) {
             ImGui::Indent();
@@ -496,7 +497,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.CLeft
-        CVarCheckbox("Show C-Left Layers", CVAR_INPUT_VIEWER("CLeft"),
+        CVarCheckbox(SohGui::T("Show C-Left Layers"), CVAR_INPUT_VIEWER("CLeft"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("CLeft"), 1)) {
             ImGui::Indent();
@@ -505,7 +506,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.LBtn
-        CVarCheckbox("Show L-Button Layers", CVAR_INPUT_VIEWER("LBtn"),
+        CVarCheckbox(SohGui::T("Show L-Button Layers"), CVAR_INPUT_VIEWER("LBtn"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("LBtn"), 1)) {
             ImGui::Indent();
@@ -514,7 +515,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.RBtn
-        CVarCheckbox("Show R-Button Layers", CVAR_INPUT_VIEWER("RBtn"),
+        CVarCheckbox(SohGui::T("Show R-Button Layers"), CVAR_INPUT_VIEWER("RBtn"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("RBtn"), 1)) {
             ImGui::Indent();
@@ -523,7 +524,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.ZBtn
-        CVarCheckbox("Show Z-Button Layers", CVAR_INPUT_VIEWER("ZBtn"),
+        CVarCheckbox(SohGui::T("Show Z-Button Layers"), CVAR_INPUT_VIEWER("ZBtn"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("ZBtn"), 1)) {
             ImGui::Indent();
@@ -532,7 +533,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.StartBtn
-        CVarCheckbox("Show Start Button Layers", CVAR_INPUT_VIEWER("StartBtn"),
+        CVarCheckbox(SohGui::T("Show Start Button Layers"), CVAR_INPUT_VIEWER("StartBtn"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(true));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("StartBtn"), 1)) {
             ImGui::Indent();
@@ -541,7 +542,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.Dpad
-        CVarCheckbox("Show D-Pad Layers", CVAR_INPUT_VIEWER("Dpad"),
+        CVarCheckbox(SohGui::T("Show D-Pad Layers"), CVAR_INPUT_VIEWER("Dpad"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(false));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("Dpad"), 0)) {
             ImGui::Indent();
@@ -550,7 +551,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.Mod1
-        CVarCheckbox("Show Modifier Button 1 Layers", CVAR_INPUT_VIEWER("Mod1"),
+        CVarCheckbox(SohGui::T("Show Modifier Button 1 Layers"), CVAR_INPUT_VIEWER("Mod1"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(false));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("Mod1"), 0)) {
             ImGui::Indent();
@@ -559,7 +560,7 @@ void InputViewerSettingsWindow::DrawElement() {
             ImGui::Unindent();
         }
         // gInputViewer.Mod2
-        CVarCheckbox("Show Modifier Button 2 Layers", CVAR_INPUT_VIEWER("Mod2"),
+        CVarCheckbox(SohGui::T("Show Modifier Button 2 Layers"), CVAR_INPUT_VIEWER("Mod2"),
                      CheckboxOptions().Color(THEME_COLOR).DefaultValue(false));
         if (useIndividualOutlines && CVarGetInteger(CVAR_INPUT_VIEWER("Mod2"), 0)) {
             ImGui::Indent();
@@ -571,10 +572,10 @@ void InputViewerSettingsWindow::DrawElement() {
         UIWidgets::PaddedSeparator(true, true);
     }
 
-    if (ImGui::CollapsingHeader("Analog Stick")) {
+    if (ImGui::CollapsingHeader(SohGui::T("Analog Stick"))) {
         // gInputViewer.AnalogStick.VisibilityMode
         CVarCombobox(
-            "Analog Stick Visibility", CVAR_INPUT_VIEWER("AnalogStick.VisibilityMode"), stickModeOptions,
+            SohGui::T("Analog Stick Visibility"), CVAR_INPUT_VIEWER("AnalogStick.VisibilityMode"), stickModeOptions,
             ComboboxOptions()
                 .Color(THEME_COLOR)
                 .DefaultIndex(STICK_MODE_ALWAYS_SHOWN)
@@ -583,7 +584,7 @@ void InputViewerSettingsWindow::DrawElement() {
 
         // gInputViewer.AnalogStick.OutlineMode
         CVarCombobox(
-            "Analog Stick Outline/Background Visibility", CVAR_INPUT_VIEWER("AnalogStick.OutlineMode"),
+            SohGui::T("Analog Stick Outline/Background Visibility"), CVAR_INPUT_VIEWER("AnalogStick.OutlineMode"),
             stickModeOptions,
             ComboboxOptions()
                 .Color(THEME_COLOR)
@@ -592,7 +593,7 @@ void InputViewerSettingsWindow::DrawElement() {
                     "Determines the conditions under which the analog stick outline/background texture is visible."));
 
         // gInputViewer.AnalogStick.Movement
-        CVarSliderInt("Analog Stick Movement: %dpx", CVAR_INPUT_VIEWER("AnalogStick.Movement"),
+        CVarSliderInt(SohGui::T("Analog Stick Movement: %dpx"), CVAR_INPUT_VIEWER("AnalogStick.Movement"),
                       IntSliderOptions()
                           .Color(THEME_COLOR)
                           .Min(0)
@@ -604,10 +605,10 @@ void InputViewerSettingsWindow::DrawElement() {
         UIWidgets::PaddedSeparator(true, true);
     }
 
-    if (ImGui::CollapsingHeader("Additional (\"Right\") Stick")) {
+    if (ImGui::CollapsingHeader(SohGui::T("Additional (\"Right\") Stick"))) {
         // gInputViewer.RightStick.VisibilityMode
         CVarCombobox(
-            "Right Stick Visibility", CVAR_INPUT_VIEWER("RightStick.VisibilityMode"), stickModeOptions,
+            SohGui::T("Right Stick Visibility"), CVAR_INPUT_VIEWER("RightStick.VisibilityMode"), stickModeOptions,
             ComboboxOptions()
                 .Color(THEME_COLOR)
                 .DefaultIndex(STICK_MODE_ALWAYS_HIDDEN)
@@ -616,7 +617,7 @@ void InputViewerSettingsWindow::DrawElement() {
 
         // gInputViewer.RightStick.OutlineMode
         CVarCombobox(
-            "Right Stick Outline/Background Visibility", CVAR_INPUT_VIEWER("RightStick.OutlineMode"), stickModeOptions,
+            SohGui::T("Right Stick Outline/Background Visibility"), CVAR_INPUT_VIEWER("RightStick.OutlineMode"), stickModeOptions,
             ComboboxOptions()
                 .Color(THEME_COLOR)
                 .DefaultIndex(STICK_MODE_ALWAYS_HIDDEN)
@@ -625,7 +626,7 @@ void InputViewerSettingsWindow::DrawElement() {
 
         // gInputViewer.RightStick.Movement
         CVarSliderInt(
-            "Right Stick Movement: %dpx", CVAR_INPUT_VIEWER("RightStick.Movement"),
+            SohGui::T("Right Stick Movement: %dpx"), CVAR_INPUT_VIEWER("RightStick.Movement"),
             IntSliderOptions()
                 .Color(THEME_COLOR)
                 .Min(0)
@@ -637,17 +638,17 @@ void InputViewerSettingsWindow::DrawElement() {
         UIWidgets::PaddedSeparator(true, true);
     }
 
-    if (ImGui::CollapsingHeader("Analog Angle Values")) {
+    if (ImGui::CollapsingHeader(SohGui::T("Analog Angle Values"))) {
         // gAnalogAngles
         CVarCheckbox(
-            "Show Analog Stick Angle Values", CVAR_INPUT_VIEWER("AnalogAngles.Enabled"),
+            SohGui::T("Show Analog Stick Angle Values"), CVAR_INPUT_VIEWER("AnalogAngles.Enabled"),
             CheckboxOptions().Color(THEME_COLOR).Tooltip("Displays analog stick angle values in the input viewer"));
         if (CVarGetInteger(CVAR_INPUT_VIEWER("AnalogAngles.Enabled"), 0)) {
             // gInputViewer.AnalogAngles.TextColor
-            CVarColorPicker("Text Color", CVAR_INPUT_VIEWER("AnalogAngles.TextColor"), textColorDefault, true,
+            CVarColorPicker(SohGui::T("Text Color"), CVAR_INPUT_VIEWER("AnalogAngles.TextColor"), textColorDefault, true,
                             ColorPickerRandomButton | ColorPickerResetButton);
             // gAnalogAngleScale
-            CVarSliderFloat("Angle Text Scale: %.2f%%", CVAR_INPUT_VIEWER("AnalogAngles.Scale"),
+            CVarSliderFloat(SohGui::T("Angle Text Scale: %.2f%%"), CVAR_INPUT_VIEWER("AnalogAngles.Scale"),
                             FloatSliderOptions()
                                 .Color(THEME_COLOR)
                                 .IsPercentage()
@@ -656,7 +657,7 @@ void InputViewerSettingsWindow::DrawElement() {
                                 .DefaultValue(1.0f)
                                 .ShowButtons(true));
             // gInputViewer.AnalogAngles.Offset
-            CVarSliderInt("Angle Text Offset: %dpx", CVAR_INPUT_VIEWER("AnalogAngles.Offset"),
+            CVarSliderInt(SohGui::T("Angle Text Offset: %dpx"), CVAR_INPUT_VIEWER("AnalogAngles.Offset"),
                           IntSliderOptions()
                               .Color(THEME_COLOR)
                               .Min(0)
@@ -668,20 +669,20 @@ void InputViewerSettingsWindow::DrawElement() {
             UIWidgets::PaddedSeparator(true, true);
             // gInputViewer.AnalogAngles.Range1.Enabled
             CVarCheckbox(
-                "Highlight ESS Position", CVAR_INPUT_VIEWER("AnalogAngles.Range1.Enabled"),
+                SohGui::T("Highlight ESS Position"), CVAR_INPUT_VIEWER("AnalogAngles.Range1.Enabled"),
                 CheckboxOptions()
                     .Color(THEME_COLOR)
                     .Tooltip(
                         "Highlights the angle value text when the analog stick is in ESS position (on flat ground)"));
             if (CVarGetInteger(CVAR_INPUT_VIEWER("AnalogAngles.Range1.Enabled"), 0)) {
                 // gInputViewer.AnalogAngles.Range1.Color
-                CVarColorPicker("ESS Color", CVAR_INPUT_VIEWER("AnalogAngles.Range1.Color"), range1ColorDefault, true,
+                CVarColorPicker(SohGui::T("ESS Color"), CVAR_INPUT_VIEWER("AnalogAngles.Range1.Color"), range1ColorDefault, true,
                                 ColorPickerRandomButton | ColorPickerResetButton);
             }
 
             UIWidgets::PaddedSeparator(true, true);
             // gInputViewer.AnalogAngles.Range2.Enabled
-            CVarCheckbox("Highlight Walking Speed Angles", CVAR_INPUT_VIEWER("AnalogAngles.Range2.Enabled"),
+            CVarCheckbox(SohGui::T("Highlight Walking Speed Angles"), CVAR_INPUT_VIEWER("AnalogAngles.Range2.Enabled"),
                          CheckboxOptions()
                              .Color(THEME_COLOR)
                              .Tooltip("Highlights the angle value text when the analog stick is at an angle that would "
@@ -689,7 +690,7 @@ void InputViewerSettingsWindow::DrawElement() {
                                       "Useful for 1.0 Empty Jumpslash Quick Put Away"));
             if (CVarGetInteger(CVAR_INPUT_VIEWER("AnalogAngles.Range2.Enabled"), 0)) {
                 // gInputViewer.AnalogAngles.Range2.Color
-                CVarColorPicker("Walking Speed Color", CVAR_INPUT_VIEWER("AnalogAngles.Range2.Color"),
+                CVarColorPicker(SohGui::T("Walking Speed Color"), CVAR_INPUT_VIEWER("AnalogAngles.Range2.Color"),
                                 range2ColorDefault, true, ColorPickerRandomButton | ColorPickerResetButton);
             }
         }

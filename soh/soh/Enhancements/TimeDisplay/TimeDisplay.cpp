@@ -5,6 +5,7 @@
 #include "TimeDisplay.h"
 #include "soh/Enhancements/gameplaystats.h"
 #include "soh/SohGui/ImGuiUtils.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "assets/textures/parameter_static/parameter_static.h"
@@ -38,10 +39,10 @@ const static std::vector<std::pair<std::string, const char*>> digitList = {
 };
 
 const std::vector<TimeObject> timeDisplayList = {
-    { DISPLAY_IN_GAME_TIMER, "Display Gameplay Timer", CVAR_TIME_DISPLAY("Timers.InGameTimer") },
-    { DISPLAY_TIME_OF_DAY, "Display Time of Day", CVAR_TIME_DISPLAY("Timers.TimeofDay") },
-    { DISPLAY_CONDITIONAL_TIMER, "Display Conditional Timer", CVAR_TIME_DISPLAY("Timers.HotWater") },
-    { DISPLAY_NAVI_TIMER, "Display Navi Timer", CVAR_TIME_DISPLAY("Timers.NaviTimer") }
+    { DISPLAY_IN_GAME_TIMER, SohGui::T("Display Gameplay Timer"), CVAR_TIME_DISPLAY("Timers.InGameTimer") },
+    { DISPLAY_TIME_OF_DAY, SohGui::T("Display Time of Day"), CVAR_TIME_DISPLAY("Timers.TimeofDay") },
+    { DISPLAY_CONDITIONAL_TIMER, SohGui::T("Display Conditional Timer"), CVAR_TIME_DISPLAY("Timers.HotWater") },
+    { DISPLAY_NAVI_TIMER, SohGui::T("Display Navi Timer"), CVAR_TIME_DISPLAY("Timers.NaviTimer") }
 };
 
 static std::vector<TimeObject> activeTimers;
@@ -189,7 +190,7 @@ void TimeDisplayWindow::Draw() {
                      ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
     ImGui::SetWindowFontScale(fontScale);
     if (activeTimers.size() == 0) {
-        ImGui::Text("No Enabled Timers...");
+        ImGui::Text("%s", SohGui::T("No Enabled Timers..."));
     } else {
         ImGui::BeginTable("Timer List", 2, ImGuiTableFlags_NoClip);
         for (auto& timers : activeTimers) {

@@ -15,6 +15,7 @@
 #include "soh/SohGui/SohMenu.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
+#include "soh/SohGui/ThaiText.h"
 
 std::vector<std::string> enabledModFiles;
 std::vector<std::string> disabledModFiles;
@@ -420,9 +421,9 @@ void DrawMods(bool enabled) {
                     SelectOnlyMod(file, sourceIndex);
                 ImGui::SetDragDropPayload("DragMove", &sourceIndex, sizeof(int));
                 if (selectedEnabledModFiles.size() == 1) {
-                    ImGui::Text("Move %s", file.c_str());
+                    ImGui::Text(SohGui::T("Move %s"), file.c_str());
                 } else {
-                    ImGui::Text("Move %zu mods", selectedEnabledModFiles.size());
+                    ImGui::Text(SohGui::T("Move %zu mods"), selectedEnabledModFiles.size());
                 }
                 ImGui::EndDragDropSource();
             }
@@ -451,16 +452,16 @@ void DrawCustomMusicSummary() {
     }
 
     if (skipped.empty()) {
-        ImGui::Text("Custom Music: %zu song(s) loaded from .ootrs files", songCount);
+        ImGui::Text(SohGui::T("Custom Music: %zu song(s) loaded from .ootrs files"), songCount);
         return;
     }
 
-    ImGui::Text("Custom Music: %zu song(s) loaded from .ootrs files", songCount);
+    ImGui::Text(SohGui::T("Custom Music: %zu song(s) loaded from .ootrs files"), songCount);
     ImGui::SameLine();
-    ImGui::TextColored(UIWidgets::ColorValues.at(UIWidgets::Colors::Yellow), "(%zu skipped)", skipped.size());
+    ImGui::TextColored(UIWidgets::ColorValues.at(UIWidgets::Colors::Yellow), SohGui::T("(%zu skipped)"), skipped.size());
     if (ImGui::IsItemHovered()) {
         ImGui::BeginTooltip();
-        ImGui::Text("Custom soundbanks are not supported yet:");
+        ImGui::Text("%s", SohGui::T("Custom soundbanks are not supported yet:"));
         for (const std::string& file : skipped) {
             ImGui::BulletText("%s", file.c_str());
         }
@@ -475,9 +476,9 @@ void ModMenuWindow::DrawElement() {
 
     ImGui::TextColored(
         UIWidgets::ColorValues.at(UIWidgets::Colors::Yellow),
-        "Mods are currently not reloaded at runtime. Close and re-open Ship for the changes to take effect.\n"
+        "%s", SohGui::T("Mods are currently not reloaded at runtime. Close and re-open Ship for the changes to take effect.\n"
         "Drag ordering for the enabled list is available.\nMod priority is top to bottom. They override mods listed "
-        "below them.");
+        "below them."));
 
     DrawCustomMusicSummary();
 
@@ -489,7 +490,7 @@ void ModMenuWindow::DrawElement() {
     //     UpdateModFiles();
     // }
     // ImGui::SameLine();
-    if (UIWidgets::Button("Edit",
+    if (UIWidgets::Button(SohGui::T("Edit"),
                           UIWidgets::ButtonOptions({ { .disabled = editing, .disabledTooltip = "Already editing..." } })
                               .Size(UIWidgets::Sizes::Inline)
                               .Color(THEME_COLOR))) {
@@ -497,12 +498,12 @@ void ModMenuWindow::DrawElement() {
     }
     if (editing) {
         ImGui::SameLine();
-        if (UIWidgets::Button("Cancel", UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline))) {
+        if (UIWidgets::Button(SohGui::T("Cancel"), UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline))) {
             editing = false;
             UpdateModFiles(false, true);
         }
         ImGui::SameLine();
-        if (UIWidgets::Button("Clear List", UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline))) {
+        if (UIWidgets::Button(SohGui::T("Clear List"), UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline))) {
             SohGui::RegisterPopup("Clear List",
                                   "Clear the current mod list and force a rebuild on next boot.\nClick Apply & Close "
                                   "to save this change.",
@@ -513,7 +514,7 @@ void ModMenuWindow::DrawElement() {
                                   });
         }
         ImGui::SameLine();
-        if (UIWidgets::Button("Apply & Close",
+        if (UIWidgets::Button(SohGui::T("Apply & Close"),
                               UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline).Color(THEME_COLOR))) {
             SohGui::RegisterPopup("Apply & Close",
                                   "Application currently requires a restart. Save the mod info and close SoH?", "Close",
@@ -532,7 +533,7 @@ void ModMenuWindow::DrawElement() {
     }
     ImGui::BeginDisabled(!editing);
     if (ImGui::BeginTable("tableMods", 2, ImGuiTableFlags_BordersH | ImGuiTableFlags_BordersV)) {
-        ImGui::TableSetupColumn("Enabled Mods", ImGuiTableColumnFlags_WidthStretch, 200.0f);
+        ImGui::TableSetupColumn(SohGui::T("Enabled Mods"), ImGuiTableColumnFlags_WidthStretch, 200.0f);
         // ImGui::TableSetupColumn("Disabled Mods", ImGuiTableColumnFlags_WidthStretch, 200.0f);
         ImGui::PushItemFlag(ImGuiItemFlags_Disabled, true);
         ImGui::TableHeadersRow();
@@ -565,7 +566,7 @@ void ModMenuWindow::InitElement() {
 }
 
 void RegisterModMenuWidgets() {
-    enableModsWidget = { .name = "Enable Mods", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    enableModsWidget = { .name = SohGui::T("Enable Mods"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     enableModsWidget.CVar(CVAR_SETTING("AltAssets"))
         .RaceDisable(false)
         .Options(UIWidgets::CheckboxOptions({ { .disabledTooltip = "Temporarily disabled while editing mods list." } })
@@ -578,7 +579,7 @@ void RegisterModMenuWidgets() {
         });
     SohGui::mSohMenu->AddSearchWidget({ enableModsWidget, "Settings", "Mod Menu", "Top", "alternate assets" });
 
-    tabHotkeyWidget = { .name = "Mods Tab Hotkey", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    tabHotkeyWidget = { .name = SohGui::T("Mods Tab Hotkey"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     tabHotkeyWidget.CVar(CVAR_SETTING("Mods.AlternateAssetsHotkey"))
         .RaceDisable(false)
         .Options(UIWidgets::CheckboxOptions()

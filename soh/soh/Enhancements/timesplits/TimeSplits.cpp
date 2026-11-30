@@ -3,6 +3,7 @@
 #include "fast/Fast3dGui.h"
 
 #include "soh/ShipUtils.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "variables.h"
@@ -166,13 +167,13 @@ void DrawSplitsList(bool isMain) {
     if (ImGui::BeginChild("SplitChild", ImVec2(0, 0), true, ImGuiWindowFlags_NoScrollbar)) {
         if (ImGui::BeginTable("Splits", 5,
                               ImGuiTableFlags_ScrollY | ImGuiTableFlags_Hideable | ImGuiTableFlags_Reorderable)) {
-            ImGui::TableSetupColumn("Item Image",
+            ImGui::TableSetupColumn(SohGui::T("Item Image"),
                                     ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoHeaderLabel,
                                     (28.0f * columnSizeMultiplier));
-            ImGui::TableSetupColumn("Item Name");
-            ImGui::TableSetupColumn("Current Time");
+            ImGui::TableSetupColumn(SohGui::T("Item Name"));
+            ImGui::TableSetupColumn(SohGui::T("Current Time"));
             ImGui::TableSetupColumn("+/-");
-            ImGui::TableSetupColumn("Previous Best ");
+            ImGui::TableSetupColumn(SohGui::T("Previous Best "));
             if (tableColumnFlags != ImGuiTableColumnFlags_None) {
                 ImGui::TableSetupScrollFreeze(0, 1);
                 ImGui::TableHeadersRow();
@@ -221,7 +222,7 @@ void DrawSplitsList(bool isMain) {
                               Ship_FormatTimeDisplay(
                                   GetComparisonTimeTextDisplay(splitList[i], comparisonList[i]).timeDisplay)
                                   .c_str())
-                        : ImGui::TextColored(COLOR_GREY, "No Data");
+                        : ImGui::TextColored(COLOR_GREY, "%s", SohGui::T("No Data"));
                 }
 
                 // Previous Best Column

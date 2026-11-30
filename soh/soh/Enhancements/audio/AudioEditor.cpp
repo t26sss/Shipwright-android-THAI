@@ -16,6 +16,7 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/SohGui/UIWidgets.hpp"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "sequence.h"
@@ -546,7 +547,7 @@ void AudioEditor::DrawElement() {
     AudioCollection::Instance->InitializeShufflePool();
 
     UIWidgets::Separator();
-    if (UIWidgets::Button("Randomize All Groups",
+    if (UIWidgets::Button(SohGui::T("Randomize All Groups"),
                           UIWidgets::ButtonOptions()
                               .Size(ImVec2(230.0f, 0.0f))
                               .Color(THEME_COLOR)
@@ -554,7 +555,7 @@ void AudioEditor::DrawElement() {
         AudioEditor_RandomizeAll();
     }
     ImGui::SameLine();
-    if (UIWidgets::Button("Reset All Groups",
+    if (UIWidgets::Button(SohGui::T("Reset All Groups"),
                           UIWidgets::ButtonOptions()
                               .Size(ImVec2(230.0f, 0.0f))
                               .Color(THEME_COLOR)
@@ -562,14 +563,14 @@ void AudioEditor::DrawElement() {
         AudioEditor_ResetAll();
     }
     ImGui::SameLine();
-    if (UIWidgets::Button("Lock All Groups", UIWidgets::ButtonOptions()
+    if (UIWidgets::Button(SohGui::T("Lock All Groups"), UIWidgets::ButtonOptions()
                                                  .Size(ImVec2(230.0f, 0.0f))
                                                  .Color(THEME_COLOR)
                                                  .Tooltip("Locks all music and sound effects across tab groups"))) {
         AudioEditor_LockAll();
     }
     ImGui::SameLine();
-    if (UIWidgets::Button("Unlock All Groups", UIWidgets::ButtonOptions()
+    if (UIWidgets::Button(SohGui::T("Unlock All Groups"), UIWidgets::ButtonOptions()
                                                    .Size(ImVec2(230.0f, 0.0f))
                                                    .Color(THEME_COLOR)
                                                    .Tooltip("Unlocks all music and sound effects across tab groups"))) {
@@ -580,7 +581,7 @@ void AudioEditor::DrawElement() {
     if (!skippedMusic.empty()) {
         UIWidgets::Separator();
         ImGui::TextColored(UIWidgets::ColorValues.at(UIWidgets::Colors::Yellow),
-                           "%zu custom music file(s) were skipped: custom soundbanks are not supported yet.",
+                           SohGui::T("%zu custom music file(s) were skipped: custom soundbanks are not supported yet."),
                            skippedMusic.size());
         if (ImGui::IsItemHovered()) {
             ImGui::BeginTooltip();
@@ -597,7 +598,7 @@ void AudioEditor::DrawElement() {
     if (ImGui::BeginTabBar("SfxContextTabBar", ImGuiTabBarFlags_NoCloseWithMiddleMouseButton)) {
 
         static ImVec2 cellPadding(8.0f, 8.0f);
-        if (ImGui::BeginTabItem("Audio Options")) {
+        if (ImGui::BeginTabItem(SohGui::T("Audio Options"))) {
             ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, cellPadding);
             ImGui::BeginTable("Audio Options", 1, ImGuiTableFlags_SizingStretchSame);
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
@@ -616,7 +617,7 @@ void AudioEditor::DrawElement() {
                 SohGui::mSohMenu->MenuDrawItem(voicePitch, THEME_COLOR);
                 ImGui::SameLine();
                 ImGui::SetCursorPosY(ImGui::GetCursorPos().y + 40.f);
-                if (UIWidgets::Button("Reset##linkVoiceFreqMultiplier",
+                if (UIWidgets::Button(SohGui::T("Reset##linkVoiceFreqMultiplier"),
                                       UIWidgets::ButtonOptions().Size(ImVec2(80, 36)).Padding(ImVec2(5.0f, 0.0f)))) {
                     CVarSetFloat(CVAR_AUDIO("LinkVoiceFreqMultiplier"), 1.0f);
                 }
@@ -629,42 +630,42 @@ void AudioEditor::DrawElement() {
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Background Music")) {
+        if (ImGui::BeginTabItem(SohGui::T("Background Music"))) {
             Draw_SfxTab("backgroundMusic", SEQ_BGM_WORLD, "Background Music");
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Fanfares")) {
+        if (ImGui::BeginTabItem(SohGui::T("Fanfares"))) {
             Draw_SfxTab("fanfares", SEQ_FANFARE, "Fanfares");
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Events")) {
+        if (ImGui::BeginTabItem(SohGui::T("Events"))) {
             Draw_SfxTab("event", SEQ_BGM_EVENT, "Events");
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Battle Music")) {
+        if (ImGui::BeginTabItem(SohGui::T("Battle Music"))) {
             Draw_SfxTab("battleMusic", SEQ_BGM_BATTLE, "Battle Music");
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Ending")) {
+        if (ImGui::BeginTabItem(SohGui::T("Ending"))) {
             Draw_SfxTab("ending", SEQ_ENDING, "Ending");
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Ocarina")) {
+        if (ImGui::BeginTabItem(SohGui::T("Ocarina"))) {
             Draw_SfxTab("instrument", SEQ_INSTRUMENT, "Instruments");
             Draw_SfxTab("ocarina", SEQ_OCARINA, "Ocarina");
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Sound Effects")) {
+        if (ImGui::BeginTabItem(SohGui::T("Sound Effects"))) {
             Draw_SfxTab("sfx", SEQ_SFX, "Sound Effects");
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Voices")) {
+        if (ImGui::BeginTabItem(SohGui::T("Voices"))) {
             Draw_SfxTab("voice", SEQ_VOICE, "Voices");
             ImGui::EndTabItem();
         }
 
         static bool excludeTabOpen = false;
-        if (ImGui::BeginTabItem("Audio Shuffle Pool Management")) {
+        if (ImGui::BeginTabItem(SohGui::T("Audio Shuffle Pool Management"))) {
             ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, cellPadding);
             if (!excludeTabOpen) {
                 excludeTabOpen = true;
@@ -685,7 +686,7 @@ void AudioEditor::DrawElement() {
             sequenceSearch.Draw("Filter (inc,-exc)", 490.0f);
             UIWidgets::PopStyleInput();
             ImGui::SameLine();
-            if (UIWidgets::Button("Exclude All",
+            if (UIWidgets::Button(SohGui::T("Exclude All"),
                                   UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline).Color(THEME_COLOR))) {
                 for (auto seqInfo : AudioCollection::Instance->GetIncludedSequences()) {
                     if (sequenceSearch.PassFilter(seqInfo->label.c_str()) && showType[seqInfo->category]) {
@@ -694,7 +695,7 @@ void AudioEditor::DrawElement() {
                 }
             }
             ImGui::SameLine();
-            if (UIWidgets::Button("Include All",
+            if (UIWidgets::Button(SohGui::T("Include All"),
                                   UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline).Color(THEME_COLOR))) {
                 for (auto seqInfo : AudioCollection::Instance->GetExcludedSequences()) {
                     if (sequenceSearch.PassFilter(seqInfo->label.c_str()) && showType[seqInfo->category]) {
@@ -754,8 +755,8 @@ void AudioEditor::DrawElement() {
             ImGui::EndTable();
 
             if (ImGui::BeginTable("tableAllSequences", 2, ImGuiTableFlags_BordersH | ImGuiTableFlags_BordersV)) {
-                ImGui::TableSetupColumn("Included", ImGuiTableColumnFlags_WidthStretch, 200.0f);
-                ImGui::TableSetupColumn("Excluded", ImGuiTableColumnFlags_WidthStretch, 200.0f);
+                ImGui::TableSetupColumn(SohGui::T("Included"), ImGuiTableColumnFlags_WidthStretch, 200.0f);
+                ImGui::TableSetupColumn(SohGui::T("Excluded"), ImGuiTableColumnFlags_WidthStretch, 200.0f);
                 ImGui::TableHeadersRow();
                 ImGui::TableNextRow();
 
@@ -891,30 +892,30 @@ void AudioEditor_UnlockAll() {
 }
 
 void RegisterAudioWidgets() {
-    lowHpAlarm = { .name = "Mute Low HP Alarm", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    lowHpAlarm = { .name = SohGui::T("Mute Low HP Alarm"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     lowHpAlarm.CVar(CVAR_AUDIO("LowHpAlarm"))
         .Options(CheckboxOptions().Color(THEME_COLOR).Tooltip("Disable the low HP beeping sound."));
     SohGui::mSohMenu->AddSearchWidget({ lowHpAlarm, "Enhancements", "Audio Editor", "Audio Options" });
 
-    naviCall = { .name = "Disable Navi Call Audio", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    naviCall = { .name = SohGui::T("Disable Navi Call Audio"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     naviCall.CVar(CVAR_AUDIO("DisableNaviCallAudio"))
         .Options(CheckboxOptions().Color(THEME_COLOR).Tooltip("Disables the voice audio when Navi calls you."));
     SohGui::mSohMenu->AddSearchWidget({ naviCall, "Enhancements", "Audio Editor", "Audio Options" });
 
-    enemyProx = { .name = "Disable Enemy Proximity Music", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    enemyProx = { .name = SohGui::T("Disable Enemy Proximity Music"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     enemyProx.CVar(CVAR_AUDIO("EnemyBGMDisable"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
                      .Tooltip("Disables the music change when getting close to enemies. Useful for hearing "
                               "your custom music for each scene more often."));
 
-    leeverProx = { .name = "Enable Enemy Proximity Music for Leever", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    leeverProx = { .name = SohGui::T("Enable Enemy Proximity Music for Leever"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     leeverProx.CVar(CVAR_AUDIO("LeeverEnemyBGM"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
                      .Tooltip("Plays the battle music when getting close to a Leever, like in Majora's Mask."));
 
-    leadingMusic = { .name = "Disable Leading Music in Lost Woods", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    leadingMusic = { .name = SohGui::T("Disable Leading Music in Lost Woods"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     leadingMusic.CVar(CVAR_AUDIO("LostWoodsConsistentVolume"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
@@ -924,7 +925,7 @@ void RegisterAudioWidgets() {
                               "the area for the effect to kick in."));
     SohGui::mSohMenu->AddSearchWidget({ leadingMusic, "Enhancements", "Audio Editor", "Audio Options" });
 
-    displaySeqName = { .name = "Display Sequence Name in Notifications", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    displaySeqName = { .name = SohGui::T("Display Sequence Name in Notifications"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     displaySeqName.CVar(CVAR_AUDIO("SeqNameNotification"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
@@ -932,12 +933,12 @@ void RegisterAudioWidgets() {
                               "(does not apply to fanfares or enemy BGM)."));
     SohGui::mSohMenu->AddSearchWidget({ displaySeqName, "Enhancements", "Audio Editor", "Audio Options" });
 
-    ovlDuration = { .name = "Sequence Notification Duration: %d seconds", .type = WidgetType::WIDGET_CVAR_SLIDER_INT };
+    ovlDuration = { .name = SohGui::T("Sequence Notification Duration: %d seconds"), .type = WidgetType::WIDGET_CVAR_SLIDER_INT };
     ovlDuration.CVar(CVAR_AUDIO("SeqNameNotificationDuration"))
         .Options(IntSliderOptions().Color(THEME_COLOR).Min(1).Max(20).DefaultValue(10).Size(ImVec2(300.0f, 0.0f)));
     SohGui::mSohMenu->AddSearchWidget({ ovlDuration, "Enhancements", "Audio Editor", "Audio Options" });
 
-    voicePitch = { .name = "Link's Voice Pitch Multiplier", .type = WidgetType::WIDGET_CVAR_SLIDER_FLOAT };
+    voicePitch = { .name = SohGui::T("Link's Voice Pitch Multiplier"), .type = WidgetType::WIDGET_CVAR_SLIDER_FLOAT };
     voicePitch.CVar(CVAR_AUDIO("LinkVoiceFreqMultiplier"))
         .Options(FloatSliderOptions()
                      .Color(THEME_COLOR)
@@ -948,7 +949,7 @@ void RegisterAudioWidgets() {
                      .Size(ImVec2(300.0f, 0.0f)));
     SohGui::mSohMenu->AddSearchWidget({ voicePitch, "Enhancements", "Audio Editor", "Audio Options" });
 
-    randomAudioGenModes = { .name = "Automatically Randomize All Music and Sound Effects",
+    randomAudioGenModes = { .name = SohGui::T("Automatically Randomize All Music and Sound Effects"),
                             .type = WidgetType::WIDGET_CVAR_COMBOBOX };
     randomAudioGenModes.CVar(CVAR_AUDIO("RandomizeAudioGenModes"))
         .Options(
@@ -965,7 +966,7 @@ void RegisterAudioWidgets() {
                     "- On File Load (Seeded): Randomizes on file load based on the current randomizer seed/file."));
     SohGui::mSohMenu->AddSearchWidget({ randomAudioGenModes, "Enhancements", "Audio Editor", "Audio Options" });
 
-    lowerOctaves = { .name = "Lower Octaves of Unplayable High Notes", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    lowerOctaves = { .name = SohGui::T("Lower Octaves of Unplayable High Notes"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     lowerOctaves.CVar(CVAR_AUDIO("ExperimentalOctaveDrop"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)

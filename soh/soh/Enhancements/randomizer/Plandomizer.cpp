@@ -16,6 +16,7 @@
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/randomizer/rando_hash.h"
 #include "soh/Enhancements/randomizer/Traps.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include <soh_assets.h>
@@ -704,7 +705,7 @@ void PlandomizerOverlayText(std::pair<Rando::Item, uint32_t> drawObject) {
 void PlandomizerDrawItemPopup(uint32_t index) {
     if (shouldPopup && ImGui::BeginPopup("ItemList")) {
         PlandoPushImageButtonStyle();
-        ImGui::SeparatorText("Resources");
+        ImGui::SeparatorText(SohGui::T("Resources"));
         ImGui::BeginTable("Infinite Item Table", 7);
         for (auto& item : infiniteItemList) {
             ImGui::PushID(item);
@@ -729,7 +730,7 @@ void PlandomizerDrawItemPopup(uint32_t index) {
         }
 
         ImGui::EndTable();
-        ImGui::SeparatorText("Spoiler Log Rewards");
+        ImGui::SeparatorText(SohGui::T("Spoiler Log Rewards"));
         ImGui::BeginTable("Item Button Table", 8);
         uint32_t itemIndex = 0;
 
@@ -835,7 +836,7 @@ void PlandomizerDrawItemSlots(uint32_t index) {
 
 void PlandomizerDrawShopSlider(uint32_t index) {
     ImGui::PushID(index);
-    UIWidgets::SliderInt("Price:", &plandoLogData[index].shopPrice,
+    UIWidgets::SliderInt(SohGui::T("Price:"), &plandoLogData[index].shopPrice,
                          UIWidgets::IntSliderOptions()
                              .Color(THEME_COLOR)
                              .Format("%d Rupees")
@@ -852,8 +853,8 @@ void PlandomizerDrawIceTrapSetup(uint32_t index) {
 
     ImGui::PushID(index);
     ImGui::BeginTable("IceTrap", 2, ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersInner);
-    ImGui::TableSetupColumn("Model", ImGuiTableColumnFlags_WidthFixed, 36.0f);
-    ImGui::TableSetupColumn("Trap Options");
+    ImGui::TableSetupColumn(SohGui::T("Model"), ImGuiTableColumnFlags_WidthFixed, 36.0f);
+    ImGui::TableSetupColumn(SohGui::T("Trap Options"));
     ImGui::TableHeadersRow();
 
     ImGui::TableNextColumn();
@@ -873,7 +874,7 @@ void PlandomizerDrawIceTrapSetup(uint32_t index) {
     PlandomizerDrawIceTrapPopUp(index);
     ImGui::SameLine();
     ImGui::TableNextColumn();
-    ImGui::Text("Name: ");
+    ImGui::Text("%s", SohGui::T("Name: "));
     ImGui::SameLine();
     if (plandoLogData[index].iceTrapModel.GetRandomizerGet() != RG_NONE &&
         plandoLogData[index].iceTrapModel.GetRandomizerGet() != RG_SOLD_OUT) {
@@ -942,7 +943,7 @@ void PlandomizerDrawOptions() {
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableNextColumn();
-        ImGui::SeparatorText("Load/Save Spoiler Log");
+        ImGui::SeparatorText(SohGui::T("Load/Save Spoiler Log"));
         PlandomizerPopulateSeedList();
         static size_t selectedList = 0;
         if (existingSeedList.size() != 0) {
@@ -950,30 +951,30 @@ void PlandomizerDrawOptions() {
                 "##JsonFiles", &selectedList, existingSeedList,
                 UIWidgets::ComboboxOptions().Color(THEME_COLOR).LabelPosition(UIWidgets::LabelPositions::None));
         } else {
-            ImGui::Text("No Spoiler Logs found.");
+            ImGui::Text("%s", SohGui::T("No Spoiler Logs found."));
         }
         ImGui::BeginDisabled(existingSeedList.empty());
-        if (UIWidgets::Button("Load", UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
+        if (UIWidgets::Button(SohGui::T("Load"), UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
             logTemp = existingSeedList[selectedList].c_str();
             PlandomizerLoadSpoilerLog(logTemp.c_str());
         }
         ImGui::EndDisabled();
         ImGui::BeginDisabled(spoilerLogData.empty());
         ImGui::SameLine();
-        if (UIWidgets::Button("Save", UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
+        if (UIWidgets::Button(SohGui::T("Save"), UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
             PlandomizerSaveSpoilerLog();
         }
         ImGui::EndDisabled();
 
         ImGui::TableNextColumn();
-        ImGui::SeparatorText("Current Seed Hash");
+        ImGui::SeparatorText(SohGui::T("Current Seed Hash"));
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (ImGui::GetContentRegionAvail().x * 0.5f) - (34.0f * 5.0f));
         if (spoilerLogData.size() > 0) {
             if (ImGui::BeginTable("HashIcons", 5)) {
                 auto gui =
                     std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
                 for (int i = 0; i < 5; i++) {
-                    ImGui::TableSetupColumn("Icon", ImGuiTableColumnFlags_WidthFixed, 34.0f);
+                    ImGui::TableSetupColumn(SohGui::T("Icon"), ImGuiTableColumnFlags_WidthFixed, 34.0f);
                 }
                 ImGui::TableNextColumn();
 
@@ -1017,37 +1018,37 @@ void PlandomizerDrawOptions() {
                 ImGui::EndTable();
             }
         } else {
-            ImGui::Text("No Spoiler Log Loaded");
+            ImGui::Text("%s", SohGui::T("No Spoiler Log Loaded"));
         }
         ImGui::EndTable();
     }
 
-    ImGui::SeparatorText("Options");
+    ImGui::SeparatorText(SohGui::T("Options"));
     if (plandoLogData.size() == 0) {
-        ImGui::Text("Please Load Spoiler Data...");
+        ImGui::Text("%s", SohGui::T("Please Load Spoiler Data..."));
         return;
     }
 
     if (getTabID == TAB_HINTS) {
-        if (UIWidgets::Button("Clear All Hints",
+        if (UIWidgets::Button(SohGui::T("Clear All Hints"),
                               UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
             PlandomizerRemoveAllHints();
         }
         ImGui::SameLine();
-        if (UIWidgets::Button("Randomize All Hints",
+        if (UIWidgets::Button(SohGui::T("Randomize All Hints"),
                               UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(UIWidgets::Sizes::Inline))) {
             PlandomizerRandomizeHint(HINT_ALL, 0);
         }
     }
     if (getTabID == TAB_LOCATIONS) {
         if (plandoLogData.size() > 0) {
-            UIWidgets::Combobox("Filter by Area:##AreaFilter", &selectedArea, rcAreaNameMap,
+            UIWidgets::Combobox(SohGui::T("Filter by Area:##AreaFilter"), &selectedArea, rcAreaNameMap,
                                 UIWidgets::ComboboxOptions()
                                     .Color(THEME_COLOR)
                                     .LabelPosition(UIWidgets::LabelPositions::Near)
                                     .ComponentAlignment(UIWidgets::ComponentAlignments::Right));
             ImGui::SameLine();
-            if (UIWidgets::Button("Empty All Rewards", UIWidgets::ButtonOptions()
+            if (UIWidgets::Button(SohGui::T("Empty All Rewards"), UIWidgets::ButtonOptions()
                                                            .Color(THEME_COLOR)
                                                            .Size(UIWidgets::Sizes::Inline)
                                                            .Padding(ImVec2(10.f, 6.f)))) {
@@ -1063,7 +1064,7 @@ void PlandomizerDrawHintsWindow() {
 
     ImGui::BeginChild("Hints");
     if (ImGui::BeginTable("Hints Window", 1, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY)) {
-        ImGui::TableSetupColumn("Hint Entries");
+        ImGui::TableSetupColumn(SohGui::T("Hint Entries"));
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableHeadersRow();
 
@@ -1071,14 +1072,14 @@ void PlandomizerDrawHintsWindow() {
             ImGui::PushID(index);
             ImGui::TableNextColumn();
             ImGui::SeparatorText(hintData.hintName.c_str());
-            ImGui::Text("Current Hint: ");
+            ImGui::Text("%s", SohGui::T("Current Hint: "));
             ImGui::SameLine();
             ImGui::TextWrapped("%s", hintData.hintText.c_str());
 
             if (spoilerHintData.size() > 0) {
                 hintInputText = plandoHintData[index].hintText.c_str();
             }
-            ImGui::Text("New Hint:     ");
+            ImGui::Text("%s", SohGui::T("New Hint:     "));
             ImGui::SameLine();
             if (UIWidgets::Button(randomizeButton.c_str(), UIWidgets::ButtonOptions()
                                                                .Color(THEME_COLOR)
@@ -1109,11 +1110,11 @@ void PlandomizerDrawLocationsWindow(RandomizerCheckArea rcArea) {
     uint32_t index = 0;
     ImGui::BeginChild("Locations");
     if (ImGui::BeginTable("Locations Window", 4, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY)) {
-        ImGui::TableSetupColumn("Spoiler Log Check Name", ImGuiTableColumnFlags_WidthFixed, 250.0f);
-        ImGui::TableSetupColumn("Spoiler Log Reward", ImGuiTableColumnFlags_WidthFixed, 190.0f);
-        ImGui::TableSetupColumn("New Reward", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoHeaderLabel,
+        ImGui::TableSetupColumn(SohGui::T("Spoiler Log Check Name"), ImGuiTableColumnFlags_WidthFixed, 250.0f);
+        ImGui::TableSetupColumn(SohGui::T("Spoiler Log Reward"), ImGuiTableColumnFlags_WidthFixed, 190.0f);
+        ImGui::TableSetupColumn(SohGui::T("New Reward"), ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoHeaderLabel,
                                 34.0f);
-        ImGui::TableSetupColumn("Additional Options");
+        ImGui::TableSetupColumn(SohGui::T("Additional Options"));
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableHeadersRow();
 
@@ -1133,7 +1134,7 @@ void PlandomizerDrawLocationsWindow(RandomizerCheckArea rcArea) {
                 } else if (spoilerData.shopPrice != -1) {
                     ImGui::TableNextColumn();
                     ImGui::BeginTable("Shops", 1, ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersInner);
-                    ImGui::TableSetupColumn("Shop Price");
+                    ImGui::TableSetupColumn(SohGui::T("Shop Price"));
                     ImGui::TableHeadersRow();
                     ImGui::TableNextColumn();
                     PlandomizerDrawShopSlider(index);
@@ -1153,12 +1154,12 @@ void PlandomizerDrawSpoilerTable() {
     ImGui::BeginChild("Main");
     UIWidgets::PushStyleTabs(THEME_COLOR);
     if (ImGui::BeginTabBar("Check Tabs")) {
-        if (ImGui::BeginTabItem("Gossip Stones")) {
+        if (ImGui::BeginTabItem(SohGui::T("Gossip Stones"))) {
             getTabID = TAB_HINTS;
             PlandomizerDrawHintsWindow();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Locations")) {
+        if (ImGui::BeginTabItem(SohGui::T("Locations"))) {
             getTabID = TAB_LOCATIONS;
             PlandomizerDrawLocationsWindow(selectedArea);
             ImGui::EndTabItem();

@@ -107,7 +107,7 @@ static BlockInfo blockInfo[PRESET_SECTION_MAX] = {
 };
 
 std::string FormatPresetPath(std::string name) {
-    return spdlog::fmt_lib::format("{}/{}.json", presetFolder, SanitizeFilename(name));
+    return spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("{}/{}.json")), presetFolder, SanitizeFilename(name));
 }
 
 enum class SectionStrategy {
@@ -434,7 +434,7 @@ void DrawEditPresetPopup() {
         (newPresetName.empty() ? "Preset name is empty"
                                : (noneSelected ? "No sections selected" : "Preset name already exists"));
     for (int i = PRESET_SECTION_SETTINGS; i < PRESET_SECTION_MAX; i++) {
-        UIWidgets::Checkbox(spdlog::fmt_lib::format("Save {}", blockInfo[i].names[0]).c_str(), &saveSection[i],
+        UIWidgets::Checkbox(spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("Save {}")), blockInfo[i].names[0]).c_str(), &saveSection[i],
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR).Padding({ 6.0f, 6.0f }));
     }
     if (UIWidgets::Button(
@@ -622,7 +622,7 @@ void PresetsCustomWidget(WidgetInfo& info) {
 void RegisterPresetsWidgets() {
     SohGui::mSohMenu->AddSidebarEntry("Settings", "Presets", 1);
     WidgetPath path = { "Settings", "Presets", SECTION_COLUMN_1 };
-    SohGui::mSohMenu->AddWidget(path, "PresetsWidget", WIDGET_CUSTOM)
+    SohGui::mSohMenu->AddWidget(path, SohGui::T("PresetsWidget"), WIDGET_CUSTOM)
         .CustomFunction(PresetsCustomWidget)
         .HideInSearch(true);
     presetFolder = Ship::Context::GetRawInstance()->GetPathRelativeToAppDirectory("presets");

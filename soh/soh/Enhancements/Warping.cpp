@@ -8,6 +8,7 @@
 #include "soh/SohGui/UIWidgets.hpp"
 #include "soh/util.h"
 #include "soh/Enhancements/gameconsole.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "functions.h"
@@ -104,7 +105,7 @@ void Warp(WarpPoint& warpPoint) {
 static std::string warpNameInput = "";
 
 void WarpPointsWidget(WidgetInfo& info) {
-    ImGui::SeparatorText("Warp Points");
+    ImGui::SeparatorText(SohGui::T("Warp Points"));
     if (gPlayState != NULL && GET_PLAYER(gPlayState) != NULL) {
         UIWidgets::InputString("##WarpPointNameInput", &warpNameInput,
                                {
@@ -147,7 +148,7 @@ void WarpPointsWidget(WidgetInfo& info) {
         ImGui::Text("%s", it->first.c_str());
         if (it->second.bootToPoint) {
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.85f, 0.55f, 0.0f, 1.0f), "[Boot]");
+            ImGui::TextColored(ImVec4(0.85f, 0.55f, 0.0f, 1.0f), "%s", SohGui::T("[Boot]"));
         }
         ImGui::SameLine(ImGui::GetContentRegionAvail().x - 115.0f);
         if (gPlayState == NULL)

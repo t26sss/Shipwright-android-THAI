@@ -9,6 +9,7 @@
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/cvar_prefixes.h"
 #include "soh/SohGui/UIWidgets.hpp"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "z64.h"
@@ -249,7 +250,7 @@ void SohInputEditorWindow::DrawButtonLineAddMappingButton(uint8_t port, N64Butto
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
         ImGui::Text("Press any button,\nmove any axis,\nor press any key\nto add mapping");
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
         }
@@ -313,7 +314,7 @@ void SohInputEditorWindow::DrawButtonLineEditMappingButton(uint8_t port, N64Butt
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
         ImGui::Text("Press any button,\nmove any axis,\nor press any key\nto edit mapping");
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
         }
@@ -346,7 +347,7 @@ void SohInputEditorWindow::DrawButtonLineEditMappingButton(uint8_t port, N64Butt
             ImGui::OpenPopup(popupId.c_str());
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay)) {
-            ImGui::SetTooltip("Edit axis threshold");
+            ImGui::SetTooltip("%s", SohGui::T("Edit axis threshold"));
         }
         ImGui::PopStyleColor();
         ImGui::PopStyleColor();
@@ -360,7 +361,7 @@ void SohInputEditorWindow::DrawButtonLineEditMappingButton(uint8_t port, N64Butt
             auto globalSettings = Ship::Context::GetRawInstance()->GetControlDeck()->GetGlobalSDLDeviceSettings();
 
             if (sdlAxisDirectionToButtonMapping->AxisIsStick()) {
-                ImGui::Text("Stick axis threshold:");
+                ImGui::Text("%s", SohGui::T("Stick axis threshold:"));
 
                 int32_t stickAxisThreshold = globalSettings->GetStickAxisThresholdPercentage();
                 if (stickAxisThreshold == 0) {
@@ -398,7 +399,7 @@ void SohInputEditorWindow::DrawButtonLineEditMappingButton(uint8_t port, N64Butt
             }
 
             if (sdlAxisDirectionToButtonMapping->AxisIsTrigger()) {
-                ImGui::Text("Trigger axis threshold:");
+                ImGui::Text("%s", SohGui::T("Trigger axis threshold:"));
 
                 int32_t triggerAxisThreshold = globalSettings->GetTriggerAxisThresholdPercentage();
                 if (triggerAxisThreshold == 0) {
@@ -435,7 +436,7 @@ void SohInputEditorWindow::DrawButtonLineEditMappingButton(uint8_t port, N64Butt
                 }
             }
 
-            if (ImGui::Button("Close")) {
+            if (ImGui::Button(SohGui::T("Close"))) {
                 mInputEditorPopupOpen = false;
                 ImGui::CloseCurrentPopup();
             }
@@ -492,7 +493,7 @@ void SohInputEditorWindow::DrawStickDirectionLineAddMappingButton(uint8_t port, 
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
         ImGui::Text("Press any button,\nmove any axis,\nor press any key\nto add mapping");
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
         }
@@ -578,7 +579,7 @@ void SohInputEditorWindow::DrawStickDirectionLineEditMappingButton(uint8_t port,
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
         ImGui::Text("Press any button,\nmove any axis,\nor press any key\nto edit mapping");
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
         }
@@ -674,8 +675,8 @@ void SohInputEditorWindow::DrawStickSection(uint8_t port, uint8_t stick, int32_t
                            Ship::RIGHT, color);
     ImGui::EndGroup();
     ImGui::SetNextItemOpen(true, ImGuiCond_Once);
-    if (ImGui::TreeNode(StringHelper::Sprintf("Analog Stick Options##%d", id).c_str())) {
-        ImGui::Text("Sensitivity:");
+    if (ImGui::TreeNode(StringHelper::Sprintf(SohGui::T("Analog Stick Options##%d"), id).c_str())) {
+        ImGui::Text("%s", SohGui::T("Sensitivity:"));
 
         int32_t sensitivityPercentage = controllerStick->GetSensitivityPercentage();
         if (sensitivityPercentage == 0) {
@@ -709,12 +710,12 @@ void SohInputEditorWindow::DrawStickSection(uint8_t port, uint8_t stick, int32_t
         }
         if (!controllerStick->SensitivityIsDefault()) {
             ImGui::SameLine();
-            if (ImGui::Button(StringHelper::Sprintf("Reset to Default###resetStickSensitivity%d", id).c_str())) {
+            if (ImGui::Button(StringHelper::Sprintf(SohGui::T("Reset to Default###resetStickSensitivity%d"), id).c_str())) {
                 controllerStick->ResetSensitivityToDefault();
             }
         }
 
-        ImGui::Text("Deadzone:");
+        ImGui::Text("%s", SohGui::T("Deadzone:"));
 
         int32_t deadzonePercentage = controllerStick->GetDeadzonePercentage();
         if (deadzonePercentage == 0) {
@@ -748,12 +749,12 @@ void SohInputEditorWindow::DrawStickSection(uint8_t port, uint8_t stick, int32_t
         }
         if (!controllerStick->DeadzoneIsDefault()) {
             ImGui::SameLine();
-            if (ImGui::Button(StringHelper::Sprintf("Reset to Default###resetStickDeadzone%d", id).c_str())) {
+            if (ImGui::Button(StringHelper::Sprintf(SohGui::T("Reset to Default###resetStickDeadzone%d"), id).c_str())) {
                 controllerStick->ResetDeadzoneToDefault();
             }
         }
 
-        ImGui::Text("Notch Snap Angle:");
+        ImGui::Text("%s", SohGui::T("Notch Snap Angle:"));
         int32_t notchSnapAngle = controllerStick->GetNotchSnapAngle();
         if (notchSnapAngle == 0) {
             ImGui::BeginDisabled();
@@ -786,7 +787,7 @@ void SohInputEditorWindow::DrawStickSection(uint8_t port, uint8_t stick, int32_t
         }
         if (!controllerStick->NotchSnapAngleIsDefault()) {
             ImGui::SameLine();
-            if (ImGui::Button(StringHelper::Sprintf("Reset to Default###resetStickSnap%d", id).c_str())) {
+            if (ImGui::Button(StringHelper::Sprintf(SohGui::T("Reset to Default###resetStickSnap%d"), id).c_str())) {
                 controllerStick->ResetNotchSnapAngleToDefault();
             }
         }
@@ -858,7 +859,7 @@ void SohInputEditorWindow::DrawAddRumbleMappingButton(uint8_t port) {
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
         ImGui::Text("Press any button\nor move any axis\nto add rumble device");
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
         }
@@ -922,7 +923,7 @@ void SohInputEditorWindow::DrawRumbleSection(uint8_t port) {
             }
         }
         if (open) {
-            ImGui::Text("Small Motor Intensity:");
+            ImGui::Text("%s", SohGui::T("Small Motor Intensity:"));
 
             int32_t smallMotorIntensity = mapping->GetHighFrequencyIntensityPercentage();
             if (smallMotorIntensity == 0) {
@@ -959,13 +960,13 @@ void SohInputEditorWindow::DrawRumbleSection(uint8_t port) {
             }
             if (!mapping->HighFrequencyIntensityIsDefault()) {
                 ImGui::SameLine();
-                if (ImGui::Button(StringHelper::Sprintf("Reset to Default###resetHighFrequencyIntensity%s", id.c_str())
+                if (ImGui::Button(StringHelper::Sprintf(SohGui::T("Reset to Default###resetHighFrequencyIntensity%s"), id.c_str())
                                       .c_str())) {
                     mapping->ResetHighFrequencyIntensityToDefault();
                 }
             }
 
-            ImGui::Text("Large Motor Intensity:");
+            ImGui::Text("%s", SohGui::T("Large Motor Intensity:"));
 
             int32_t largeMotorIntensity = mapping->GetLowFrequencyIntensityPercentage();
             if (largeMotorIntensity == 0) {
@@ -1003,7 +1004,7 @@ void SohInputEditorWindow::DrawRumbleSection(uint8_t port) {
             if (!mapping->LowFrequencyIntensityIsDefault()) {
                 ImGui::SameLine();
                 if (ImGui::Button(
-                        StringHelper::Sprintf("Reset to Default###resetLowFrequencyIntensity%s", id.c_str()).c_str())) {
+                        StringHelper::Sprintf(SohGui::T("Reset to Default###resetLowFrequencyIntensity%s"), id.c_str()).c_str())) {
                     mapping->ResetLowFrequencyIntensityToDefault();
                 }
             }
@@ -1014,7 +1015,7 @@ void SohInputEditorWindow::DrawRumbleSection(uint8_t port) {
     }
 
     ImGui::AlignTextToFramePadding();
-    ImGui::BulletText("Add rumble device");
+    ImGui::BulletText("%s", SohGui::T("Add rumble device"));
     DrawAddRumbleMappingButton(port);
 }
 
@@ -1041,7 +1042,7 @@ void SohInputEditorWindow::DrawAddLEDMappingButton(uint8_t port) {
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
         ImGui::Text("Press any button\nor move any axis\nto add LED device");
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
         }
@@ -1068,7 +1069,7 @@ void SohInputEditorWindow::DrawLEDSection(uint8_t port) {
         DrawRemoveLEDMappingButton(port, id);
         if (open) {
             ImGui::AlignTextToFramePadding();
-            ImGui::Text("LED Color:");
+            ImGui::Text("%s", SohGui::T("LED Color:"));
             ImGui::SameLine();
             ImGui::SetNextItemWidth(SCALE_IMGUI_SIZE(80.0f));
             int32_t colorSource = mapping->GetColorSource();
@@ -1095,7 +1096,7 @@ void SohInputEditorWindow::DrawLEDSection(uint8_t port) {
                     "Original Navi Targeting Colors", "Cosmetics Navi Targeting Colors", "Custom"
                 };
                 CVarCombobox(
-                    "Source", CVAR_SETTING("LEDColorSource"), ledSources,
+                    SohGui::T("Source"), CVAR_SETTING("LEDColorSource"), ledSources,
                     UIWidgets::ComboboxOptions()
                         .Color(THEME_COLOR)
                         .DefaultIndex(LED_SOURCE_TUNIC_ORIGINAL)
@@ -1119,9 +1120,9 @@ void SohInputEditorWindow::DrawLEDSection(uint8_t port) {
                         Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
                     }
                     ImGui::SameLine();
-                    ImGui::Text("Custom Color");
+                    ImGui::Text("%s", SohGui::T("Custom Color"));
                 }
-                CVarSliderFloat("Brightness: %.1f %%", CVAR_SETTING("LEDBrightness"),
+                CVarSliderFloat(SohGui::T("Brightness: %.1f %%"), CVAR_SETTING("LEDBrightness"),
                                 FloatSliderOptions()
                                     .IsPercentage()
                                     .Min(0.0f)
@@ -1130,7 +1131,7 @@ void SohInputEditorWindow::DrawLEDSection(uint8_t port) {
                                     .ShowButtons(true)
                                     .Tooltip("Sets the brightness of controller LEDs. 0% brightness = LEDs off."));
                 CVarCheckbox(
-                    "Critical Health Override", CVAR_SETTING("LEDCriticalOverride"),
+                    SohGui::T("Critical Health Override"), CVAR_SETTING("LEDCriticalOverride"),
                     CheckboxOptions({ { .disabled = CVarGetInteger(CVAR_SETTING("LEDColorSource"),
                                                                    LED_SOURCE_TUNIC_ORIGINAL) == LED_SOURCE_HEALTH,
                                         .disabledTooltip = "Override redundant for health source." } })
@@ -1143,7 +1144,7 @@ void SohInputEditorWindow::DrawLEDSection(uint8_t port) {
     }
 
     ImGui::AlignTextToFramePadding();
-    ImGui::BulletText("Add LED device");
+    ImGui::BulletText("%s", SohGui::T("Add LED device"));
     DrawAddLEDMappingButton(port);
 }
 
@@ -1170,7 +1171,7 @@ void SohInputEditorWindow::DrawAddGyroMappingButton(uint8_t port) {
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
         ImGui::Text("Press any button\nor move any axis\nto add gyro device");
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
         }
@@ -1214,7 +1215,7 @@ void SohInputEditorWindow::DrawGyroSection(uint8_t port) {
             ImVec2(ImGui::GetCursorPos().x + SCALE_IMGUI_SIZE(8), ImGui::GetCursorPos().y + SCALE_IMGUI_SIZE(8)));
 
         ImGui::BeginGroup();
-        ImGui::Text("Sensitivity:");
+        ImGui::Text("%s", SohGui::T("Sensitivity:"));
 
         int32_t sensitivity = mapping->GetSensitivityPercent();
         if (sensitivity == 0) {
@@ -1252,13 +1253,13 @@ void SohInputEditorWindow::DrawGyroSection(uint8_t port) {
 
         if (!mapping->SensitivityIsDefault()) {
             ImGui::SameLine();
-            if (ImGui::Button(StringHelper::Sprintf("Reset to Default###resetGyroSensitivity%s", id.c_str()).c_str())) {
+            if (ImGui::Button(StringHelper::Sprintf(SohGui::T("Reset to Default###resetGyroSensitivity%s"), id.c_str()).c_str())) {
                 mapping->ResetSensitivityToDefault();
             }
         }
 
         ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPos().x, ImGui::GetCursorPos().y + SCALE_IMGUI_SIZE(8)));
-        if (ImGui::Button("Recalibrate")) {
+        if (ImGui::Button(SohGui::T("Recalibrate"))) {
             mapping->Recalibrate();
             mapping->SaveToConfig();
         }
@@ -1266,7 +1267,7 @@ void SohInputEditorWindow::DrawGyroSection(uint8_t port) {
         ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPos().x, ImGui::GetCursorPos().y - SCALE_IMGUI_SIZE(8)));
     } else {
         ImGui::AlignTextToFramePadding();
-        ImGui::BulletText("Add gyro device");
+        ImGui::BulletText("%s", SohGui::T("Add gyro device"));
         DrawAddGyroMappingButton(port);
     }
 }
@@ -1347,14 +1348,14 @@ void SohInputEditorWindow::DrawOcarinaControlPanel() {
     CheckboxOptions checkOpt = CheckboxOptions().Color(THEME_COLOR);
     SohGui::mSohMenu->MenuDrawItem(dpadOcarina, THEME_COLOR);
     SohGui::mSohMenu->MenuDrawItem(rightStickOcarina, THEME_COLOR);
-    CVarCheckbox("Customize Ocarina Controls", CVAR_SETTING("CustomOcarina.Enabled"), checkOpt);
+    CVarCheckbox(SohGui::T("Customize Ocarina Controls"), CVAR_SETTING("CustomOcarina.Enabled"), checkOpt);
 
     if (!CVarGetInteger(CVAR_SETTING("CustomOcarina.Enabled"), 0)) {
         ImGui::BeginDisabled();
     }
 
     ImGui::AlignTextToFramePadding();
-    ImGui::BulletText("Notes");
+    ImGui::BulletText("%s", SohGui::T("Notes"));
     DrawButtonLine("A (D4)", 0, BTN_CUSTOM_OCARINA_NOTE_D4);
     DrawButtonLine(ICON_FA_ARROW_DOWN " (F4)", 0, BTN_CUSTOM_OCARINA_NOTE_F4);
     DrawButtonLine(ICON_FA_ARROW_RIGHT " (A4)", 0, BTN_CUSTOM_OCARINA_NOTE_A4);
@@ -1362,11 +1363,11 @@ void SohInputEditorWindow::DrawOcarinaControlPanel() {
     DrawButtonLine(ICON_FA_ARROW_UP " (D5)", 0, BTN_CUSTOM_OCARINA_NOTE_D5);
 
     ImGui::AlignTextToFramePadding();
-    ImGui::BulletText("Disable song detection");
+    ImGui::BulletText("%s", SohGui::T("Disable song detection"));
     DrawButtonLine(ICON_FA_BAN "##DisableSongDetection", 0, BTN_CUSTOM_OCARINA_DISABLE_SONGS);
 
     ImGui::AlignTextToFramePadding();
-    ImGui::BulletText("Pitch");
+    ImGui::BulletText("%s", SohGui::T("Pitch"));
     DrawButtonLine(ICON_FA_ARROW_UP "##Pitch", 0, BTN_CUSTOM_OCARINA_PITCH_UP);
     DrawButtonLine(ICON_FA_ARROW_DOWN "##Pitch", 0, BTN_CUSTOM_OCARINA_PITCH_DOWN);
 
@@ -1387,38 +1388,38 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
     SohGui::mSohMenu->MenuDrawItem(mouseDisableThirdPerson, THEME_COLOR);
 
     Ship::GuiWindow::BeginGroupPanel("Aiming/First-Person Camera", ImGui::GetContentRegionAvail());
-    CVarCheckbox("Right Stick Aiming", CVAR_SETTING("Controls.RightStickAim"),
+    CVarCheckbox(SohGui::T("Right Stick Aiming"), CVAR_SETTING("Controls.RightStickAim"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .Tooltip("Allows for aiming with the right stick in:\n-First-Person/C-Up view\n-Weapon Aiming"));
-    CVarCheckbox("Allow moving while in first-person mode", CVAR_SETTING("MoveInFirstPerson"),
+    CVarCheckbox(SohGui::T("Allow moving while in first-person mode"), CVAR_SETTING("MoveInFirstPerson"),
                  CheckboxOptions({ { .disabled = !CVarGetInteger(CVAR_SETTING("Controls.RightStickAim"), 0),
                                      .disabledTooltip = "Forced off because Right Stick Aiming is disabled." } })
                      .Color(THEME_COLOR)
                      .Tooltip("Changes the left stick to move the player while in first-person mode"));
-    CVarCheckbox("Invert Aiming X Axis", CVAR_SETTING("Controls.InvertAimingXAxis"),
+    CVarCheckbox(SohGui::T("Invert Aiming X Axis"), CVAR_SETTING("Controls.InvertAimingXAxis"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .Tooltip("Inverts the Camera X Axis in:\n-First-Person/C-Up view\n-Weapon Aiming"));
-    CVarCheckbox("Invert Aiming Y Axis", CVAR_SETTING("Controls.InvertAimingYAxis"),
+    CVarCheckbox(SohGui::T("Invert Aiming Y Axis"), CVAR_SETTING("Controls.InvertAimingYAxis"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .DefaultValue(true)
                      .Tooltip("Inverts the Camera Y Axis in:\n-First-Person/C-Up view\n-Weapon Aiming"));
-    CVarCheckbox("Invert Shield Aiming X Axis", CVAR_SETTING("Controls.InvertShieldAimingXAxis"),
+    CVarCheckbox(SohGui::T("Invert Shield Aiming X Axis"), CVAR_SETTING("Controls.InvertShieldAimingXAxis"),
                  CheckboxOptions().Color(THEME_COLOR).DefaultValue(true).Tooltip("Inverts the Shield Aiming X Axis"));
-    CVarCheckbox("Invert Shield Aiming Y Axis", CVAR_SETTING("Controls.InvertShieldAimingYAxis"),
+    CVarCheckbox(SohGui::T("Invert Shield Aiming Y Axis"), CVAR_SETTING("Controls.InvertShieldAimingYAxis"),
                  CheckboxOptions().Color(THEME_COLOR).Tooltip("Inverts the Shield Aiming Y Axis"));
-    CVarCheckbox("Invert Z-Weapon Aiming Y Axis", CVAR_SETTING("Controls.InvertZAimingYAxis"),
+    CVarCheckbox(SohGui::T("Invert Z-Weapon Aiming Y Axis"), CVAR_SETTING("Controls.InvertZAimingYAxis"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .DefaultValue(true)
                      .Tooltip("Inverts the Camera Y Axis in:\n-Z-Weapon Aiming"));
-    CVarCheckbox("Disable Auto-Centering in First-Person View", CVAR_SETTING("DisableFirstPersonAutoCenterView"),
+    CVarCheckbox(SohGui::T("Disable Auto-Centering in First-Person View"), CVAR_SETTING("DisableFirstPersonAutoCenterView"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .Tooltip("Prevents the C-Up view from auto-centering, allowing for Gyro Aiming"));
-    if (CVarCheckbox("Enable Custom Aiming/First-Person sensitivity",
+    if (CVarCheckbox(SohGui::T("Enable Custom Aiming/First-Person sensitivity"),
                      CVAR_SETTING("FirstPersonCameraSensitivity.Enabled"), CheckboxOptions().Color(THEME_COLOR))) {
         if (!CVarGetInteger(CVAR_SETTING("FirstPersonCameraSensitivity.Enabled"), 0)) {
             CVarClear(CVAR_SETTING("FirstPersonCameraSensitivity.X"));
@@ -1427,7 +1428,7 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
         }
     }
     if (CVarGetInteger(CVAR_SETTING("FirstPersonCameraSensitivity.Enabled"), 0)) {
-        CVarSliderFloat("Aiming/First-Person Horizontal Sensitivity: %.0f %%",
+        CVarSliderFloat(SohGui::T("Aiming/First-Person Horizontal Sensitivity: %.0f %%"),
                         CVAR_SETTING("FirstPersonCameraSensitivity.X"),
                         FloatSliderOptions()
                             .Color(THEME_COLOR)
@@ -1436,7 +1437,7 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
                             .Max(5.0f)
                             .DefaultValue(1.0f)
                             .ShowButtons(true));
-        CVarSliderFloat("Aiming/First-Person Vertical Sensitivity: %.0f %%",
+        CVarSliderFloat(SohGui::T("Aiming/First-Person Vertical Sensitivity: %.0f %%"),
                         CVAR_SETTING("FirstPersonCameraSensitivity.Y"),
                         FloatSliderOptions()
                             .Color(THEME_COLOR)
@@ -1453,12 +1454,12 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
     Ship::GuiWindow::BeginGroupPanel("Third-Person Camera", ImGui::GetContentRegionAvail());
 
     SohGui::mSohMenu->MenuDrawItem(freeLook, THEME_COLOR);
-    CVarCheckbox("Invert Camera X Axis", CVAR_SETTING("FreeLook.InvertXAxis"),
+    CVarCheckbox(SohGui::T("Invert Camera X Axis"), CVAR_SETTING("FreeLook.InvertXAxis"),
                  CheckboxOptions().Color(THEME_COLOR).Tooltip("Inverts the Camera X Axis in:\n-Free look"));
     CVarCheckbox(
-        "Invert Camera Y Axis", CVAR_SETTING("FreeLook.InvertYAxis"),
+        SohGui::T("Invert Camera Y Axis"), CVAR_SETTING("FreeLook.InvertYAxis"),
         CheckboxOptions().Color(THEME_COLOR).DefaultValue(true).Tooltip("Inverts the Camera Y Axis in:\n-Free look"));
-    CVarSliderFloat("Third-Person Horizontal Sensitivity: %.0f %%", CVAR_SETTING("FreeLook.CameraSensitivity.X"),
+    CVarSliderFloat(SohGui::T("Third-Person Horizontal Sensitivity: %.0f %%"), CVAR_SETTING("FreeLook.CameraSensitivity.X"),
                     FloatSliderOptions()
                         .Color(THEME_COLOR)
                         .IsPercentage()
@@ -1466,7 +1467,7 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
                         .Max(5.0f)
                         .DefaultValue(1.0f)
                         .ShowButtons(true));
-    CVarSliderFloat("Third-Person Vertical Sensitivity: %.0f %%", CVAR_SETTING("FreeLook.CameraSensitivity.Y"),
+    CVarSliderFloat(SohGui::T("Third-Person Vertical Sensitivity: %.0f %%"), CVAR_SETTING("FreeLook.CameraSensitivity.Y"),
                     FloatSliderOptions()
                         .Color(THEME_COLOR)
                         .IsPercentage()
@@ -1474,16 +1475,16 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
                         .Max(5.0f)
                         .DefaultValue(1.0f)
                         .ShowButtons(true));
-    CVarCheckbox("Follow Default Camera Distance", CVAR_SETTING("FreeLook.UseGameDistance"),
+    CVarCheckbox(SohGui::T("Follow Default Camera Distance"), CVAR_SETTING("FreeLook.UseGameDistance"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .Tooltip("Lets the free camera pull in and out using the game's default distance for the "
                               "current situation instead of a fixed distance."));
     if (!CVarGetInteger(CVAR_SETTING("FreeLook.UseGameDistance"), 0)) {
-        CVarSliderInt("Camera Distance: %d", CVAR_SETTING("FreeLook.MaxCameraDistance"),
+        CVarSliderInt(SohGui::T("Camera Distance: %d"), CVAR_SETTING("FreeLook.MaxCameraDistance"),
                       IntSliderOptions().Color(THEME_COLOR).Min(100).Max(900).DefaultValue(185).ShowButtons(true));
     }
-    CVarSliderInt("Camera Transition Speed: %d", CVAR_SETTING("FreeLook.TransitionSpeed"),
+    CVarSliderInt(SohGui::T("Camera Transition Speed: %d"), CVAR_SETTING("FreeLook.TransitionSpeed"),
                   IntSliderOptions().Color(THEME_COLOR).Min(0).Max(900).DefaultValue(25).ShowButtons(true));
     Ship::GuiWindow::EndGroupPanel(0);
 }
@@ -1499,7 +1500,7 @@ void SohInputEditorWindow::DrawDpadControlPanel() {
         ImGui::BeginDisabled();
     }
 
-    CVarCheckbox("D-pad hold change", CVAR_SETTING("DpadHoldChange"),
+    CVarCheckbox(SohGui::T("D-pad hold change"), CVAR_SETTING("DpadHoldChange"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .DefaultValue(true)
@@ -1569,7 +1570,7 @@ void SohInputEditorWindow::OpenManualJumpMenu() {
 
 void SohInputEditorWindow::DrawLinkTab() {
     uint8_t portIndex = 0;
-    if (ImGui::BeginTabItem(StringHelper::Sprintf("Link (P1)###port%d", portIndex).c_str(), nullptr,
+    if (ImGui::BeginTabItem(StringHelper::Sprintf(SohGui::T("Link (P1)###port%d"), portIndex).c_str(), nullptr,
                            mOpenManualJumpMenu ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None)) {
         DrawClearAllButton(portIndex);
         DrawSetDefaultsButton(portIndex);
@@ -1585,19 +1586,19 @@ void SohInputEditorWindow::DrawLinkTab() {
         if (mOpenManualJumpMenu) {
             ImGui::SetNextItemOpen(true);
         }
-        if (ImGui::CollapsingHeader("Manual Jump (Experimental)")) {
+        if (ImGui::CollapsingHeader(SohGui::T("Manual Jump (Experimental)"))) {
             ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
-            CVarCheckbox("Enable Manual Jump (Experimental)", CVAR_ENHANCEMENT("ManualJump"),
+            CVarCheckbox(SohGui::T("Enable Manual Jump (Experimental)"), CVAR_ENHANCEMENT("ManualJump"),
                          CheckboxOptions().Tooltip("Use the Jump binding for grounded jumps. Unchecked restores the "
                                                    "game's default automatic ledge jumps."));
             DrawButtonLine("Jump", portIndex, BTN_CUSTOM_JUMP);
             static std::vector<const char*> vaultModes = { "Automatic", "Manual" };
-            CVarCombobox("Vaulting Mode", CVAR_ENHANCEMENT("ManualJumpVaultMode"), vaultModes,
+            CVarCombobox(SohGui::T("Vaulting Mode"), CVAR_ENHANCEMENT("ManualJumpVaultMode"), vaultModes,
                          UIWidgets::ComboboxOptions().DefaultIndex(1).Tooltip(
                              "Automatic keeps native vaults and short step-ups. Manual requires Jump while moving "
                              "into these obstacles, with a 180 ms buffer. Tall climbs and A-button climbing remain "
                              "unchanged. Manual Jump must be enabled."));
-            ImGui::TextWrapped("Bind a button or key with +. Unchecked uses default jump behavior; your binding is saved.");
+            ImGui::TextWrapped("%s", SohGui::T("Bind a button or key with +. Unchecked uses default jump behavior; your binding is saved."));
             ImGui::EndDisabled();
         }
         if (mOpenManualJumpMenu) {
@@ -1605,7 +1606,7 @@ void SohInputEditorWindow::DrawLinkTab() {
             mOpenManualJumpMenu = false;
         }
 
-        if (ImGui::CollapsingHeader("Buttons", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("Buttons"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawButtonLine("A", portIndex, BTN_A, CHIP_COLOR_N64_BLUE);
             DrawButtonLine("B", portIndex, BTN_B, CHIP_COLOR_N64_GREEN);
             DrawButtonLine("Start", portIndex, BTN_START, CHIP_COLOR_N64_RED);
@@ -1622,43 +1623,43 @@ void SohInputEditorWindow::DrawLinkTab() {
                            CHIP_COLOR_N64_YELLOW);
         }
 
-        if (ImGui::CollapsingHeader("D-Pad", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("D-Pad"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawButtonLine(StringHelper::Sprintf("D %s", ICON_FA_ARROW_UP).c_str(), portIndex, BTN_DUP);
             DrawButtonLine(StringHelper::Sprintf("D %s", ICON_FA_ARROW_DOWN).c_str(), portIndex, BTN_DDOWN);
             DrawButtonLine(StringHelper::Sprintf("D %s", ICON_FA_ARROW_LEFT).c_str(), portIndex, BTN_DLEFT);
             DrawButtonLine(StringHelper::Sprintf("D %s", ICON_FA_ARROW_RIGHT).c_str(), portIndex, BTN_DRIGHT);
         }
 
-        if (ImGui::CollapsingHeader("Analog Stick", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("Analog Stick"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawStickSection(portIndex, Ship::LEFT, 0);
         }
 
-        if (ImGui::CollapsingHeader("Additional (\"Right\") Stick")) {
+        if (ImGui::CollapsingHeader(SohGui::T("Additional (\"Right\") Stick"))) {
             DrawStickSection(portIndex, Ship::RIGHT, 1, CHIP_COLOR_N64_YELLOW);
         }
 
-        if (ImGui::CollapsingHeader("Rumble")) {
+        if (ImGui::CollapsingHeader(SohGui::T("Rumble"))) {
             DrawRumbleSection(portIndex);
         }
 
-        if (ImGui::CollapsingHeader("Gyro")) {
+        if (ImGui::CollapsingHeader(SohGui::T("Gyro"))) {
             DrawGyroSection(portIndex);
         }
 
-        if (ImGui::CollapsingHeader("LEDs")) {
+        if (ImGui::CollapsingHeader(SohGui::T("LEDs"))) {
             DrawLEDSection(portIndex);
         }
 
-        if (ImGui::CollapsingHeader("Modifier Buttons")) {
+        if (ImGui::CollapsingHeader(SohGui::T("Modifier Buttons"))) {
             DrawButtonLine("M1", portIndex, BTN_CUSTOM_MODIFIER1);
             DrawButtonLine("M2", portIndex, BTN_CUSTOM_MODIFIER2);
         }
 
-        if (ImGui::CollapsingHeader("Ocarina Controls")) {
+        if (ImGui::CollapsingHeader(SohGui::T("Ocarina Controls"))) {
             DrawOcarinaControlPanel();
         }
 
-        if (ImGui::CollapsingHeader("Camera Controls")) {
+        if (ImGui::CollapsingHeader(SohGui::T("Camera Controls"))) {
             ImGui::PopStyleColor();
             ImGui::PopStyleColor();
             ImGui::PopStyleColor();
@@ -1668,7 +1669,7 @@ void SohInputEditorWindow::DrawLinkTab() {
             ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
         }
 
-        if (ImGui::CollapsingHeader("D-Pad Controls")) {
+        if (ImGui::CollapsingHeader(SohGui::T("D-Pad Controls"))) {
             ImGui::PopStyleColor();
             ImGui::PopStyleColor();
             ImGui::PopStyleColor();
@@ -1692,7 +1693,7 @@ void SohInputEditorWindow::DrawIvanTab() {
     }
 
     uint8_t portIndex = 1;
-    if (ImGui::BeginTabItem(StringHelper::Sprintf("Ivan (P2)###port%d", portIndex).c_str())) {
+    if (ImGui::BeginTabItem(StringHelper::Sprintf(SohGui::T("Ivan (P2)###port%d"), portIndex).c_str())) {
         DrawClearAllButton(portIndex);
         DrawSetDefaultsButton(portIndex);
         DrawDeviceToggles(portIndex);
@@ -1704,7 +1705,7 @@ void SohInputEditorWindow::DrawIvanTab() {
         ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
 
-        if (ImGui::CollapsingHeader("Buttons", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("Buttons"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawButtonLine("A", portIndex, BTN_A, CHIP_COLOR_N64_BLUE);
             DrawButtonLine("B", portIndex, BTN_B, CHIP_COLOR_N64_GREEN);
             DrawButtonLine("Z", portIndex, BTN_Z);
@@ -1718,14 +1719,14 @@ void SohInputEditorWindow::DrawIvanTab() {
                            CHIP_COLOR_N64_YELLOW);
         }
 
-        if (ImGui::CollapsingHeader("D-Pad", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("D-Pad"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawButtonLine(StringHelper::Sprintf("%s", ICON_FA_ARROW_UP).c_str(), portIndex, BTN_DUP);
             DrawButtonLine(StringHelper::Sprintf("%s", ICON_FA_ARROW_DOWN).c_str(), portIndex, BTN_DDOWN);
             DrawButtonLine(StringHelper::Sprintf("%s", ICON_FA_ARROW_LEFT).c_str(), portIndex, BTN_DLEFT);
             DrawButtonLine(StringHelper::Sprintf("%s", ICON_FA_ARROW_RIGHT).c_str(), portIndex, BTN_DRIGHT);
         }
 
-        if (ImGui::CollapsingHeader("Analog Stick", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("Analog Stick"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawStickSection(portIndex, Ship::LEFT, 0);
         }
 
@@ -1738,7 +1739,7 @@ void SohInputEditorWindow::DrawIvanTab() {
 
 void SohInputEditorWindow::DrawDebugPortTab(uint8_t portIndex, std::string customName) {
     if (ImGui::BeginTabItem(customName == ""
-                                ? StringHelper::Sprintf("Port %d###port%d", portIndex + 1, portIndex).c_str()
+                                ? StringHelper::Sprintf(SohGui::T("Port %d###port%d"), portIndex + 1, portIndex).c_str()
                                 : customName.c_str())) {
         DrawClearAllButton(portIndex);
         DrawSetDefaultsButton(portIndex);
@@ -1749,7 +1750,7 @@ void SohInputEditorWindow::DrawDebugPortTab(uint8_t portIndex, std::string custo
 
         PushStyleHeader(THEME_COLOR);
 
-        if (ImGui::CollapsingHeader("Buttons", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("Buttons"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawButtonLine("A", portIndex, BTN_A, CHIP_COLOR_N64_BLUE);
             DrawButtonLine("B", portIndex, BTN_B, CHIP_COLOR_N64_GREEN);
             DrawButtonLine("Start", portIndex, BTN_START, CHIP_COLOR_N64_RED);
@@ -1765,14 +1766,14 @@ void SohInputEditorWindow::DrawDebugPortTab(uint8_t portIndex, std::string custo
             DrawButtonLine(StringHelper::Sprintf("C %s", ICON_FA_ARROW_RIGHT).c_str(), portIndex, BTN_CRIGHT,
                            CHIP_COLOR_N64_YELLOW);
         }
-        if (ImGui::CollapsingHeader("D-Pad", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("D-Pad"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawButtonLine(StringHelper::Sprintf("%s", ICON_FA_ARROW_UP).c_str(), portIndex, BTN_DUP);
             DrawButtonLine(StringHelper::Sprintf("%s", ICON_FA_ARROW_DOWN).c_str(), portIndex, BTN_DDOWN);
             DrawButtonLine(StringHelper::Sprintf("%s", ICON_FA_ARROW_LEFT).c_str(), portIndex, BTN_DLEFT);
             DrawButtonLine(StringHelper::Sprintf("%s", ICON_FA_ARROW_RIGHT).c_str(), portIndex, BTN_DRIGHT);
         }
 
-        if (ImGui::CollapsingHeader("Analog Stick", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(SohGui::T("Analog Stick"), NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
             DrawStickSection(portIndex, Ship::LEFT, 0);
         }
 
@@ -1783,14 +1784,14 @@ void SohInputEditorWindow::DrawDebugPortTab(uint8_t portIndex, std::string custo
 
 void SohInputEditorWindow::DrawClearAllButton(uint8_t portIndex) {
     PushStyleButton(THEME_COLOR);
-    if (ImGui::Button("Clear All", ImGui::CalcTextSize("Clear All") * 2)) {
+    if (ImGui::Button(SohGui::T("Clear All"), ImGui::CalcTextSize("Clear All") * 2)) {
         ImGui::OpenPopup("Clear All##clearAllPopup");
     }
     PopStyleButton();
     if (ImGui::BeginPopupModal("Clear All##clearAllPopup", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("This will clear all mappings for port %d.\n\nContinue?", portIndex + 1);
+        ImGui::Text(SohGui::T("This will clear all mappings for port %d.\n\nContinue?"), portIndex + 1);
         PushStyleButton(THEME_COLOR);
-        if (ImGui::Button("Cancel")) {
+        if (ImGui::Button(SohGui::T("Cancel"))) {
             ImGui::CloseCurrentPopup();
         }
         if (ImGui::Button("Clear All")) {
@@ -1806,7 +1807,7 @@ void SohInputEditorWindow::DrawSetDefaultsButton(uint8_t portIndex) {
     ImGui::SameLine();
     auto popupId = StringHelper::Sprintf("setDefaultsPopup##%d", portIndex);
     PushStyleButton(THEME_COLOR);
-    if (ImGui::Button(StringHelper::Sprintf("Set Defaults##%d", portIndex).c_str(),
+    if (ImGui::Button(StringHelper::Sprintf(SohGui::T("Set Defaults##%d"), portIndex).c_str(),
                       ImVec2(ImGui::CalcTextSize("Set Defaults") * 2))) {
         ImGui::OpenPopup(popupId.c_str());
     }
@@ -1820,9 +1821,9 @@ void SohInputEditorWindow::DrawSetDefaultsButton(uint8_t portIndex) {
         }
         PopStyleButton();
         if (ImGui::BeginPopupModal("Set Defaults for Keyboard", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::Text("This will clear all existing mappings for\nKeyboard on port %d.\n\nContinue?", portIndex + 1);
+            ImGui::Text(SohGui::T("This will clear all existing mappings for\nKeyboard on port %d.\n\nContinue?"), portIndex + 1);
             PushStyleButton(THEME_COLOR);
-            if (ImGui::Button("Cancel")) {
+            if (ImGui::Button(SohGui::T("Cancel"))) {
                 shouldClose = true;
                 ImGui::CloseCurrentPopup();
             }
@@ -1849,10 +1850,10 @@ void SohInputEditorWindow::DrawSetDefaultsButton(uint8_t portIndex) {
         }
         PopStyleButton();
         if (ImGui::BeginPopupModal("Set Defaults for Gamepad (SDL)", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::Text("This will clear all existing mappings for\nGamepad (SDL) on port %d.\n\nContinue?",
+            ImGui::Text(SohGui::T("This will clear all existing mappings for\nGamepad (SDL) on port %d.\n\nContinue?"),
                         portIndex + 1);
             PushStyleButton(THEME_COLOR);
-            if (ImGui::Button("Cancel")) {
+            if (ImGui::Button(SohGui::T("Cancel"))) {
                 shouldClose = true;
                 ImGui::CloseCurrentPopup();
             }
@@ -1871,7 +1872,7 @@ void SohInputEditorWindow::DrawSetDefaultsButton(uint8_t portIndex) {
         }
 
         PushStyleButton(THEME_COLOR);
-        if (ImGui::Button("Cancel") || shouldClose) {
+        if (ImGui::Button(SohGui::T("Cancel")) || shouldClose) {
             ImGui::CloseCurrentPopup();
         }
         PopStyleButton();
@@ -1899,11 +1900,11 @@ void SohInputEditorWindow::DrawElement() {
 }
 
 void RegisterInputEditorWidgets() {
-    dpadOcarina = { .name = "Dpad Ocarina Playback", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    dpadOcarina = { .name = SohGui::T("Dpad Ocarina Playback"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     dpadOcarina.CVar(CVAR_SETTING("CustomOcarina.Dpad")).Options(CheckboxOptions().Color(THEME_COLOR));
     SohGui::mSohMenu->AddSearchWidget({ dpadOcarina, "Settings", "Controls", "Ocarina Controls", "" });
 
-    freeLook = { .name = "Free Look", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    freeLook = { .name = SohGui::T("Free Look"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     freeLook.CVar(CVAR_SETTING("FreeLook.Enabled"))
         .Options(
             CheckboxOptions()
@@ -1915,7 +1916,7 @@ void RegisterInputEditorWidgets() {
                     "Scene reload may be necessary to enable."));
     SohGui::mSohMenu->AddSearchWidget({ freeLook, "Settings", "Controls", "Camera Controls" });
 
-    mouseControl = { .name = "Enable Mouse Controls", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    mouseControl = { .name = SohGui::T("Enable Mouse Controls"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     mouseControl.CVar(CVAR_SETTING("EnableMouse"))
         .Callback([](WidgetInfo& info) {
             bool enabled =
@@ -1931,7 +1932,7 @@ void RegisterInputEditorWidgets() {
                          "Press F2 to toggle mouse capture manually."));
     SohGui::mSohMenu->AddSearchWidget({ mouseControl, "Settings", "Controls", "Camera Controls" });
 
-    mouseAutoCapture = { .name = "Auto Capture Mouse Input", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    mouseAutoCapture = { .name = SohGui::T("Auto Capture Mouse Input"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     mouseAutoCapture.CVar(CVAR_SETTING("AutoCaptureMouse"))
         .Callback([](WidgetInfo& info) {
             bool enabled =
@@ -1946,7 +1947,7 @@ void RegisterInputEditorWidgets() {
                               "and capture mouse input when closing the menu."));
     SohGui::mSohMenu->AddSearchWidget({ mouseAutoCapture, "Settings", "Controls", "Camera Controls" });
 
-    mouseDisableThirdPerson = { .name = "Disable Third-Person Mouse Controls",
+    mouseDisableThirdPerson = { .name = SohGui::T("Disable Third-Person Mouse Controls"),
                                 .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     mouseDisableThirdPerson.CVar(CVAR_SETTING("DisableThirdPersonMouse"))
         .PreFunc([](WidgetInfo& info) {
@@ -1959,11 +1960,11 @@ void RegisterInputEditorWidgets() {
                               "while still allowing mouse control for first-person aiming and the shield."));
     SohGui::mSohMenu->AddSearchWidget({ mouseDisableThirdPerson, "Settings", "Controls", "Camera Controls" });
 
-    rightStickOcarina = { .name = "Right Stick Ocarina Playback", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    rightStickOcarina = { .name = SohGui::T("Right Stick Ocarina Playback"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     rightStickOcarina.CVar(CVAR_SETTING("CustomOcarina.RightStick")).Options(CheckboxOptions().Color(THEME_COLOR));
     SohGui::mSohMenu->AddSearchWidget({ rightStickOcarina, "Settings", "Controls", "Ocarina Controls" });
 
-    dpadPause = { .name = "D-pad Support on Pause Screen", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    dpadPause = { .name = SohGui::T("D-pad Support on Pause Screen"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     dpadPause.CVar(CVAR_SETTING("DPadOnPause"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
@@ -1971,7 +1972,7 @@ void RegisterInputEditorWidgets() {
                               "C-Up to equip instead of navigate"));
     SohGui::mSohMenu->AddSearchWidget({ dpadPause, "Settings", "Controls", "Dpad Controls" });
 
-    dpadText = { .name = "D-pad Support in Text Boxes", .type = WidgetType::WIDGET_CVAR_CHECKBOX };
+    dpadText = { .name = SohGui::T("D-pad Support in Text Boxes"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     dpadText.CVar(CVAR_SETTING("DpadInText"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)

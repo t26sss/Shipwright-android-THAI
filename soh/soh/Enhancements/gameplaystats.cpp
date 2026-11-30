@@ -11,6 +11,7 @@
 #include "soh/Enhancements/BunnyHood.h"
 #include "soh/OTRGlobals.h"
 #include "soh/Enhancements/gameplaystatswindow.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "functions.h"
@@ -436,7 +437,7 @@ const char* ResolveSceneID(int sceneID, int roomID) {
 void DrawGameplayStatsHeader() {
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, { 4.0f, 4.0f });
     ImGui::BeginTable("gameplayStatsHeader", 1, ImGuiTableFlags_BordersOuter);
-    ImGui::TableSetupColumn("stat", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn(SohGui::T("stat"), ImGuiTableColumnFlags_WidthStretch);
     // if tag is empty (not a release build)
     if (gGitCommitTag[0] == 0) {
         GameplayStatsRow("Git Branch:", (char*)gGitBranch);
@@ -485,7 +486,7 @@ void DrawGameplayStatsTimestampsTab() {
 
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, { 4.0f, 4.0f });
     ImGui::BeginTable("gameplayStatsTimestamps", 1, ImGuiTableFlags_BordersOuter);
-    ImGui::TableSetupColumn("stat", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn(SohGui::T("stat"), ImGuiTableColumnFlags_WidthStretch);
     for (int i = 0; i < TIMESTAMP_MAX; i++) {
         // To be shown, the entry must have a non-zero time and a string for its display name
         if (itemTimestampDisplay[i].time > 0 && strnlen(itemTimestampDisplay[i].name, 24) > 1) {
@@ -522,12 +523,12 @@ void DrawGameplayStatsCountsTab() {
 
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, { 4.0f, 4.0f });
     ImGui::BeginTable("gameplayStatsCounts", 1, ImGuiTableFlags_BordersOuter);
-    ImGui::TableSetupColumn("stat", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn(SohGui::T("stat"), ImGuiTableColumnFlags_WidthStretch);
     GameplayStatsRow("Enemies Defeated:", formatIntGameplayStat(enemiesDefeated));
     if (enemiesDefeated > 0) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (ImGui::TreeNodeEx("Enemy Details...", ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
+        if (ImGui::TreeNodeEx(SohGui::T("Enemy Details..."), ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
             for (int i = COUNT_ENEMIES_DEFEATED_ANUBIS; i <= COUNT_ENEMIES_DEFEATED_WOLFOS; i++) {
                 if (i == COUNT_ENEMIES_DEFEATED_FLOORMASTER) {
                     GameplayStatsRow(countMappings[i], formatIntGameplayStat(gSaveContext.ship.stats.count[i] / 3));
@@ -545,7 +546,7 @@ void DrawGameplayStatsCountsTab() {
     if (ammoUsed > 0) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (ImGui::TreeNodeEx("Ammo Details...", ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
+        if (ImGui::TreeNodeEx(SohGui::T("Ammo Details..."), ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
             for (int i = COUNT_AMMO_USED_STICK; i <= COUNT_AMMO_USED_BEAN; i++) {
                 GameplayStatsRow(countMappings[i], formatIntGameplayStat(gSaveContext.ship.stats.count[i]));
             }
@@ -571,7 +572,7 @@ void DrawGameplayStatsCountsTab() {
     if (buttonPresses > 0) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (ImGui::TreeNodeEx("Buttons...", ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
+        if (ImGui::TreeNodeEx(SohGui::T("Buttons..."), ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
             for (int i = COUNT_BUTTON_PRESSES_A; i <= COUNT_BUTTON_PRESSES_START; i++) {
                 GameplayStatsRow(countMappings[i], formatIntGameplayStat(gSaveContext.ship.stats.count[i]));
             }
@@ -603,7 +604,7 @@ void DrawGameplayStatsBreakdownTab() {
 
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, { 4.0f, 4.0f });
     ImGui::BeginTable("gameplayStatsCounts", 1, ImGuiTableFlags_BordersOuter);
-    ImGui::TableSetupColumn("stat", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn(SohGui::T("stat"), ImGuiTableColumnFlags_WidthStretch);
     for (u32 i = 0; i < gSaveContext.ship.stats.tsIdx; i++) {
         TimestampInfo tsInfo = sceneTimestampDisplay[i];
         bool canShow = !tsInfo.isRoom || CVarGetInteger(CVAR_GAMEPLAY_STATS("RoomBreakdown"), 0);
@@ -625,27 +626,27 @@ void DrawGameplayStatsBreakdownTab() {
 }
 
 void DrawGameplayStatsOptionsTab() {
-    UIWidgets::CVarCheckbox("Show in-game total timer", CVAR_GAMEPLAY_STATS("ShowIngameTimer"),
+    UIWidgets::CVarCheckbox(SohGui::T("Show in-game total timer"), CVAR_GAMEPLAY_STATS("ShowIngameTimer"),
                             UIWidgets::CheckboxOptions()
                                 .Tooltip("Keep track of the timer as an in-game HUD element. The position of the "
                                          "timer can be changed in the Cosmetics Editor.")
                                 .Color(THEME_COLOR));
-    UIWidgets::CVarCheckbox("Show latest timestamps on top", CVAR_GAMEPLAY_STATS("ReverseTimestamps"),
+    UIWidgets::CVarCheckbox(SohGui::T("Show latest timestamps on top"), CVAR_GAMEPLAY_STATS("ReverseTimestamps"),
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR));
-    UIWidgets::CVarCheckbox("Room Breakdown", CVAR_GAMEPLAY_STATS("RoomBreakdown"),
+    UIWidgets::CVarCheckbox(SohGui::T("Room Breakdown"), CVAR_GAMEPLAY_STATS("RoomBreakdown"),
                             UIWidgets::CheckboxOptions()
                                 .Tooltip("Allows a more in-depth perspective of time spent in a certain map.")
                                 .Color(THEME_COLOR));
-    UIWidgets::CVarCheckbox("RTA Timing on new files", CVAR_GAMEPLAY_STATS("RTATiming"),
+    UIWidgets::CVarCheckbox(SohGui::T("RTA Timing on new files"), CVAR_GAMEPLAY_STATS("RTATiming"),
                             UIWidgets::CheckboxOptions()
                                 .Tooltip("Timestamps are relative to starting timestamp rather than in game time, "
                                          "usually necessary for races/speedruns.\n\n"
                                          "Starting timestamp is on first non-C-up input after intro cutscene.\n\n"
                                          "NOTE: THIS NEEDS TO BE SET BEFORE CREATING A FILE TO TAKE EFFECT")
                                 .Color(THEME_COLOR));
-    UIWidgets::CVarCheckbox("Show additional detail timers", CVAR_GAMEPLAY_STATS("ShowAdditionalTimers"),
+    UIWidgets::CVarCheckbox(SohGui::T("Show additional detail timers"), CVAR_GAMEPLAY_STATS("ShowAdditionalTimers"),
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR));
-    UIWidgets::CVarCheckbox("Show Debug Info", CVAR_GAMEPLAY_STATS("ShowDebugInfo"),
+    UIWidgets::CVarCheckbox(SohGui::T("Show Debug Info"), CVAR_GAMEPLAY_STATS("ShowDebugInfo"),
                             UIWidgets::CheckboxOptions().Color(THEME_COLOR));
 }
 
@@ -656,19 +657,19 @@ void GameplayStatsWindow::DrawElement() {
     UIWidgets::PushStyleTabs(THEME_COLOR);
 
     if (ImGui::BeginTabBar("Stats", ImGuiTabBarFlags_NoCloseWithMiddleMouseButton)) {
-        if (ImGui::BeginTabItem("Timestamps")) {
+        if (ImGui::BeginTabItem(SohGui::T("Timestamps"))) {
             DrawGameplayStatsTimestampsTab();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Counts")) {
+        if (ImGui::BeginTabItem(SohGui::T("Counts"))) {
             DrawGameplayStatsCountsTab();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Breakdown")) {
+        if (ImGui::BeginTabItem(SohGui::T("Breakdown"))) {
             DrawGameplayStatsBreakdownTab();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Options")) {
+        if (ImGui::BeginTabItem(SohGui::T("Options"))) {
             DrawGameplayStatsOptionsTab();
             ImGui::EndTabItem();
         }
@@ -678,7 +679,7 @@ void GameplayStatsWindow::DrawElement() {
     UIWidgets::PopStyleTabs();
     ImGui::PopFont();
 
-    ImGui::Text("Note: Gameplay stats are saved to the current file and will be\nlost if you quit without saving.");
+    ImGui::Text("%s", SohGui::T("Note: Gameplay stats are saved to the current file and will be\nlost if you quit without saving."));
 }
 void InitStats(bool isDebug) {
     int debugFile = isDebug ? CVarGetInteger(CVAR_DEVELOPER_TOOLS("DebugSaveFileMode"), 1) : 0;

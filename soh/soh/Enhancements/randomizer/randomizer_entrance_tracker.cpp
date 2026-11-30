@@ -704,10 +704,10 @@ void EntranceTrackerSettingsWindow::DrawElement() {
     SohGui::GetSohMenu()->MenuDrawItem(windowTypeWidget, THEME_COLOR);
 
     if (CVarGetInteger(CVAR_TRACKER_ENTRANCE("WindowType"), TRACKER_WINDOW_WINDOW) == TRACKER_WINDOW_FLOATING) {
-        CVarCheckbox("Enable Dragging", CVAR_TRACKER_ENTRANCE("Draggable"), CheckboxOptions().Color(THEME_COLOR));
-        CVarCheckbox("Only Enable While Paused", CVAR_TRACKER_ENTRANCE("ShowOnlyPaused"),
+        CVarCheckbox(SohGui::T("Enable Dragging"), CVAR_TRACKER_ENTRANCE("Draggable"), CheckboxOptions().Color(THEME_COLOR));
+        CVarCheckbox(SohGui::T("Only Enable While Paused"), CVAR_TRACKER_ENTRANCE("ShowOnlyPaused"),
                      CheckboxOptions().Color(THEME_COLOR));
-        CVarCombobox("Display Mode", CVAR_TRACKER_ENTRANCE("DisplayType"), showMode,
+        CVarCombobox(SohGui::T("Display Mode"), CVAR_TRACKER_ENTRANCE("DisplayType"), showMode,
                      ComboboxOptions()
                          .LabelPosition(LabelPositions::Far)
                          .ComponentAlignment(ComponentAlignments::Right)
@@ -715,13 +715,13 @@ void EntranceTrackerSettingsWindow::DrawElement() {
                          .DefaultIndex(0));
         if (CVarGetInteger(CVAR_TRACKER_ENTRANCE("DisplayType"), TRACKER_DISPLAY_ALWAYS) ==
             TRACKER_DISPLAY_COMBO_BUTTON) {
-            CVarCombobox("Combo Button 1", CVAR_TRACKER_ENTRANCE("ComboButton1"), buttonStrings,
+            CVarCombobox(SohGui::T("Combo Button 1"), CVAR_TRACKER_ENTRANCE("ComboButton1"), buttonStrings,
                          ComboboxOptions()
                              .LabelPosition(LabelPositions::Far)
                              .ComponentAlignment(ComponentAlignments::Right)
                              .Color(THEME_COLOR)
                              .DefaultIndex(TRACKER_COMBO_BUTTON_L));
-            CVarCombobox("Combo Button 2", CVAR_TRACKER_ENTRANCE("ComboButton2"), buttonStrings,
+            CVarCombobox(SohGui::T("Combo Button 2"), CVAR_TRACKER_ENTRANCE("ComboButton2"), buttonStrings,
                          ComboboxOptions()
                              .LabelPosition(LabelPositions::Far)
                              .ComponentAlignment(ComponentAlignments::Right)
@@ -739,26 +739,26 @@ void EntranceTrackerSettingsWindow::DrawElement() {
 
         ImGui::Text("%s", SohGui::T("Sort By"));
         CVarRadioButton(
-            "To", CVAR_TRACKER_ENTRANCE("SortBy"), 0,
+            SohGui::T("To"), CVAR_TRACKER_ENTRANCE("SortBy"), 0,
             RadioButtonsOptions().Color(THEME_COLOR).Tooltip("Sort entrances by the original source entrance"));
         CVarRadioButton(
-            "From", CVAR_TRACKER_ENTRANCE("SortBy"), 1,
+            SohGui::T("From"), CVAR_TRACKER_ENTRANCE("SortBy"), 1,
             RadioButtonsOptions().Color(THEME_COLOR).Tooltip("Sort entrances by the overrided destination"));
 
         ImGui::Text("%s", SohGui::T("List Items"));
-        CVarCheckbox("Auto scroll", CVAR_TRACKER_ENTRANCE("AutoScroll"),
+        CVarCheckbox(SohGui::T("Auto scroll"), CVAR_TRACKER_ENTRANCE("AutoScroll"),
                      CheckboxOptions()
                          .Tooltip("Automatically scroll to the first available entrance in the current scene")
                          .Color(THEME_COLOR));
         ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
         CVarCheckbox(
-            "Highlight previous", CVAR_TRACKER_ENTRANCE("HighlightPrevious"),
+            SohGui::T("Highlight previous"), CVAR_TRACKER_ENTRANCE("HighlightPrevious"),
             CheckboxOptions().Tooltip("Highlight the previous entrance that Link came from").Color(THEME_COLOR));
         CVarCheckbox(
-            "Highlight available", CVAR_TRACKER_ENTRANCE("HighlightAvailable"),
+            SohGui::T("Highlight available"), CVAR_TRACKER_ENTRANCE("HighlightAvailable"),
             CheckboxOptions().Tooltip("Highlight available entrances in the current scene").Color(THEME_COLOR));
         ImGui::EndDisabled();
-        CVarCheckbox("Hide undiscovered", CVAR_TRACKER_ENTRANCE("CollapseUndiscovered"),
+        CVarCheckbox(SohGui::T("Hide undiscovered"), CVAR_TRACKER_ENTRANCE("CollapseUndiscovered"),
                      CheckboxOptions()
                          .Tooltip("Collapse undiscovered entrances towards the bottom of each group")
                          .Color(THEME_COLOR));
@@ -766,7 +766,7 @@ void EntranceTrackerSettingsWindow::DrawElement() {
             OTRGlobals::Instance->gRandomizer->GetRandoSettingValue(RSK_DECOUPLED_ENTRANCES) == RO_GENERIC_ON;
         static const char* disableHideReverseEntrancesText =
             "This option is disabled because \"Decouple Entrances\" is enabled.";
-        CVarCheckbox("Hide reverse", CVAR_TRACKER_ENTRANCE("HideReverseEntrances"),
+        CVarCheckbox(SohGui::T("Hide reverse"), CVAR_TRACKER_ENTRANCE("HideReverseEntrances"),
                      CheckboxOptions({ { .disabled = disableHideReverseEntrances,
                                          .disabledTooltip = disableHideReverseEntrancesText } })
                          .Tooltip("Hide reverse entrance transitions when Decouple Entrances is off")
@@ -776,16 +776,16 @@ void EntranceTrackerSettingsWindow::DrawElement() {
         ImGui::TableNextColumn();
 
         ImGui::Text("%s", SohGui::T("Group By"));
-        CVarRadioButton("Area", CVAR_TRACKER_ENTRANCE("GroupBy"), 0,
+        CVarRadioButton(SohGui::T("Area"), CVAR_TRACKER_ENTRANCE("GroupBy"), 0,
                         RadioButtonsOptions().Color(THEME_COLOR).Tooltip("Group entrances by their area"));
-        CVarRadioButton("Type", CVAR_TRACKER_ENTRANCE("GroupBy"), 1,
+        CVarRadioButton(SohGui::T("Type"), CVAR_TRACKER_ENTRANCE("GroupBy"), 1,
                         RadioButtonsOptions().Color(THEME_COLOR).Tooltip("Group entrances by their entrance type"));
 
         ImGui::Text("%s", SohGui::T("Spoiler Reveal"));
         ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
-        CVarCheckbox("Show Source", CVAR_TRACKER_ENTRANCE("ShowFrom"),
+        CVarCheckbox(SohGui::T("Show Source"), CVAR_TRACKER_ENTRANCE("ShowFrom"),
                      CheckboxOptions().Tooltip("Reveal the source for undiscovered entrances").Color(THEME_COLOR));
-        CVarCheckbox("Show Destination", CVAR_TRACKER_ENTRANCE("ShowTo"),
+        CVarCheckbox(SohGui::T("Show Destination"), CVAR_TRACKER_ENTRANCE("ShowTo"),
                      CheckboxOptions().Tooltip("Reveal the destination for undiscovered entrances").Color(THEME_COLOR));
         ImGui::EndDisabled();
         ImGui::EndTable();
@@ -1071,7 +1071,7 @@ void EntranceTrackerWindow::InitElement() {
 }
 
 void RegisterCheckTrackerWidgets() {
-    backgroundColorWidget = { .name = "Background Color##EntranceTracker",
+    backgroundColorWidget = { .name = SohGui::T("Background Color##EntranceTracker"),
                               .type = WidgetType::WIDGET_CVAR_COLOR_PICKER };
     backgroundColorWidget.CVar(CVAR_TRACKER_ENTRANCE("BgColor"))
         .Options(
@@ -1079,7 +1079,7 @@ void RegisterCheckTrackerWidgets() {
     SohGui::GetSohMenu()->AddSearchWidget(
         { backgroundColorWidget, "Randomizer", "Entrance Tracker", "General Settings" });
 
-    windowTypeWidget = { .name = "Window Type##EntranceTracker", .type = WidgetType::WIDGET_CVAR_COMBOBOX };
+    windowTypeWidget = { .name = SohGui::T("Window Type##EntranceTracker"), .type = WidgetType::WIDGET_CVAR_COMBOBOX };
     windowTypeWidget.CVar(CVAR_TRACKER_ENTRANCE("WindowType"))
         .Options(ComboboxOptions()
                      .DefaultIndex(TRACKER_WINDOW_WINDOW)

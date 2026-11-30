@@ -1389,7 +1389,7 @@ bool DrawStateSearchResults(const char* label, T& flags, const std::vector<std::
     bool hasMatches = false;
     ImGui::PushID(label);
     for (size_t flagIndex = 0; flagIndex < names.size() && flagIndex < sizeof(T) * 8; flagIndex++) {
-        std::string text = spdlog::fmt_lib::format("{} Bit {}: {}", label, flagIndex, names[flagIndex]);
+        std::string text = spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("{} Bit {}: {}")), label, flagIndex, names[flagIndex]);
         if (!filter.PassFilter(text.c_str())) {
             continue;
         }
@@ -1465,12 +1465,12 @@ void DrawFlagTableArray16(const FlagTable& flagTable, uint16_t row, uint16_t& fl
 
 // Helper to draw "Set All / Clear All" button pair with flag array
 void DrawFlagButtons(const char* name, uint32_t& flags, UIWidgets::Colors color) {
-    if (UIWidgets::Button(spdlog::fmt_lib::format("Set All##{}", name).c_str(),
+    if (UIWidgets::Button(spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("Set All##{}")), name).c_str(),
                           UIWidgets::ButtonOptions().Size(ImVec2(0, 0)).Color(Colors::Green))) {
         flags = UINT32_MAX;
     }
     ImGui::SameLine();
-    if (UIWidgets::Button(spdlog::fmt_lib::format("Clear All##{}", name).c_str(),
+    if (UIWidgets::Button(spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("Clear All##{}")), name).c_str(),
                           UIWidgets::ButtonOptions().Size(ImVec2(0, 0)).Color(Colors::Red))) {
         flags = 0;
     }
@@ -2508,7 +2508,7 @@ void DrawDungeonItemsTab() {
                                                         spdlog::fmt_lib::format("{}", keyCount).c_str());
             }
 
-            Tooltip(spdlog::fmt_lib::format("Keys: {}", keyCount == 255 ? -1 : keyCount).c_str());
+            Tooltip(spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("Keys: {}")), keyCount == 255 ? -1 : keyCount).c_str());
 
             // Small key popup
             if (ImGui::BeginPopup(keyPopupId.c_str())) {
@@ -2740,7 +2740,7 @@ void DrawPlayerTab() {
                 currentSword = "Broken Giant's Knife";
                 break;
             default:
-                currentSword = spdlog::fmt_lib::format("Unknown ({})", player->meleeWeaponState);
+                currentSword = spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("Unknown ({})")), player->meleeWeaponState);
                 break;
         }
         if (ImGui::BeginCombo("##SwordState", currentSword.c_str())) {

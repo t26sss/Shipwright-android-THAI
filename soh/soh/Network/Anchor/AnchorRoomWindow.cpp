@@ -4,6 +4,7 @@
 #include "soh/OTRGlobals.h"
 #include "soh/util.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 extern PlayState* gPlayState;
@@ -45,7 +46,7 @@ void AnchorRoomWindow::DrawElement() {
                 activeClients++;
             }
         }
-        ImGui::Text("Players Online: %d", activeClients);
+        ImGui::Text(SohGui::T("Players Online: %d"), activeClients);
         return;
     }
 
@@ -75,7 +76,7 @@ void AnchorRoomWindow::DrawElement() {
             if (client.self) {
                 ImGui::TextColored(ImVec4(0.8f, 1.0f, 0.8f, 1.0f), "%s", CVarGetString(CVAR_REMOTE_ANCHOR("Name"), ""));
             } else if (!client.online) {
-                ImGui::TextColored(ImVec4(1, 1, 1, 0.3f), "%s - offline", client.name.c_str());
+                ImGui::TextColored(ImVec4(1, 1, 1, 0.3f), SohGui::T("%s - offline"), client.name.c_str());
                 ImGui::PopID();
                 continue;
             } else {
@@ -106,9 +107,9 @@ void AnchorRoomWindow::DrawElement() {
                 ImGui::TextColored(ImVec4(1, 0, 0, 1), ICON_FA_EXCLAMATION_TRIANGLE);
                 if (ImGui::IsItemHovered()) {
                     ImGui::BeginTooltip();
-                    ImGui::Text("Incompatible version! Will not work together!");
-                    ImGui::Text("Yours: %s", Anchor::clientVersion.c_str());
-                    ImGui::Text("Theirs: %s", client.clientVersion.c_str());
+                    ImGui::Text("%s", SohGui::T("Incompatible version! Will not work together!"));
+                    ImGui::Text(SohGui::T("Yours: %s"), Anchor::clientVersion.c_str());
+                    ImGui::Text(SohGui::T("Theirs: %s"), client.clientVersion.c_str());
                     ImGui::EndTooltip();
                 }
             }
@@ -119,9 +120,9 @@ void AnchorRoomWindow::DrawElement() {
                 ImGui::TextColored(ImVec4(1, 0, 0, 1), ICON_FA_EXCLAMATION_TRIANGLE);
                 if (ImGui::IsItemHovered()) {
                     ImGui::BeginTooltip();
-                    ImGui::Text("Seed mismatch! Continuing will break things!");
-                    ImGui::Text("Yours: %u", seed);
-                    ImGui::Text("Theirs: %u", client.seed);
+                    ImGui::Text("%s", SohGui::T("Seed mismatch! Continuing will break things!"));
+                    ImGui::Text(SohGui::T("Yours: %u"), seed);
+                    ImGui::Text(SohGui::T("Theirs: %u"), client.seed);
                     ImGui::EndTooltip();
                 }
             }

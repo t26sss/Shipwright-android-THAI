@@ -8,6 +8,7 @@
 #include "soh/OTRGlobals.h"
 #include "soh/SohGui/SohMenu.h"
 #include "soh/SohGui/SohGui.hpp"
+#include "soh/SohGui/ThaiText.h"
 
 /*  Console Variables are grouped under gAdvancedResolution. (e.g. CVAR_PREFIX_ADVANCED_RESOLUTION ".Enabled")
 
@@ -101,7 +102,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
     ImGui::BeginDisabled(disabled_everything);
     // Vertical Resolution
     UIWidgets::CVarCheckbox(
-        "Set fixed vertical resolution (disables resolution slider)",
+        SohGui::T("Set fixed vertical resolution (disables resolution slider)"),
         CVAR_PREFIX_ADVANCED_RESOLUTION ".VerticalResolutionToggle",
         UIWidgets::CheckboxOptions({ { .disabled = disabled_everything } })
             .Tooltip("Override the resolution scale slider and use the settings below, irrespective of window size.")
@@ -110,7 +111,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
     //     UIWidgets::DisableComponent(ImGui::GetStyle().Alpha * 0.5f);
     // }
     UIWidgets::PushStyleCombobox(THEME_COLOR);
-    if (ImGui::Combo("Pixel Count Presets", &item_pixelCount, pixelCountPresetLabels,
+    if (ImGui::Combo(SohGui::T("Pixel Count Presets"), &item_pixelCount, pixelCountPresetLabels,
                      IM_ARRAYSIZE(pixelCountPresetLabels)) &&
         item_pixelCount != default_pixelCount) { // don't change anything if "Custom" is selected.
         verticalPixelCount = pixelCountPresets[item_pixelCount];
@@ -130,7 +131,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
         if ((aspectRatioX > 0.0f) && (aspectRatioY > 0.0f)) {
             // So basically we're "faking" this one by setting aspectRatioX instead.
             UIWidgets::PushStyleInput(THEME_COLOR);
-            if (ImGui::InputInt("Horiz. Pixel Count", &horizontalPixelCount, 8, 320)) {
+            if (ImGui::InputInt(SohGui::T("Horiz. Pixel Count"), &horizontalPixelCount, 8, 320)) {
                 item_aspectRatio = default_aspectRatio;
                 if (horizontalPixelCount < SCREEN_WIDTH) {
                     horizontalPixelCount = SCREEN_WIDTH;
@@ -146,7 +147,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
                                ICON_FA_QUESTION_CIRCLE " \"Force aspect ratio\" required.");
             // ImGui::Text(" ");
             ImGui::SameLine();
-            if (UIWidgets::Button("Click to resolve", UIWidgets::ButtonOptions().Color(THEME_COLOR))) {
+            if (UIWidgets::Button(SohGui::T("Click to resolve"), UIWidgets::ButtonOptions().Color(THEME_COLOR))) {
                 item_aspectRatio = default_aspectRatio; // Set it to Custom
                 aspectRatioX = aspectRatioPresetsX[2];  // but use the 4:3 defaults
                 aspectRatioY = aspectRatioPresetsY[2];
@@ -158,7 +159,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
     }
     // Vertical Resolution part 2
     UIWidgets::PushStyleInput(THEME_COLOR);
-    if (ImGui::InputInt("Vertical Pixel Count", &verticalPixelCount, 8, 240)) {
+    if (ImGui::InputInt(SohGui::T("Vertical Pixel Count"), &verticalPixelCount, 8, 240)) {
         item_pixelCount = default_pixelCount;
         update[UPDATE_verticalPixelCount] = true;
 
@@ -180,12 +181,12 @@ void ResolutionCustomWidget(WidgetInfo& info) {
         CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode", 0) ? ImGuiTreeNodeFlags_DefaultOpen
                                                                                : ImGuiTreeNodeFlags_None;
     UIWidgets::PushStyleHeader(THEME_COLOR);
-    if (ImGui::CollapsingHeader("Integer Scaling Settings", IntegerScalingResolvedImGuiFlag)) {
+    if (ImGui::CollapsingHeader(SohGui::T("Integer Scaling Settings"), IntegerScalingResolvedImGuiFlag)) {
         const bool disabled_pixelPerfectMode =
             !CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode", 0) || disabled_everything;
         // Pixel Perfect Mode
         UIWidgets::CVarCheckbox(
-            "Pixel Perfect Mode", CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode",
+            SohGui::T("Pixel Perfect Mode"), CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode",
             UIWidgets::CheckboxOptions({ { .disabled = disabled_pixelCount || disabled_everything } })
                 .Tooltip("Don't scale image to fill window.")
                 .Color(THEME_COLOR));
@@ -196,7 +197,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
 
         // Integer Scaling
         UIWidgets::CVarSliderInt(
-            spdlog::fmt_lib::format("Integer scale factor: {}", max_integerScaleFactor).c_str(),
+            spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("Integer scale factor: {}")), max_integerScaleFactor).c_str(),
             CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.Factor",
             UIWidgets::IntSliderOptions(
                 { { .disabled = disabled_pixelPerfectMode ||
@@ -215,7 +216,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
         }
 
         UIWidgets::CVarCheckbox(
-            "Automatically scale image to fit viewport",
+            SohGui::T("Automatically scale image to fit viewport"),
             CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.FitAutomatically",
             UIWidgets::CheckboxOptions({ { .disabled = disabled_pixelPerfectMode } })
                 .DefaultValue(true)
@@ -232,15 +233,15 @@ void ResolutionCustomWidget(WidgetInfo& info) {
 
     // Collapsible panel for additional settings
     UIWidgets::PushStyleHeader(THEME_COLOR);
-    if (ImGui::CollapsingHeader("Additional Settings")) {
+    if (ImGui::CollapsingHeader(SohGui::T("Additional Settings"))) {
 #if defined(__SWITCH__) || defined(__WIIU__)
         // Disable aspect correction, stretching the framebuffer to fill the viewport.
         // This option is only really needed on systems limited to 16:9 TV resolutions, such as consoles.
         // The associated cvar is still functional on PC platforms if you want to use it though.
         UIWidgets::CVarCheckbox(
-            "Disable aspect correction and stretch the output image.\n"
+            SohGui::T("Disable aspect correction and stretch the output image.\n"
             "(Might be useful for 4:3 televisions!)\n"
-            "Not available in Pixel Perfect Mode.",
+            "Not available in Pixel Perfect Mode."),
             CVAR_PREFIX_ADVANCED_RESOLUTION ".IgnoreAspectCorrection",
             UIWidgets::CheckboxOptions(
                 { { .disabled = CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode", 0) ||
@@ -253,7 +254,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
             // Having this button should hopefully prevent support headaches.
             ImGui::TextColored(messageColor[MESSAGE_QUESTION], ICON_FA_QUESTION_CIRCLE
                                " If the image is stretched and you don't know why, click this.");
-            if (ImGui::Button("Click to re-enable aspect correction.")) {
+            if (ImGui::Button(SohGui::T("Click to re-enable aspect correction."))) {
                 CVarSetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".IgnoreAspectCorrection", 0);
                 Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
             }
@@ -262,7 +263,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
 #endif
 
         // A requested addition; an alternative way of displaying the resolution field.
-        if (UIWidgets::Checkbox("Show a horizontal resolution field, instead of aspect ratio.", &showHorizontalResField,
+        if (UIWidgets::Checkbox(SohGui::T("Show a horizontal resolution field, instead of aspect ratio."), &showHorizontalResField,
                                 UIWidgets::CheckboxOptions().Color(THEME_COLOR))) {
             if (!showHorizontalResField && (aspectRatioX > 0.0f)) { // when turning this setting off
                 // Refresh relevant values
@@ -289,8 +290,8 @@ void ResolutionCustomWidget(WidgetInfo& info) {
                 CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.FitAutomatically", 0) ||
                 disabled_everything;
             if (UIWidgets::CVarCheckbox(
-                    "Prevent integer scaling from exceeding screen bounds.\n"
-                    "(Makes screen bounds take priority over specified factor.)",
+                    SohGui::T("Prevent integer scaling from exceeding screen bounds.\n"
+                    "(Makes screen bounds take priority over specified factor.)"),
                     CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.NeverExceedBounds",
                     UIWidgets::CheckboxOptions({ { .disabled = disabled_neverExceedBounds } })
                         .Tooltip("Prevents integer scaling factor from exceeding screen bounds.\n\n"
@@ -313,7 +314,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
             // Integer Scaling - Exceed Bounds By 1x/Offset.
             // A popular feature in some retro frontends/upscalers, sometimes called "crop overscan" or "1080p 5x".
             UIWidgets::CVarCheckbox(
-                "Allow integer scale factor to go +1 above maximum screen bounds.",
+                SohGui::T("Allow integer scale factor to go +1 above maximum screen bounds."),
                 CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.ExceedBoundsBy",
                 UIWidgets::CheckboxOptions(
                     { { .disabled = !CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode", 0) ||
@@ -333,7 +334,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
                 // Another support helper button, to disable the unused "Exceed Bounds By" cvar.
                 // (Remove this button if uncommenting the checkbox.)
                 if (CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.ExceedBoundsBy", 0)) {
-                    if (UIWidgets::Button("Click to reset a console variable that may be causing this.",
+                    if (UIWidgets::Button(SohGui::T("Click to reset a console variable that may be causing this."),
                                           UIWidgets::ButtonOptions().Color(THEME_COLOR))) {
                         CVarSetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.ExceedBoundsBy", 0);
                         Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
@@ -385,23 +386,23 @@ void RegisterResolutionWidgets() {
     WidgetPath path = { "Settings", "Graphics", SECTION_COLUMN_2 };
 
     // Resolution visualiser
-    mSohMenu->AddWidget(path, "Viewport dimensions: {} x {}", WIDGET_TEXT)
+    mSohMenu->AddWidget(path, SohGui::T("Viewport dimensions: {} x {}"), WIDGET_TEXT)
         .RaceDisable(false)
         .PreFunc([](WidgetInfo& info) {
             auto gfx_current_game_window_viewport = GetInterpreter().get()->mGameWindowViewport;
-            info.name = spdlog::fmt_lib::format("Viewport dimensions: {} x {}", gfx_current_game_window_viewport.width,
+            info.name = spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("Viewport dimensions: {} x {}")), gfx_current_game_window_viewport.width,
                                                 gfx_current_game_window_viewport.height);
         });
-    mSohMenu->AddWidget(path, "Internal resolution: {} x {}", WIDGET_TEXT)
+    mSohMenu->AddWidget(path, SohGui::T("Internal resolution: {} x {}"), WIDGET_TEXT)
         .RaceDisable(false)
         .PreFunc([](WidgetInfo& info) {
             auto gfx_current_dimensions = GetInterpreter().get()->mCurDimensions;
-            info.name = spdlog::fmt_lib::format("Internal resolution: {} x {}", gfx_current_dimensions.width,
+            info.name = spdlog::fmt_lib::format(spdlog::fmt_lib::runtime(SohGui::T("Internal resolution: {} x {}")), gfx_current_dimensions.width,
                                                 gfx_current_dimensions.height);
         });
 
     //  Activator
-    mSohMenu->AddWidget(path, "Enable advanced settings.", WIDGET_CVAR_CHECKBOX)
+    mSohMenu->AddWidget(path, SohGui::T("Enable advanced settings."), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_PREFIX_ADVANCED_RESOLUTION ".Enabled")
         .RaceDisable(false);
     // Error/Warning display
@@ -416,7 +417,7 @@ void RegisterResolutionWidgets() {
         .RaceDisable(false)
         .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_LOW_RES_MODE, 0); })
         .Options(TextOptions().Color(Colors::LightBlue));
-    mSohMenu->AddWidget(path, "Click to disable N64 mode", WIDGET_BUTTON)
+    mSohMenu->AddWidget(path, SohGui::T("Click to disable N64 mode"), WIDGET_BUTTON)
         .RaceDisable(false)
         .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_LOW_RES_MODE, 0); })
         .Callback([](WidgetInfo& info) {
@@ -425,17 +426,17 @@ void RegisterResolutionWidgets() {
         });
 
     // Aspect Ratio
-    mSohMenu->AddWidget(path, "AspectSep", WIDGET_SEPARATOR).RaceDisable(false).PreFunc([](WidgetInfo& info) {
+    mSohMenu->AddWidget(path, SohGui::T("AspectSep"), WIDGET_SEPARATOR).RaceDisable(false).PreFunc([](WidgetInfo& info) {
         if (mSohMenu->GetDisabledMap().at(DISABLE_FOR_ADVANCED_RESOLUTION_OFF).active) {
             info.activeDisables.push_back(DISABLE_FOR_ADVANCED_RESOLUTION_OFF);
         }
     });
-    mSohMenu->AddWidget(path, "Force aspect ratio:", WIDGET_TEXT).RaceDisable(false).PreFunc([](WidgetInfo& info) {
+    mSohMenu->AddWidget(path, SohGui::T("Force aspect ratio:"), WIDGET_TEXT).RaceDisable(false).PreFunc([](WidgetInfo& info) {
         if (mSohMenu->GetDisabledMap().at(DISABLE_FOR_ADVANCED_RESOLUTION_OFF).active) {
             info.activeDisables.push_back(DISABLE_FOR_ADVANCED_RESOLUTION_OFF);
         }
     });
-    mSohMenu->AddWidget(path, "(Select \"Off\" to disable.)", WIDGET_TEXT)
+    mSohMenu->AddWidget(path, SohGui::T("(Select \"Off\" to disable.)"), WIDGET_TEXT)
         .RaceDisable(false)
         .PreFunc([](WidgetInfo& info) {
             if (mSohMenu->GetDisabledMap().at(DISABLE_FOR_ADVANCED_RESOLUTION_OFF).active) {
@@ -445,7 +446,7 @@ void RegisterResolutionWidgets() {
         .SameLine(true)
         .Options(TextOptions().Color(Colors::Gray));
     // Presets
-    mSohMenu->AddWidget(path, "Aspect Ratio", WIDGET_COMBOBOX)
+    mSohMenu->AddWidget(path, SohGui::T("Aspect Ratio"), WIDGET_COMBOBOX)
         .ValuePointer(&item_aspectRatio)
         .RaceDisable(false)
         .PreFunc([](WidgetInfo& info) {
@@ -469,7 +470,7 @@ void RegisterResolutionWidgets() {
             Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
         })
         .Options(ComboboxOptions().ComboMap(aspectRatioPresetLabels));
-    mSohMenu->AddWidget(path, "AspectRatioCustom", WIDGET_CUSTOM)
+    mSohMenu->AddWidget(path, SohGui::T("AspectRatioCustom"), WIDGET_CUSTOM)
         .RaceDisable(false)
         .CustomFunction([](WidgetInfo& info) {
             // Hide aspect ratio input fields if using one of the presets.
@@ -506,11 +507,11 @@ void RegisterResolutionWidgets() {
                     ImGui::Dummy({ 0, 2 });
                     const float resolvedAspectRatio =
                         (float)gfx_current_dimensions.width / gfx_current_dimensions.height;
-                    ImGui::Text("Aspect ratio: %.2f:1", resolvedAspectRatio);
+                    ImGui::Text(SohGui::T("Aspect ratio: %.2f:1"), resolvedAspectRatio);
                 }
             }
         });
-    mSohMenu->AddWidget(path, "MoreResolutionSettings", WIDGET_CUSTOM)
+    mSohMenu->AddWidget(path, SohGui::T("MoreResolutionSettings"), WIDGET_CUSTOM)
         .CustomFunction(ResolutionCustomWidget)
         .RaceDisable(false);
 }

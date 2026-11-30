@@ -7,6 +7,7 @@
 #include "fast/Fast3dGui.h"
 
 #include "soh/SohGui/ImGuiUtils.h"
+#include "soh/SohGui/ThaiText.h"
 
 namespace TimeSplits {
 
@@ -404,54 +405,54 @@ void DrawOptions() {
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
 
         ImGui::TableNextColumn();
-        UIWidgets::CVarCheckbox("Enable Time Splits", "gSettings.TimeSplits.Enable",
+        UIWidgets::CVarCheckbox(SohGui::T("Enable Time Splits"), "gSettings.TimeSplits.Enable",
                                 {
                                     .color = THEME_COLOR,
                                 });
-        UIWidgets::Tooltip("Enables the Time Split system, splits will not occur with this unchecked.");
+        UIWidgets::Tooltip(SohGui::T("Enables the Time Split system, splits will not occur with this unchecked."));
 
         ImGui::TableNextColumn();
-        if (UIWidgets::CVarCheckbox("Show Headers", "gSettings.TimeSplits.ShowHeaders",
+        if (UIWidgets::CVarCheckbox(SohGui::T("Show Headers"), "gSettings.TimeSplits.ShowHeaders",
                                     {
                                         .color = THEME_COLOR,
                                     })) {
             UpdateSplitSettings(SPLIT_HEADERS);
         };
-        UIWidgets::Tooltip("Shows the column names in the Split List.");
+        UIWidgets::Tooltip(SohGui::T("Shows the column names in the Split List."));
 
         ImGui::TableNextColumn();
-        if (UIWidgets::CVarCheckbox("Hide Background", "gSettings.TimeSplits.Opacity",
+        if (UIWidgets::CVarCheckbox(SohGui::T("Hide Background"), "gSettings.TimeSplits.Opacity",
                                     {
                                         .color = THEME_COLOR,
                                     })) {
             UpdateSplitSettings(SPLIT_OPACITY);
         };
-        UIWidgets::Tooltip("Hides the background of the Splits List.\n"
-                           "Note: The background will display if the window extrudes from the main game window.");
+        UIWidgets::Tooltip(SohGui::T("Hides the background of the Splits List.\n"
+                           "Note: The background will display if the window extrudes from the main game window."));
 
         ImGui::TableNextColumn();
-        UIWidgets::CVarCheckbox("Highlight Active Split", "gSettings.TimeSplits.Highlight",
+        UIWidgets::CVarCheckbox(SohGui::T("Highlight Active Split"), "gSettings.TimeSplits.Highlight",
                                 {
                                     .color = THEME_COLOR,
                                 });
-        UIWidgets::Tooltip("Highlights the row with the current Active Split.");
+        UIWidgets::Tooltip(SohGui::T("Highlights the row with the current Active Split."));
 
         ImGui::TableNextColumn();
-        UIWidgets::CVarCheckbox("Follow Active Split", "gSettings.TimeSplits.Follow",
+        UIWidgets::CVarCheckbox(SohGui::T("Follow Active Split"), "gSettings.TimeSplits.Follow",
                                 {
                                     .color = THEME_COLOR,
                                 });
-        UIWidgets::Tooltip("Forces the Split List window to keep the Active Split visible.\n"
-                           "Note: This prevents user scrolling, disable to restore control.");
+        UIWidgets::Tooltip(SohGui::T("Forces the Split List window to keep the Active Split visible.\n"
+                           "Note: This prevents user scrolling, disable to restore control."));
 
         ImGui::EndTable();
     }
 
-    UIWidgets::CVarCheckbox("Compare Splits", "gSettings.TimeSplits.Compare",
+    UIWidgets::CVarCheckbox(SohGui::T("Compare Splits"), "gSettings.TimeSplits.Compare",
                             {
                                 .color = THEME_COLOR,
                             });
-    UIWidgets::Tooltip("Enables Split Comparisons between lists, this will integrate within the Split List.");
+    UIWidgets::Tooltip(SohGui::T("Enables Split Comparisons between lists, this will integrate within the Split List."));
 
     if (CVarGetInteger("gSettings.TimeSplits.Compare", 0)) {
         ImGui::SameLine();
@@ -486,7 +487,7 @@ void DrawActionButtons() {
                                });
 
         ImGui::TableNextColumn();
-        if (UIWidgets::Button("Create List", {
+        if (UIWidgets::Button(SohGui::T("Create List"), {
                                                  .color = THEME_COLOR,
                                              })) {
             if (!listInputName.empty()) {
@@ -511,7 +512,7 @@ void DrawActionButtons() {
         UIWidgets::PopStyleCombobox();
 
         ImGui::TableNextColumn();
-        if (UIWidgets::Button("Save Splits", {
+        if (UIWidgets::Button(SohGui::T("Save Splits"), {
                                                  .size = { (ImGui::GetContentRegionAvail().x * 0.5f), 0 },
                                                  .color = THEME_COLOR,
                                              })) {
@@ -520,7 +521,7 @@ void DrawActionButtons() {
             }
         }
         ImGui::SameLine();
-        if (UIWidgets::Button("Load Splits", {
+        if (UIWidgets::Button(SohGui::T("Load Splits"), {
                                                  .size = { (ImGui::GetContentRegionAvail().x), 0 },
                                                  .color = THEME_COLOR,
                                              })) {
@@ -530,7 +531,7 @@ void DrawActionButtons() {
         }
 
         ImGui::TableNextColumn();
-        if (UIWidgets::Button("New Attempt", {
+        if (UIWidgets::Button(SohGui::T("New Attempt"), {
                                                  .color = THEME_COLOR,
                                              })) {
             for (auto& splits : splitList) {
@@ -542,7 +543,7 @@ void DrawActionButtons() {
         }
 
         ImGui::TableNextColumn();
-        if (UIWidgets::Button("Update Splits", {
+        if (UIWidgets::Button(SohGui::T("Update Splits"), {
                                                    .color = THEME_COLOR,
                                                })) {
             UpdateSplitBests();
@@ -634,25 +635,25 @@ void TimesplitsSettingsWindow::DrawElement() {
 
     UIWidgets::PushStyleTabs(THEME_COLOR);
     if (ImGui::BeginTabBar("Timesplit Settings Tabs")) {
-        if (ImGui::BeginTabItem("List Options")) {
+        if (ImGui::BeginTabItem(SohGui::T("List Options"))) {
             DrawOptions();
             DrawActionButtons();
-            ImGui::SeparatorText("Current Splits");
+            ImGui::SeparatorText(SohGui::T("Current Splits"));
             DrawSplitsList(false);
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Split Entries")) {
+        if (ImGui::BeginTabItem(SohGui::T("Split Entries"))) {
             if (ImGui::BeginTable("Split Settings", 3)) {
-                ImGui::TableSetupColumn("Preview",
+                ImGui::TableSetupColumn(SohGui::T("Preview"),
                                         ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoHeaderLabel, 88.0f);
-                ImGui::TableSetupColumn("Item Categories",
+                ImGui::TableSetupColumn(SohGui::T("Item Categories"),
                                         ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoHeaderLabel, 120.0f);
-                ImGui::TableSetupColumn("Item Grids",
+                ImGui::TableSetupColumn(SohGui::T("Item Grids"),
                                         ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_NoHeaderLabel);
 
                 ImGui::TableNextColumn();
                 ImGui::BeginDisabled();
-                UIWidgets::Button("Preview", {
+                UIWidgets::Button(SohGui::T("Preview"), {
                                                  .color = THEME_COLOR,
                                              });
                 ImGui::EndDisabled();
@@ -677,35 +678,35 @@ void TimesplitsSettingsWindow::DrawElement() {
                 ImGui::EndChild();
 
                 ImGui::TableNextColumn();
-                if (UIWidgets::Button("Equipment", {
+                if (UIWidgets::Button(SohGui::T("Equipment"), {
                                                        .color = THEME_COLOR,
                                                    })) {
                     range = GetIndexRange(SPLIT_TYPE_ITEM, ITEM_SWORD_KOKIRI, ITEM_DOUBLE_DEFENSE);
                     listName = "Equipment";
                     listColumns = 3;
                 }
-                if (UIWidgets::Button("Inventory", {
+                if (UIWidgets::Button(SohGui::T("Inventory"), {
                                                        .color = THEME_COLOR,
                                                    })) {
                     range = GetIndexRange(SPLIT_TYPE_ITEM, ITEM_STICK, ITEM_WEIRD_EGG);
                     listName = "Inventory";
                     listColumns = 6;
                 }
-                if (UIWidgets::Button("Quest", {
+                if (UIWidgets::Button(SohGui::T("Quest"), {
                                                    .color = THEME_COLOR,
                                                })) {
                     range = GetIndexRange(SPLIT_TYPE_ITEM, ITEM_SONG_LULLABY, ITEM_ZORA_SAPPHIRE);
                     listName = "Quest";
                     listColumns = 6;
                 }
-                if (UIWidgets::Button("Bosses", {
+                if (UIWidgets::Button(SohGui::T("Bosses"), {
                                                     .color = THEME_COLOR,
                                                 })) {
                     range = GetIndexRange(SPLIT_TYPE_BOSS, ACTOR_BOSS_GOMA, ACTOR_BOSS_GANON2);
                     listName = "Bosses";
                     listColumns = 2;
                 }
-                if (UIWidgets::Button("Entrances", {
+                if (UIWidgets::Button(SohGui::T("Entrances"), {
                                                        .color = THEME_COLOR,
                                                    })) {
                     listName = "Entrances";

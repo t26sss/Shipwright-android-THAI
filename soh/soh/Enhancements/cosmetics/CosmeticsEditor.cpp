@@ -2593,7 +2593,7 @@ void RegisterCosmeticHooks() {
 }
 
 void RegisterCosmeticWidgets() {
-    goronNeck = { .name = "Goron Neck Length", .type = WidgetType::WIDGET_CVAR_SLIDER_FLOAT };
+    goronNeck = { .name = SohGui::T("Goron Neck Length"), .type = WidgetType::WIDGET_CVAR_SLIDER_FLOAT };
     goronNeck.CVar(CVAR_COSMETIC("Goron.NeckLength"))
         .Options(UIWidgets::FloatSliderOptions()
                      .Format("%.0f")

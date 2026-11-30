@@ -8,7 +8,6 @@
 // - Achievements without a detection rule yet are still listed (locked) and can't be unlocked.
 
 #include "Achievements.h"
-#include "soh/SohGui/ThaiText.h"
 
 #include <algorithm>
 #include <cstdarg>
@@ -32,6 +31,7 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ShipInit.hpp"
 #include "soh/cvar_prefixes.h"
+#include "soh/SohGui/ThaiText.h"
 
 extern "C" {
 #include "z64.h"
@@ -498,7 +498,7 @@ void Window::DrawElement() {
     ImGui::ProgressBar(total ? static_cast<float>(earned) / total : 0.0f, ImVec2(-1, 0));
     ImGui::TextDisabled(SohGui::T("Detection implemented for %d of %d achievements"), supported, total);
     bool watcher = CVarGetInteger("gAchievements.FlagWatcher", 0) != 0;
-    if (ImGui::Checkbox("Flag watcher (debug: show changed flags on screen)", &watcher)) {
+    if (ImGui::Checkbox(SohGui::T("Flag watcher (debug: show changed flags on screen)"), &watcher)) {
         CVarSetInteger("gAchievements.FlagWatcher", watcher ? 1 : 0);
         Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
@@ -511,9 +511,9 @@ void Window::DrawElement() {
 
     static bool sHideLocked = false;
     static bool sOnlySupported = false;
-    ImGui::Checkbox("Hide locked", &sHideLocked);
+    ImGui::Checkbox(SohGui::T("Hide locked"), &sHideLocked);
     ImGui::SameLine();
-    ImGui::Checkbox("Only detectable", &sOnlySupported);
+    ImGui::Checkbox(SohGui::T("Only detectable"), &sOnlySupported);
     ImGui::Separator();
 
     const float iconSize = ImGui::GetFontSize() * 2.8f;

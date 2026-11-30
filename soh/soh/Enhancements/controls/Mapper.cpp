@@ -27,6 +27,7 @@
 #include "soh/cvar_prefixes.h"
 
 #include <fast/Fast3dGui.h>
+#include "soh/SohGui/ThaiText.h"
 
 namespace SohGui {
 extern std::shared_ptr<SohMenu> mSohMenu;
@@ -1226,7 +1227,7 @@ bool MapperWindow::IsBindingLive(int32_t binding) const {
 
 void MapperWindow::DrawDeviceSelector() {
     ImGui::AlignTextToFramePadding();
-    ImGui::Text("Device");
+    ImGui::Text("%s", SohGui::T("Device"));
     ImGui::SameLine();
 
     std::string preview = "No joysticks detected";
@@ -1252,23 +1253,23 @@ void MapperWindow::DrawDeviceSelector() {
     ImGui::EndDisabled();
 
     if (mSelectedDevice < 0 || mSelectedDevice >= (int32_t)mDevices.size()) {
-        ImGui::TextDisabled("Connect a gamepad to get started.");
+        ImGui::TextDisabled("%s", SohGui::T("Connect a gamepad to get started."));
         return;
     }
 
     const DeviceInfo& device = mDevices[mSelectedDevice];
-    ImGui::TextDisabled("GUID %s", device.guid.c_str());
+    ImGui::TextDisabled(SohGui::T("GUID %s"), device.guid.c_str());
     if (mJoystick != nullptr) {
         ImGui::SameLine();
-        ImGui::TextDisabled("| %d buttons, %d axes, %d hats", SDL_JoystickNumButtons(mJoystick),
+        ImGui::TextDisabled(SohGui::T("| %d buttons, %d axes, %d hats"), SDL_JoystickNumButtons(mJoystick),
                             SDL_JoystickNumAxes(mJoystick), SDL_JoystickNumHats(mJoystick));
     }
 
     if (!device.hasMapping) {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.2f, 1.0f),
-                           "This device has no SDL mapping, so the game cannot see it yet. Map it below.");
+                           "%s", SohGui::T("This device has no SDL mapping, so the game cannot see it yet. Map it below."));
     } else if (device.hasUserMapping) {
-        ImGui::TextColored(ImVec4(0.4f, 0.85f, 0.4f, 1.0f), "Using a mapping from %s.", kUserMappingsFileName);
+        ImGui::TextColored(ImVec4(0.4f, 0.85f, 0.4f, 1.0f), SohGui::T("Using a mapping from %s."), kUserMappingsFileName);
     }
 }
 
@@ -1414,7 +1415,7 @@ void MapperWindow::DrawDiagram() {
         return;
     }
 
-    ImGui::SeparatorText("Extra buttons");
+    ImGui::SeparatorText(SohGui::T("Extra buttons"));
     for (int32_t i = 0; i < (int32_t)IM_ARRAYSIZE(kExtraBindings); i++) {
         const int32_t binding = kExtraBindings[i];
         const ExtendedBind& bind = mSession.IsActive() ? mSession.GetBinding(binding) : mBindings[binding];
@@ -1454,21 +1455,21 @@ void MapperWindow::DrawSessionPrompt() {
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.16f, 0.14f, 0.06f, 1.0f));
     ImGui::BeginChild("##mapperPrompt", ImVec2(0.0f, promptHeight), true, ImGuiWindowFlags_NoScrollbar);
 
-    ImGui::Text("Press or move: %s", binding >= 0 ? BindingName(binding) : "?");
+    ImGui::Text(SohGui::T("Press or move: %s"), binding >= 0 ? BindingName(binding) : "?");
     if (mSession.StepCount() > 1) {
         ImGui::SameLine();
         ImGui::TextDisabled("(%d / %d)", mSession.CurrentStep() + 1, mSession.StepCount());
     }
-    ImGui::TextDisabled("Sticks and triggers: push all the way, then let go. Space skips, Escape cancels.");
+    ImGui::TextDisabled("%s", SohGui::T("Sticks and triggers: push all the way, then let go. Space skips, Escape cancels."));
 
     PushStyleButton(THEME_COLOR);
-    const bool skip = ImGui::Button("Skip") || ImGui::IsKeyPressed(ImGuiKey_Space, false);
+    const bool skip = ImGui::Button(SohGui::T("Skip")) || ImGui::IsKeyPressed(ImGuiKey_Space, false);
     ImGui::SameLine();
     ImGui::BeginDisabled(mSession.CurrentStep() == 0);
-    const bool back = ImGui::Button("Back");
+    const bool back = ImGui::Button(SohGui::T("Back"));
     ImGui::EndDisabled();
     ImGui::SameLine();
-    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    const bool cancel = ImGui::Button(SohGui::T("Cancel")) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     PopStyleButton();
 
     ImGui::EndChild();
@@ -1497,7 +1498,7 @@ void MapperWindow::DrawActionButtons() {
     ImGui::BeginDisabled(busy || !haveDevice);
     PushStyleInput(THEME_COLOR);
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.45f);
-    if (ImGui::InputText("Controller Name", nameBuffer, sizeof(nameBuffer))) {
+    if (ImGui::InputText(SohGui::T("Controller Name"), nameBuffer, sizeof(nameBuffer))) {
         mCustomName = nameBuffer;
         mDirty = true;
     }
@@ -1507,7 +1508,7 @@ void MapperWindow::DrawActionButtons() {
 
     ImGui::BeginDisabled(busy || !haveDevice);
     PushStyleButton(THEME_COLOR);
-    if (ImGui::Button("Map All")) {
+    if (ImGui::Button(SohGui::T("Map All"))) {
         std::vector<int32_t> order(std::begin(kCoreBindingOrder), std::end(kCoreBindingOrder));
         if (mIncludeExtraButtons) {
             order.insert(order.end(), std::begin(kExtraBindings), std::end(kExtraBindings));
@@ -1521,7 +1522,7 @@ void MapperWindow::DrawActionButtons() {
     ImGui::SameLine();
     ImGui::BeginDisabled(busy || !haveDevice || !mDirty);
     PushStyleButton(THEME_COLOR);
-    if (ImGui::Button("Save Mapping")) {
+    if (ImGui::Button(SohGui::T("Save Mapping"))) {
         char guidString[33] = "";
         SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(mJoystick), guidString, sizeof(guidString));
 
@@ -1556,7 +1557,7 @@ void MapperWindow::DrawActionButtons() {
     ImGui::SameLine();
     ImGui::BeginDisabled(busy || !haveDevice);
     PushStyleButton(THEME_COLOR);
-    if (ImGui::Button("Revert")) {
+    if (ImGui::Button(SohGui::T("Revert"))) {
         LoadBindingsForDevice();
         mDirty = false;
         mStatusMessage = "Reverted to the mapping SDL is currently using.";
@@ -1568,7 +1569,7 @@ void MapperWindow::DrawActionButtons() {
     ImGui::SameLine();
     ImGui::BeginDisabled(busy || !haveDevice);
     PushStyleButton(THEME_COLOR);
-    if (ImGui::Button("Clear All Bindings")) {
+    if (ImGui::Button(SohGui::T("Clear All Bindings"))) {
         ClearBindings(mBindings);
         mDirty = true;
     }
@@ -1580,7 +1581,7 @@ void MapperWindow::DrawActionButtons() {
 
     ImGui::BeginDisabled(busy || !haveUserMapping);
     PushStyleButton(Colors::DarkRed);
-    if (ImGui::Button("Delete Saved Mapping")) {
+    if (ImGui::Button(SohGui::T("Delete Saved Mapping"))) {
         if (DeleteUserMapping(mDevices[mSelectedDevice].guid)) {
             mStatusMessage = StringHelper::Sprintf("Removed from %s. Restart to fall back to gamecontrollerdb.txt.",
                                                    kUserMappingsFileName);
@@ -1596,7 +1597,7 @@ void MapperWindow::DrawActionButtons() {
     ImGui::SameLine();
     ImGui::BeginDisabled(busy);
     PushStyleButton(THEME_COLOR);
-    if (ImGui::Button("Reload From File")) {
+    if (ImGui::Button(SohGui::T("Reload From File"))) {
         if (LoadUserMappings()) {
             LoadBindingsForDevice();
             mDirty = false;
@@ -1620,14 +1621,14 @@ void MapperWindow::DrawActionButtons() {
 }
 
 void MapperWindow::DrawMappingStringPreview() {
-    if (mJoystick == nullptr || !ImGui::CollapsingHeader("Mapping string")) {
+    if (mJoystick == nullptr || !ImGui::CollapsingHeader(SohGui::T("Mapping string"))) {
         return;
     }
 
     const std::string mapping = GenerateMappingString(mJoystick, mBindings, mCustomName);
     ImGui::TextWrapped("%s", mapping.c_str());
     PushStyleButton(THEME_COLOR);
-    if (ImGui::Button("Copy to Clipboard")) {
+    if (ImGui::Button(SohGui::T("Copy to Clipboard"))) {
         ImGui::SetClipboardText(mapping.c_str());
         mStatusMessage = "Mapping string copied to the clipboard.";
     }
@@ -1655,7 +1656,7 @@ void MapperWindow::DrawElement() {
     DrawActionButtons();
 
     if (mDirty) {
-        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.2f, 1.0f), "Unsaved changes.");
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.2f, 1.0f), "%s", SohGui::T("Unsaved changes."));
     }
     if (!mStatusMessage.empty()) {
         ImGui::TextWrapped("%s", mStatusMessage.c_str());
@@ -1674,8 +1675,8 @@ static void RegisterMapperWidgets() {
     Ship::Context::GetRawInstance()->GetWindow()->GetGui()->AddGuiWindow(
         std::make_shared<MapperWindow>(CVAR_WINDOW("GamepadMapper"), "Gamepad Mapper", ImVec2(1280, 820)));
     WidgetPath path = { "Settings", "Controls", SECTION_COLUMN_2 };
-    SohGui::mSohMenu->AddWidget(path, "Gamepad Mapper", WIDGET_SEPARATOR_TEXT);
-    SohGui::mSohMenu->AddWidget(path, "Open Gamepad Mapper", WIDGET_WINDOW_BUTTON)
+    SohGui::mSohMenu->AddWidget(path, SohGui::T("Gamepad Mapper"), WIDGET_SEPARATOR_TEXT);
+    SohGui::mSohMenu->AddWidget(path, SohGui::T("Open Gamepad Mapper"), WIDGET_WINDOW_BUTTON)
         .CVar(CVAR_WINDOW("GamepadMapper"))
         .RaceDisable(false)
         .WindowName("Gamepad Mapper")
