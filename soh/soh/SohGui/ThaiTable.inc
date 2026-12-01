@@ -2034,6 +2034,8 @@
 { "Yours: %s", "ของคุณ: %s" },
 { "Yours: %u", "ของคุณ: %u" },
 { "Z (No Target) Recenters Camera (Vanilla)", "Z (ไม่ล็อกเป้า) รีเซ็ตกล้องกลับกลาง (ปกติ)" },
+{ "Tap to Lock On", "แตะเพื่อล็อกเป้า" },
+{ "Tap an enemy or NPC on the screen to lock on to it (like pressing Z). Tap it again to let go, or tap another one to switch. Double-tap an empty spot to re-center the camera. Disabled during race lockout.", "แตะศัตรูหรือ NPC บนหน้าจอเพื่อล็อกเป้า (เหมือนกด Z) แตะซ้ำเพื่อปล่อยล็อก หรือแตะตัวอื่นเพื่อสลับเป้า ดับเบิลแตะที่ว่างเพื่อหมุนกล้องกลับกลาง ปิดใช้งานระหว่างล็อกการแข่ง" },
 { "[Boot]", "[บูต]" },
 { "gSettings.TimeSplits.Compare", "gSettings.TimeSplits.Compare" },
 { "gSettings.TimeSplits.Enable", "gSettings.TimeSplits.Enable" },

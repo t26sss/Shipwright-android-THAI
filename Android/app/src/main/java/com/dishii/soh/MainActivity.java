@@ -916,6 +916,8 @@ public class MainActivity extends SDLActivity{
     // Tap the minimap to hide / show it (see TouchActions.cpp): {active, left, top, width, height} as screen fractions.
     public native float[] nativeGetMinimapRect();
     public native void nativeMinimapTap();
+    // Quick tap on the game screen: lock on to the target under the finger (see TouchActions.cpp).
+    public native void nativeTouchLockOn(float nx, float ny, float aspect);
     public native boolean nativeIsMenuTouchMode();
     public native boolean nativeIsPauseTapMode();
     public native void nativeTouchMenuTap(float nx, float ny, float aspect);
@@ -2626,6 +2628,22 @@ public class MainActivity extends SDLActivity{
         refreshTriggerLockVisuals();
     }
 
+    // A quick tap on the screen asks the game to lock on to the target under the finger.
+    private void sendTapLockOn(View area, float x, float y) {
+        final long now = System.currentTimeMillis();
+        boolean isTap = !tapMoved && (now - tapDownTime) < 250 && !mIsAiming && !nativeIsGamePaused();
+        if (!isTap || overlayView == null || overlayView.getWidth() <= 0 || overlayView.getHeight() <= 0) {
+            return;
+        }
+        int[] areaLoc = new int[2];
+        int[] overlayLoc = new int[2];
+        area.getLocationOnScreen(areaLoc);
+        overlayView.getLocationOnScreen(overlayLoc);
+        float w = overlayView.getWidth();
+        float h = overlayView.getHeight();
+        nativeTouchLockOn((areaLoc[0] + x - overlayLoc[0]) / w, (areaLoc[1] + y - overlayLoc[1]) / h, w / h);
+    }
+
     // Two quick taps on the right side of the screen turn the camera to the way the player is facing.
     private void registerRightTap(float x, float y) {
         final long now = System.currentTimeMillis();
@@ -3104,6 +3122,7 @@ public class MainActivity extends SDLActivity{
                     case MotionEvent.ACTION_UP:
                         if (event.getPointerId(event.getActionIndex()) == rightStickPointerId) {
                             int upIndex = event.getActionIndex();
+                            sendTapLockOn(v, event.getX(upIndex), event.getY(upIndex));
                             registerRightTap(event.getX(upIndex), event.getY(upIndex));
                             resetRightTouch();
                         }

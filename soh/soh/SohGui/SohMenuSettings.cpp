@@ -749,6 +749,12 @@ void SohMenu::AddMenuSettings() {
         .Options(CheckboxOptions().Tooltip(
             T("Off (default): holding Z with no target does not swing the camera behind you. Double-tap the right "
               "side of the screen to turn the camera to the way you are facing. On: vanilla behaviour.")));
+    AddWidget(path, T("Tap to Lock On"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchTapLockOn"))
+        .Options(CheckboxOptions().Tooltip(
+            T("Tap an enemy or NPC on the screen to lock on to it (like pressing Z). Tap it again to let go, or tap "
+              "another one to switch. Double-tap an empty spot to re-center the camera. Disabled during race "
+              "lockout.")));
     AddWidget(path, T("Sprint Button (Stamina)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchSprint"))
         .Options(CheckboxOptions().Tooltip(
