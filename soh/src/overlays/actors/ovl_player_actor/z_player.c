@@ -45,8 +45,9 @@ extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
 extern void TouchActions_ProcessItemSelection(Player* player, PlayState* play);
 // Item chosen by tapping its icon, taken out WITHOUT being used (ocarina, bottles with contents). See TouchActions.cpp
 static s32 sTouchHoldItemId = -1;
-// Deku nut held after tapping its icon: vanilla has no held nut, so z_player_lib.c draws one in the hand
-s32 Player_TouchShowHeldNut(Player* this);
+// Item with no held model in vanilla (nut, lens, spells, masks, trade items) taken out by tapping its icon:
+// z_player_lib.c draws this get-item model (GID_*) in the hand, or nothing when it returns -1
+s32 Player_TouchHeldModelGid(Player* this);
 void Player_TouchHoldItem(PlayState* play, Player* this, s32 item);
 void Player_DestroyHookshot(Player* this);
 extern bool Ship_Mobile_IsTouchItemButtonPulse(void);
@@ -14375,16 +14376,82 @@ void Player_Action_8084E604(Player* this, PlayState* play) {
 }
 
 #ifdef __ANDROID__
-// True while a Deku nut that was taken out by tapping its icon should be drawn in Link's hand.
-s32 Player_TouchShowHeldNut(Player* this) {
-    if (this->heldItemAction != PLAYER_IA_DEKU_NUT || this->itemAction != PLAYER_IA_DEKU_NUT || AMMO(ITEM_NUT) == 0) {
-        return false;
+// Which get-item model (GID_*) to draw in Link's hand for an item that was taken out by tapping its icon, or -1.
+// Vanilla has no held pose for these items, so only the hand pose is real and the model is drawn on top of it.
+s32 Player_TouchHeldModelGid(Player* this) {
+    if (this->heldItemAction != this->itemAction) {
+        return -1; // busy using something else
     }
-    // While throwing, the nut leaves the hand at frame 3 (see Player_Action_8084E604)
-    if (this->actionFunc == Player_Action_8084E604 && this->skelAnime.curFrame >= 3.0f) {
-        return false;
+    // not while talking / exchanging an item / in a cutscene / casting a spell
+    if ((this->stateFlags1 & (PLAYER_STATE1_TALKING | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE)) ||
+        this->actionFunc == Player_Action_808507F4) {
+        return -1;
     }
-    return true;
+
+    switch (this->heldItemAction) {
+        case PLAYER_IA_DEKU_NUT:
+            if (AMMO(ITEM_NUT) == 0) {
+                return -1;
+            }
+            // While throwing, the nut leaves the hand at frame 3 (see Player_Action_8084E604)
+            if (this->actionFunc == Player_Action_8084E604 && this->skelAnime.curFrame >= 3.0f) {
+                return -1;
+            }
+            return GID_NUTS;
+        case PLAYER_IA_LENS_OF_TRUTH:
+            return GID_LENS;
+        case PLAYER_IA_DINS_FIRE:
+            return GID_DINS_FIRE;
+        case PLAYER_IA_FARORES_WIND:
+            return GID_FARORES_WIND;
+        case PLAYER_IA_NAYRUS_LOVE:
+            return GID_NAYRUS_LOVE;
+        case PLAYER_IA_ZELDAS_LETTER:
+            return GID_LETTER_ZELDA;
+        case PLAYER_IA_WEIRD_EGG:
+        case PLAYER_IA_POCKET_EGG:
+            return GID_EGG;
+        case PLAYER_IA_CHICKEN:
+        case PLAYER_IA_POCKET_CUCCO:
+            return GID_CHICKEN;
+        case PLAYER_IA_COJIRO:
+            return GID_COJIRO;
+        case PLAYER_IA_ODD_MUSHROOM:
+            return GID_ODD_MUSHROOM;
+        case PLAYER_IA_ODD_POTION:
+            return GID_ODD_POTION;
+        case PLAYER_IA_POACHERS_SAW:
+            return GID_SAW;
+        case PLAYER_IA_BROKEN_GORONS_SWORD:
+            return GID_SWORD_BROKEN;
+        case PLAYER_IA_PRESCRIPTION:
+            return GID_PRESCRIPTION;
+        case PLAYER_IA_FROG:
+            return GID_FROG;
+        case PLAYER_IA_EYEDROPS:
+            return GID_EYEDROPS;
+        case PLAYER_IA_CLAIM_CHECK:
+            return GID_CLAIM_CHECK;
+        case PLAYER_IA_MASK_KEATON:
+        case PLAYER_IA_MASK_SKULL:
+        case PLAYER_IA_MASK_SPOOKY:
+        case PLAYER_IA_MASK_BUNNY_HOOD:
+        case PLAYER_IA_MASK_GORON:
+        case PLAYER_IA_MASK_ZORA:
+        case PLAYER_IA_MASK_GERUDO:
+        case PLAYER_IA_MASK_TRUTH: {
+            static const s16 sMaskGids[] = { GID_MASK_KEATON, GID_MASK_SKULL, GID_MASK_SPOOKY,  GID_MASK_BUNNY,
+                                             GID_MASK_GORON,  GID_MASK_ZORA,  GID_MASK_GERUDO, GID_MASK_TRUTH };
+            s32 mask = this->heldItemAction - PLAYER_IA_MASK_KEATON;
+
+            if (this->currentMask == mask + 1) {
+                return -1; // already on his face
+            }
+            return sMaskGids[mask];
+        }
+        default:
+            return -1;
+    }
 }
 #endif
 

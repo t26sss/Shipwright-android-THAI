@@ -1800,9 +1800,9 @@ Vec3f sLeftRightFootLimbModelFootPos[] = {
 };
 
 #ifdef __ANDROID__
-s32 Player_TouchShowHeldNut(Player* this);
+s32 Player_TouchHeldModelGid(Player* this);
 // Where and how big the held Deku nut is drawn, in the right hand's own coordinates (tune these if it floats / is tiny)
-#define TOUCH_NUT_POS_X 150.0f
+#define TOUCH_NUT_POS_X 60.0f
 #define TOUCH_NUT_POS_Y 300.0f
 #define TOUCH_NUT_POS_Z 0.0f
 #define TOUCH_NUT_SCALE 6.0f
@@ -1901,11 +1901,13 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
         Actor* heldActor = this->heldActor;
 
 #ifdef __ANDROID__
-        if ((this->actor.scale.y >= 0.0f) && Player_TouchShowHeldNut(this)) {
+        s32 touchHeldGid = (this->actor.scale.y >= 0.0f) ? Player_TouchHeldModelGid(this) : -1;
+
+        if (touchHeldGid >= 0) {
             Matrix_Push();
             Matrix_Translate(TOUCH_NUT_POS_X, TOUCH_NUT_POS_Y, TOUCH_NUT_POS_Z, MTXMODE_APPLY);
             Matrix_Scale(TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, MTXMODE_APPLY);
-            GetItem_Draw(play, GID_NUTS);
+            GetItem_Draw(play, touchHeldGid);
             Matrix_Pop();
             if (sTouchTunicEnvValid) {
                 OPEN_DISPS(play->state.gfxCtx);

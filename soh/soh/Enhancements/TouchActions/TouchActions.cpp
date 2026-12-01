@@ -127,7 +127,34 @@ static bool IsTakeOutItem(s32 item) {
 // without "using" them. Player_TouchHoldItem does that; A then uses them as usual.
 static bool IsHoldOnlyItem(s32 item) {
     switch (item) {
-        case ITEM_NUT: // no model in vanilla: z_player_lib.c draws one in the hand while it is held
+        // No held model in vanilla: Link takes a pose and z_player_lib.c draws the item's model in his hand
+        case ITEM_NUT:
+        case ITEM_LENS:
+        case ITEM_DINS_FIRE:
+        case ITEM_FARORES_WIND:
+        case ITEM_NAYRUS_LOVE:
+        case ITEM_MASK_KEATON:
+        case ITEM_MASK_SKULL:
+        case ITEM_MASK_SPOOKY:
+        case ITEM_MASK_BUNNY:
+        case ITEM_MASK_GORON:
+        case ITEM_MASK_ZORA:
+        case ITEM_MASK_GERUDO:
+        case ITEM_MASK_TRUTH:
+        case ITEM_LETTER_ZELDA:
+        case ITEM_WEIRD_EGG:
+        case ITEM_CHICKEN:
+        case ITEM_POCKET_EGG:
+        case ITEM_POCKET_CUCCO:
+        case ITEM_COJIRO:
+        case ITEM_ODD_MUSHROOM:
+        case ITEM_ODD_POTION:
+        case ITEM_SAW:
+        case ITEM_SWORD_BROKEN:
+        case ITEM_PRESCRIPTION:
+        case ITEM_FROG:
+        case ITEM_EYEDROPS:
+        case ITEM_CLAIM_CHECK:
         case ITEM_OCARINA_FAIRY:
         case ITEM_OCARINA_TIME:
         case ITEM_POTION_RED:
