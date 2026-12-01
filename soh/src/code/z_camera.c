@@ -2247,7 +2247,8 @@ s32 Camera_Parallel1(Camera* camera) {
 
     // Android touch: keep the view as it is (no easing to the Z-target pitch / distance / FOV), otherwise the
     // picture jerks a little when Z is pressed.
-    if (GameInteractor_Should(VB_CAMERA_PARALLEL_KEEPS_VIEW, false, camera)) {
+    s32 keepsView = GameInteractor_Should(VB_CAMERA_PARALLEL_KEEPS_VIEW, false, camera);
+    if (keepsView) {
         anim->pitchTarget = atToEyeNextDir.pitch;
         para1->distTarget = atToEyeNextDir.r;
         para1->fovTarget = camera->fov;
@@ -2289,7 +2290,10 @@ s32 Camera_Parallel1(Camera* camera) {
     }
 
     if (!(para1->interfaceFlags & 0x80) && !sp6A) {
-        Camera_CalcAtForParallel(camera, &atToEyeNextDir, para1->yOffset, &anim->yTarget, para1->interfaceFlags & 1);
+        // Android touch: the normal camera adjusts the look-at point for the slope under the player and this one
+        // (flag bit 1 clear) does not, so the view shifted when Z was pressed on a slope. Keep the normal behaviour.
+        Camera_CalcAtForParallel(camera, &atToEyeNextDir, para1->yOffset, &anim->yTarget,
+                                 (para1->interfaceFlags & 1) || keepsView);
     } else {
         func_800458D4(camera, &atToEyeNextDir, para1->unk_18, &anim->yTarget, para1->interfaceFlags & 1);
     }

@@ -504,8 +504,9 @@ static void RegisterTouchActions() {
         }
     });
     // Keep pitch / distance / FOV while Z-targeting with no target, so pressing Z does not jerk the view.
-    COND_VB_SHOULD(VB_CAMERA_PARALLEL_KEEPS_VIEW, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
-        if (TouchRecenterEnabled()) {
+    // (Also when "Z recenters camera (vanilla)" is on: then the camera still swings behind you, just without the jerk.)
+    COND_VB_SHOULD(VB_CAMERA_PARALLEL_KEEPS_VIEW, true, {
+        if (ChangesAllowed()) {
             *should = true;
         }
     });
