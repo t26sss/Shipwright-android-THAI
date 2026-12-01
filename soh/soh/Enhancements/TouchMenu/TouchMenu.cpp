@@ -22,12 +22,13 @@ extern "C" void TouchMenu_MarkPauseActive(void) {
     sPauseActiveUntilMs.store(NowMs() + 400);
 }
 
-static std::atomic<float> sHudX[3] = { -9999.0f, -9999.0f, -9999.0f };
-static std::atomic<float> sHudY[3] = { -9999.0f, -9999.0f, -9999.0f };
-static std::atomic<float> sHudAlpha[3] = { 0.0f, 0.0f, 0.0f };
+static constexpr int kHudCount = 7;
+static std::atomic<float> sHudX[kHudCount] = {};
+static std::atomic<float> sHudY[kHudCount] = {};
+static std::atomic<float> sHudAlpha[kHudCount] = {};
 
 extern "C" void TouchMenu_SetHudButton(int id, float centerX, float centerY, float alpha) {
-    if (id < 0 || id > 2) {
+    if (id < 0 || id >= kHudCount) {
         return;
     }
     sHudX[id].store(centerX);
@@ -39,7 +40,7 @@ extern "C" bool TouchMenu_HudButtonAt(float px, float py, int* id) {
     const float kReach = 85.0f; // pixels; a HUD button is about 135 px wide
     float best = kReach * kReach;
     int found = -1;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < kHudCount; i++) {
         if (sHudAlpha[i].load() < 60.0f) {
             continue; // not shown (or faded out)
         }
@@ -58,6 +59,16 @@ extern "C" bool TouchMenu_HudButtonAt(float px, float py, int* id) {
         return false;
     }
     *id = found;
+    return true;
+}
+
+// Centre of a HUD button in the 2340x1080 reference pixels.
+extern "C" bool TouchMenu_HudButtonPos(int id, float* px, float* py) {
+    if (id < 0 || id >= kHudCount) {
+        return false;
+    }
+    *px = 1170.0f + (sHudX[id].load() - 160.0f) * 4.5f;
+    *py = sHudY[id].load() * 4.5f;
     return true;
 }
 

@@ -3851,7 +3851,29 @@ static void KaleidoScope_TouchInput(PlayState* play, PauseContext* pauseCtx, Inp
     {
         int hudId;
         if (TouchMenu_HudButtonAt(px, py, &hudId)) {
-            input->press.button |= (hudId == 0) ? BTN_A : (hudId == 1) ? BTN_B : BTN_START;
+            if (hudId <= 2) {
+                input->press.button |= (hudId == 0) ? BTN_A : (hudId == 1) ? BTN_B : BTN_START;
+            } else if (pauseCtx->pageIndex == PAUSE_ITEM) {
+                // Tap a C button / D-pad direction: same as pressing it with an item highlighted (assigns the item).
+                if (hudId == 3) {
+                    input->press.button |= BTN_CLEFT;
+                } else if (hudId == 4) {
+                    input->press.button |= BTN_CDOWN;
+                } else if (hudId == 5) {
+                    input->press.button |= BTN_CRIGHT;
+                } else {
+                    f32 cx, cy;
+                    if (TouchMenu_HudButtonPos(6, &cx, &cy)) {
+                        f32 dx = px - cx;
+                        f32 dy = py - cy;
+                        input->press.button |=
+                            (fabsf(dx) > fabsf(dy)) ? ((dx < 0.0f) ? BTN_DLEFT : BTN_DRIGHT)
+                                                    : ((dy < 0.0f) ? BTN_DUP : BTN_DDOWN);
+                        // With "D-pad on pause menu" the D-pad only equips while C-up is held
+                        input->cur.button |= BTN_CUP;
+                    }
+                }
+            }
             return;
         }
     }

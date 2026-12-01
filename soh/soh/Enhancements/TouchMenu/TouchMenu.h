@@ -25,6 +25,8 @@ bool TouchMenu_ConsumeTap(float* hx, float* hy);
 // tap landed on. px/py are in the 2340x1080 reference pixels used by the pause menu touch code.
 void TouchMenu_SetHudButton(int id, float centerX, float centerY, float alpha);
 bool TouchMenu_HudButtonAt(float px, float py, int* id);
+// Ids 3-5 = C-left / C-down / C-right, 6 = the D-pad. Centre of a button in the same reference pixels.
+bool TouchMenu_HudButtonPos(int id, float* px, float* py);
 
 #ifdef __cplusplus
 }

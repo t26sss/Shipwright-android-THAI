@@ -4160,6 +4160,9 @@ void Interface_DrawItemButtons(PlayState* play) {
     gDPPipeSync(OVERLAY_DISP++);
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cLeftButtonColor.r, cLeftButtonColor.g, cLeftButtonColor.b,
                     interfaceCtx->cLeftAlpha);
+    // THAI: remember where the C-left button is so the pause menu can be tapped there
+    TouchMenu_SetHudButton(3, C_Left_BTN_Pos[0] + R_ITEM_BTN_WIDTH(1) / 2.0f,
+                           C_Left_BTN_Pos[1] + R_ITEM_BTN_WIDTH(1) / 2.0f, 255.0f);
     gSPWideTextureRectangle(OVERLAY_DISP++, C_Left_BTN_Pos[0] << 2, C_Left_BTN_Pos[1] << 2,
                             (C_Left_BTN_Pos[0] + R_ITEM_BTN_WIDTH(1)) << 2,
                             (C_Left_BTN_Pos[1] + R_ITEM_BTN_WIDTH(1)) << 2, G_TX_RENDERTILE, 0, 0,
@@ -4168,6 +4171,9 @@ void Interface_DrawItemButtons(PlayState* play) {
     // C-Down Button Color & Texture
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cDownButtonColor.r, cDownButtonColor.g, cDownButtonColor.b,
                     interfaceCtx->cDownAlpha);
+    // THAI: remember where the C-down button is so the pause menu can be tapped there
+    TouchMenu_SetHudButton(4, C_Down_BTN_Pos[0] + R_ITEM_BTN_WIDTH(2) / 2.0f,
+                           C_Down_BTN_Pos[1] + R_ITEM_BTN_WIDTH(2) / 2.0f, 255.0f);
     gSPWideTextureRectangle(OVERLAY_DISP++, C_Down_BTN_Pos[0] << 2, C_Down_BTN_Pos[1] << 2,
                             (C_Down_BTN_Pos[0] + R_ITEM_BTN_WIDTH(2)) << 2,
                             (C_Down_BTN_Pos[1] + R_ITEM_BTN_WIDTH(2)) << 2, G_TX_RENDERTILE, 0, 0,
@@ -4176,6 +4182,9 @@ void Interface_DrawItemButtons(PlayState* play) {
     // C-Right Button Color & Texture
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cRightButtonColor.r, cRightButtonColor.g, cRightButtonColor.b,
                     interfaceCtx->cRightAlpha);
+    // THAI: remember where the C-right button is so the pause menu can be tapped there
+    TouchMenu_SetHudButton(5, C_Right_BTN_Pos[0] + R_ITEM_BTN_WIDTH(3) / 2.0f,
+                           C_Right_BTN_Pos[1] + R_ITEM_BTN_WIDTH(3) / 2.0f, 255.0f);
     gSPWideTextureRectangle(OVERLAY_DISP++, C_Right_BTN_Pos[0] << 2, C_Right_BTN_Pos[1] << 2,
                             (C_Right_BTN_Pos[0] + R_ITEM_BTN_WIDTH(3)) << 2,
                             (C_Right_BTN_Pos[1] + R_ITEM_BTN_WIDTH(3)) << 2, G_TX_RENDERTILE, 0, 0,
@@ -5663,6 +5672,8 @@ void Interface_Draw(PlayState* play) {
 
             gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
 
+            // THAI: remember where the D-pad is so the pause menu can be tapped there
+            TouchMenu_SetHudButton(6, DpadPosX + 16.0f, DpadPosY + 16.0f, 255.0f);
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, dPadColor.r, dPadColor.g, dPadColor.b, dpadAlpha);
             if (fullUi) {
                 gDPLoadTextureBlock(OVERLAY_DISP++, gDPadTex, G_IM_FMT_IA, G_IM_SIZ_16b, 32, 32, 0,
