@@ -64,7 +64,7 @@ static bool ItemSelectEnabled() {
 // ---------------------------------------------------------------------------------------------
 // Tap an item icon to select it, then A uses it (hold to aim, release to fire for ranged items).
 // -1 = nothing selected (A behaves normally). 0-2 = C-left / C-down / C-right,
-// 3-6 = D-pad up / down / left / right (needs the "D-pad equips" enhancement).
+// 3-6 = D-pad up / down / left / right (needs the "D-pad equips" enhancement), 7 = B (the sword).
 // ---------------------------------------------------------------------------------------------
 static std::atomic<int> sSelectedItem{ -1 };
 
@@ -126,15 +126,21 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
 
     if (wanted < 0) {
         // Deselected: put away what we took out, if it is still in hand
-        const s32 previous = Player_GetItemOnButton(play, sAppliedSlot + 1);
-        if (previous < ITEM_NONE_FE && Player_ItemIsInUse(player, previous)) {
-            Player_UseItem(play, player, ITEM_NONE);
+        if (sAppliedSlot < 7) { // slot 7 is B (the sword): nothing was taken out
+            const s32 previous = Player_GetItemOnButton(play, sAppliedSlot + 1);
+            if (previous < ITEM_NONE_FE && Player_ItemIsInUse(player, previous)) {
+                Player_UseItem(play, player, ITEM_NONE);
+            }
         }
         sAppliedSlot = -1;
         return;
     }
 
     if (!ItemSelectEnabled()) {
+        return;
+    }
+    if (wanted == 7) { // B (the sword): A simply acts as B, nothing to take out
+        sAppliedSlot = wanted;
         return;
     }
     const s32 buttonIndex = wanted + 1; // slots 0-6 are C-left, C-down, C-right, D-pad up/down/left/right
@@ -170,9 +176,9 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
 
     if (ItemSelectEnabled()) {
         const int slot = sSelectedItem.load();
-        if (slot >= 0 && slot <= 6) {
-            static const u16 cButtons[7] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
-                                             BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT };
+        if (slot >= 0 && slot <= 7) {
+            static const u16 cButtons[8] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
+                                             BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT, BTN_B };
             OSContPad* pads[] = { &input->cur, &input->prev, &input->press, &input->rel };
             for (OSContPad* pad : pads) {
                 if (pad->button & BTN_A) {
@@ -191,7 +197,8 @@ static std::atomic<uint32_t> sRollPendingTime{ 0 };
 
 // Double-tap on the right side: how many more player updates the camera is asked to swing behind the player.
 static std::atomic<int> sRecenterFrames{ 0 };
-static constexpr int RECENTER_FRAMES = 16;
+// About as long as a quick tap on Z plus its short release delay, so the black bars flash as briefly as in vanilla.
+static constexpr int RECENTER_FRAMES = 8;
 static bool sRollThisFrame = false;
 static constexpr uint32_t ROLL_PENDING_MAX_MS = 250;
 
@@ -283,9 +290,11 @@ static void RegisterTouchActions() {
     });
 
     // Z with no target does not swing the camera behind the player; a double-tap on the right side does.
-    COND_VB_SHOULD(VB_PLAYER_Z_PARALLEL_RECENTERS_CAMERA, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
+    // Holding Z with no target keeps the normal Z-target camera (so the black bars show like vanilla), but
+    // without swinging behind the player, except while a double-tap re-centre is running.
+    COND_VB_SHOULD(VB_CAMERA_PARALLEL_KEEPS_YAW, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
         if (TouchRecenterEnabled()) {
-            *should = sRecenterFrames.load() > 0;
+            *should = sRecenterFrames.load() <= 0;
         }
     });
     COND_VB_SHOULD(VB_PLAYER_CAMERA_RECENTER_REQUESTED, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {

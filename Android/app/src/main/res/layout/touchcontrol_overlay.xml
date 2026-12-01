@@ -17,14 +17,14 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        app:layout_constraintGuide_percent="0.50" />
+        app:layout_constraintGuide_percent="0.46" />
 
     <androidx.constraintlayout.widget.Guideline
         android:id="@+id/right_touch_start"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        app:layout_constraintGuide_percent="0.50" />
+        app:layout_constraintGuide_percent="0.52" />
 
     <!-- Left Joystick -->
     <FrameLayout
@@ -395,6 +395,16 @@
         android:id="@+id/buttonItemDpadRight"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:background="@android:color/transparent"
+        android:stateListAnimator="@null"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"/>
+
+    <Button
+        android:id="@+id/buttonItemB"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:background="@android:color/transparent"
         android:stateListAnimator="@null"
         android:visibility="gone"

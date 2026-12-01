@@ -2225,6 +2225,12 @@ s32 Camera_Parallel1(Camera* camera) {
         sCameraInterfaceFlags = para1->interfaceFlags;
     }
 
+    // Android touch: Z with no target keeps the camera where it is (the black bars still show);
+    // a double-tap on the right side of the screen does the re-centring instead.
+    if (GameInteractor_Should(VB_CAMERA_PARALLEL_KEEPS_YAW, false, camera)) {
+        anim->yawTarget = atToEyeNextDir.yaw;
+    }
+
     anim->pitchTarget = para1->pitchTarget;
 
     if (camera->animState == 0x15) {

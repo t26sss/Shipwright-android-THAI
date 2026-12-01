@@ -115,23 +115,6 @@ static void SetAndroidTouchFaceButtonLayout(int32_t layout) {
     env->DeleteLocalRef(activity);
 }
 
-static void CallAndroidActivityInt(const char* methodName, int32_t value) {
-    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
-    jobject activity = (jobject)SDL_AndroidGetActivity();
-    if (env == nullptr || activity == nullptr) {
-        return;
-    }
-    jclass activityClass = env->GetObjectClass(activity);
-    if (activityClass != nullptr) {
-        jmethodID method = env->GetMethodID(activityClass, methodName, "(I)V");
-        if (method != nullptr) {
-            env->CallVoidMethod(activity, method, static_cast<jint>(value));
-        }
-        env->DeleteLocalRef(activityClass);
-    }
-    env->DeleteLocalRef(activity);
-}
-
 static void SetAndroidTouchLeftStickFloating(bool floating) {
     JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
     jobject activity = (jobject)SDL_AndroidGetActivity();
@@ -660,24 +643,6 @@ void SohMenu::AddMenuSettings() {
                      .ComboMap(touchFaceButtonLayoutMap)
                      .DefaultIndex(0)
                      .Tooltip(T("Choose ABXY (Nintendo), BAYX (Xbox), or GC Layout touch-button placement.")));
-    AddWidget(path, T("Touch Button Pictures"), WIDGET_CVAR_CHECKBOX)
-        .CVar(CVAR_SETTING("TouchControls.ButtonImages"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) {
-            CallAndroidActivityInt("setTouchButtonImagesFromNative",
-                                   CVarGetInteger(CVAR_SETTING("TouchControls.ButtonImages"), 1));
-        })
-        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
-            T("Shows pictures on the touch buttons. Turn off to go back to the original buttons with letters.")));
-    AddWidget(path, T("Touch Button Opacity: %d %%"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_SETTING("TouchControls.ButtonOpacity"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) {
-            CallAndroidActivityInt("setTouchButtonOpacityFromNative",
-                                   CVarGetInteger(CVAR_SETTING("TouchControls.ButtonOpacity"), 100));
-        })
-        .Options(IntSliderOptions().Min(10).Max(100).DefaultValue(100).ShowButtons(true).Format("").Tooltip(
-            T("Makes the touch buttons clearer (100) or more see-through (10).")));
     AddWidget(path, T("Floating Left Stick"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_SETTING("TouchControls.FloatingLeftStick"))
         .RaceDisable(false)
@@ -747,10 +712,6 @@ void SohMenu::AddMenuSettings() {
     SetAndroidTouchFaceButtonLayout(CVarGetInteger(CVAR_SETTING("TouchControls.FaceButtonLayout"), 0));
     SetAndroidTouchLeftStickFloating(
         CVarGetInteger(CVAR_SETTING("TouchControls.FloatingLeftStick"), 1) != 0);
-    CallAndroidActivityInt("setTouchButtonImagesFromNative",
-                           CVarGetInteger(CVAR_SETTING("TouchControls.ButtonImages"), 1));
-    CallAndroidActivityInt("setTouchButtonOpacityFromNative",
-                           CVarGetInteger(CVAR_SETTING("TouchControls.ButtonOpacity"), 100));
     SetAndroidTouchControlsDisabled(CVarGetInteger(CVAR_SETTING("TouchControls.Disabled"), 0) != 0);
 #endif
 

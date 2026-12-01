@@ -4196,4 +4196,8 @@ typedef enum {
     // args: Player*
     VB_PLAYER_CAMERA_RECENTER_REQUESTED,
 
+    // Whether the Z-target "parallel" camera keeps its current yaw instead of swinging behind the player
+    // (vanilla: false). The black bars of Z-targeting stay. args: Camera*
+    VB_CAMERA_PARALLEL_KEEPS_YAW,
+
 } GIVanillaBehavior;
