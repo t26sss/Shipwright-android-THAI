@@ -1821,6 +1821,18 @@ s32 Player_TouchHeldModelGid(Player* this);
 #define TOUCH_NUT_POS_Y 300.0f
 #define TOUCH_NUT_POS_Z 0.0f
 #define TOUCH_NUT_SCALE 6.0f
+// Every held model other than the nut is this many times bigger (they are small next to Link's hand)
+#define TOUCH_HELD_SCALE_MULT 1.8f
+
+// Size of the model held in the hand. To tune one item, add a line, e.g.  case GID_LENS: return 12.0f;
+static f32 Player_TouchHeldScale(s32 gid) {
+    switch (gid) {
+        case GID_NUTS:
+            return TOUCH_NUT_SCALE;
+        default:
+            return TOUCH_NUT_SCALE * TOUCH_HELD_SCALE_MULT;
+    }
+}
 #endif
 
 void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
@@ -1921,7 +1933,8 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
         if (touchHeldGid >= 0) {
             Matrix_Push();
             Matrix_Translate(TOUCH_NUT_POS_X, TOUCH_NUT_POS_Y, TOUCH_NUT_POS_Z, MTXMODE_APPLY);
-            Matrix_Scale(TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, MTXMODE_APPLY);
+            f32 touchHeldScale = Player_TouchHeldScale(touchHeldGid);
+            Matrix_Scale(touchHeldScale, touchHeldScale, touchHeldScale, MTXMODE_APPLY);
             Matrix_Get(&sTouchHeldMtx);
             sTouchHeldGid = touchHeldGid;
             Matrix_Pop();
