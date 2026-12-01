@@ -23,6 +23,7 @@ float OTRGetDimensionFromLeftEdge(float v);
 float OTRGetDimensionFromRightEdge(float v);
 
 void Player_Action_80842180(Player* player, PlayState* play); // untargeted walking/running
+void Player_Action_Roll(Player* player, PlayState* play);
 void Player_PlayVoiceSfx(Player* player, u16 sfxId);
 bool AudioOcarina_IsInputEnabled(void);
 
@@ -175,10 +176,54 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
 static std::atomic<bool> sCUpHeld{ false };
 static bool sCUpPrev = false;
 
+// Roll with A, keep A held after the roll and Link runs (the sprint) until A is let go.
+static bool sRollWatch = false;       // A was pressed: waiting to see whether it starts a roll
+static bool sRollSeen = false;        // the roll has started
+static int sRollWatchFrames = 0;      // updates spent waiting for the roll to start
+static std::atomic<bool> sHoldSprint{ false }; // A is still held after a roll: sprint
+static constexpr int ROLL_START_WAIT_FRAMES = 6;
+
+static void UpdateHoldSprintAfterRoll(Input* input) {
+    Player* player = (gPlayState != nullptr) ? GET_PLAYER(gPlayState) : nullptr;
+    // While an item is selected A is turned into a C button below, so it is not the roll button then
+    const bool aRemapped = ItemSelectEnabled() && sSelectedItem.load() >= 0 && sSelectedItem.load() <= 6;
+    const bool aHeld = !aRemapped && (input->cur.button & BTN_A) != 0;
+
+    if (!SprintEnabled() || player == nullptr || !aHeld) {
+        sRollWatch = false;
+        sRollSeen = false;
+        sHoldSprint.store(false);
+        return;
+    }
+
+    if (!aRemapped && (input->press.button & BTN_A)) {
+        sRollWatch = true;
+        sRollSeen = false;
+        sRollWatchFrames = 0;
+        sHoldSprint.store(false);
+    }
+    if (!sRollWatch) {
+        return;
+    }
+
+    if (player->actionFunc == Player_Action_Roll) {
+        sRollSeen = true;
+    } else if (sRollSeen) {
+        // The roll is over and A is still held: run until it is released
+        sRollWatch = false;
+        sRollSeen = false;
+        sHoldSprint.store(true);
+    } else if (++sRollWatchFrames > ROLL_START_WAIT_FRAMES) {
+        sRollWatch = false; // this A press did not roll
+    }
+}
+
 extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     if (input == nullptr) {
         return;
     }
+
+    UpdateHoldSprintAfterRoll(input);
 
     const bool cUp = sCUpHeld.load();
     if (cUp) {
@@ -418,7 +463,7 @@ static void RegisterTouchActions() {
             player->actionFunc == Player_Action_80842180) {
             if (sTired) {
                 *speedTarget *= TIRED_SPEED_MULT;
-            } else if (sSprintHeld.load() && sStamina > 0.0f) {
+            } else if ((sSprintHeld.load() || sHoldSprint.load()) && sStamina > 0.0f) {
                 *speedTarget *= SPRINT_SPEED_MULT;
                 sSprintedThisFrame = true;
             }
