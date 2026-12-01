@@ -43,6 +43,10 @@ extern void Ship_Mobile_HandleTouchCamera(f32* camX, f32* camY);
 extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
 // Takes out / puts away the item chosen by tapping its HUD icon (see TouchActions.cpp)
 extern void TouchActions_ProcessItemSelection(Player* player, PlayState* play);
+// Item chosen by tapping its icon, taken out WITHOUT being used (ocarina, bottles with contents). See TouchActions.cpp
+static s32 sTouchHoldItemId = -1;
+void Player_TouchHoldItem(PlayState* play, Player* this, s32 item);
+void Player_DestroyHookshot(Player* this);
 extern bool Ship_Mobile_IsTouchItemButtonPulse(void);
 extern bool Ship_Mobile_IsItemButtonHeld(void);
 #endif
@@ -2734,7 +2738,18 @@ void Player_FinishItemChange(PlayState* play, Player* this) {
         }
     }
 
-    Player_UseItem(play, this, this->heldItemId);
+#ifdef __ANDROID__
+    if (sTouchHoldItemId >= 0 && sTouchHoldItemId == this->heldItemId) {
+        // Taken out by tapping its icon: only hold it. Player_UseItem would start the ocarina / drink the bottle now.
+        sTouchHoldItemId = -1;
+        Player_DestroyHookshot(this);
+        Player_DetachHeldActor(play, this);
+        Player_InitItemActionWithAnim(play, this, Player_ItemToItemAction(this->heldItemId));
+    } else
+#endif
+    {
+        Player_UseItem(play, this, this->heldItemId);
+    }
 
     if (func_8008F2BC(this, this->heldItemAction) >= 0) {
         func_808328EC(this, NA_SE_IT_SWORD_PICKOUT);
@@ -3542,6 +3557,37 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
         }
     }
 }
+
+#ifdef __ANDROID__
+// Android touch: take an item out and just hold it, like the first press of its C button does for a bow or slingshot.
+// Vanilla uses ocarinas and bottles with contents at once, so this copies the "new held item" part of Player_UseItem.
+void Player_TouchHoldItem(PlayState* play, Player* this, s32 item) {
+    s8 itemAction = Player_ItemToItemAction(item);
+    s32 nextAnimType;
+
+    // same conditions as Player_UseItem: not while shielding, in water, or busy with another item action
+    if (itemAction == this->heldItemAction || this->heldItemAction != this->itemAction ||
+        (this->stateFlags1 & (PLAYER_STATE1_SHIELDING | PLAYER_STATE1_IN_WATER))) {
+        return;
+    }
+
+    this->nextModelGroup = Player_ActionToModelGroup(this, itemAction);
+    nextAnimType = gPlayerModelTypes[this->nextModelGroup][PLAYER_MODELGROUPENTRY_ANIM];
+
+    if ((this->heldItemAction >= 0) && (item != this->heldItemId) &&
+        (sItemChangeTypes[gPlayerModelTypes[this->modelGroup][PLAYER_MODELGROUPENTRY_ANIM]][nextAnimType] !=
+         PLAYER_ITEM_CHG_0)) {
+        this->heldItemId = item;
+        this->stateFlags1 |= PLAYER_STATE1_START_CHANGING_HELD_ITEM;
+        sTouchHoldItemId = item; // Player_FinishItemChange then holds it instead of using it
+    } else {
+        sTouchHoldItemId = -1;
+        Player_DestroyHookshot(this);
+        Player_DetachHeldActor(play, this);
+        Player_InitItemActionWithAnim(play, this, itemAction);
+    }
+}
+#endif
 
 void func_80836448(PlayState* play, Player* this, LinkAnimationHeader* anim) {
     s32 cond = func_808332B8(this);

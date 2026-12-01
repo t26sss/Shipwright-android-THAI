@@ -31,6 +31,7 @@ bool AudioOcarina_IsInputEnabled(void);
 void Player_UseItem(PlayState* play, Player* player, s32 item);
 s32 Player_GetItemOnButton(PlayState* play, s32 index);
 s32 Player_ItemIsInUse(Player* player, s32 item);
+void Player_TouchHoldItem(PlayState* play, Player* player, s32 item);
 }
 
 #define CVAR_SEPARATE_ROLL CVAR_ENHANCEMENT("SeparateRollButton")
@@ -121,6 +122,31 @@ static bool IsTakeOutItem(s32 item) {
     }
 }
 
+// Items vanilla uses at once instead of holding: the ocarinas and bottles with something inside. They do have a
+// real held pose in the game (ocarina in hand, bottle with its contents colour), we just have to take them out
+// without "using" them. Player_TouchHoldItem does that; A then uses them as usual.
+static bool IsHoldOnlyItem(s32 item) {
+    switch (item) {
+        case ITEM_OCARINA_FAIRY:
+        case ITEM_OCARINA_TIME:
+        case ITEM_POTION_RED:
+        case ITEM_POTION_GREEN:
+        case ITEM_POTION_BLUE:
+        case ITEM_FAIRY:
+        case ITEM_FISH:
+        case ITEM_MILK_BOTTLE:
+        case ITEM_MILK_HALF:
+        case ITEM_LETTER_RUTO:
+        case ITEM_BLUE_FIRE:
+        case ITEM_BUG:
+        case ITEM_POE:
+        case ITEM_BIG_POE:
+            return true;
+        default:
+            return false;
+    }
+}
+
 // Slots 0-6 are C-left, C-down, C-right, D-pad up/down/left/right (item button 1-7); slot 7 is B (button 0).
 static s32 SlotToButtonIndex(int slot) {
     return slot == 7 ? 0 : slot + 1;
@@ -169,6 +195,13 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
         if (!Player_ItemIsInUse(player, item)) {
             sTakeOutFrames.store(TAKE_OUT_WINDOW_FRAMES);
             Player_UseItem(play, player, item); // takes it out, does not use it
+        }
+    }
+    if (item < ITEM_NONE_FE && IsHoldOnlyItem(item)) {
+        player->heldItemButton = (s8)buttonIndex;
+        if (!Player_ItemIsInUse(player, item)) {
+            sTakeOutFrames.store(TAKE_OUT_WINDOW_FRAMES);
+            Player_TouchHoldItem(play, player, item); // holds it, does not use it
         }
     }
     sAppliedSlot = wanted;
