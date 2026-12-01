@@ -1668,6 +1668,28 @@ public class MainActivity extends SDLActivity{
             }
         }
         refreshTriggerLockVisuals(); // ZL / ZR stay yellow while locked
+
+        // The buttons that have no picture (X, Y, L, R, Back, Z Hold and the D-pad) were drawn almost see-through
+        // next to the pictures. With pictures on they get a clear white ring / cross like the others, and the
+        // opacity slider scales them the same way.
+        Button[] plain = {buttonX, buttonY, buttonLB, buttonRB, buttonBack, buttonZHold};
+        for (Button b : plain) {
+            if (b == null) continue;
+            if (b == buttonBack) {
+                b.setBackgroundResource(images ? R.drawable.ic_rectangular_button_strong
+                                               : R.drawable.ic_rectangular_button);
+            } else {
+                b.setBackgroundResource(images ? R.drawable.ic_button_strong : R.drawable.ic_button);
+            }
+            b.setTextColor(images ? 0xF2FFFFFF : 0x25FFFFFF);
+        }
+        refreshZHoldVisual();
+        View cross = overlayView.findViewById(R.id.imageView);
+        if (cross instanceof ImageView) {
+            ((ImageView) cross).setImageResource(images ? R.drawable.ic_cross_strong : R.drawable.ic_cross);
+            touchViewOrigAlpha.put(cross, images ? 1.0f : 0.45f);
+        }
+        applyTouchButtonOpacity();
     }
 
     // One slider for every touch button (the stick is left alone). 100% = the original look.
