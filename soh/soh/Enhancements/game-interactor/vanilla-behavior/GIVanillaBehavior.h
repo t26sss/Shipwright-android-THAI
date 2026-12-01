@@ -4200,4 +4200,18 @@ typedef enum {
     // (vanilla: false). The black bars of Z-targeting stay. args: Camera*
     VB_CAMERA_PARALLEL_KEEPS_YAW,
 
+    // Whether the Z-target "parallel" camera keeps its current pitch, distance and field of view instead of
+    // easing to its own values (vanilla: false). Stops the small view jerk when Z is pressed with no target.
+    // args: Camera*
+    VB_CAMERA_PARALLEL_KEEPS_VIEW,
+
+    // Whether the Z-target "parallel" camera must not bring up the black letterbox bars (vanilla: false).
+    // Used while the double-tap camera re-centre runs. args: Camera*
+    VB_CAMERA_PARALLEL_NO_LETTERBOX,
+
+    // Whether the control stick's movement direction is held to the way the player is facing instead of
+    // following the stick relative to the camera (vanilla: false). Used for a short moment after the
+    // double-tap camera re-centre. args: Player*
+    VB_PLAYER_HOLD_MOVE_YAW,
+
 } GIVanillaBehavior;

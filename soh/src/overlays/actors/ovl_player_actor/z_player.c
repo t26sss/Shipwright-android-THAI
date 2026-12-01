@@ -4062,6 +4062,11 @@ s32 Player_GetMovementSpeedAndYaw(Player* this, f32* outSpeedTarget, s16* outYaw
         return false;
     } else {
         *outYawTarget += Camera_GetInputDirYaw(GET_ACTIVE_CAM(play));
+        // Android touch: right after the double-tap camera re-centre keep walking the way Link faces for a
+        // moment, and only then follow the stick relative to the new camera view.
+        if (GameInteractor_Should(VB_PLAYER_HOLD_MOVE_YAW, false, this)) {
+            *outYawTarget = this->actor.shape.rot.y;
+        }
         return true;
     }
 }

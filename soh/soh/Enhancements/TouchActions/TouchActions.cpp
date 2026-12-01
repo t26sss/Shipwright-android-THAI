@@ -212,6 +212,13 @@ static std::atomic<uint32_t> sRollPendingTime{ 0 };
 
 // Double-tap on the right side: how many more player updates the camera is asked to swing behind the player.
 static std::atomic<int> sRecenterFrames{ 0 };
+// Keeps the black bars suppressed a few updates longer than the re-centre itself, because the camera switches
+// back to its normal mode one update late.
+static std::atomic<int> sNoBarsFrames{ 0 };
+// After a double-tap re-centre the stick keeps moving Link the way he faces for this many updates (20 per
+// second) before it follows the new camera view. Raise it for a longer pause, lower it for a shorter one.
+static std::atomic<int> sMoveHoldFrames{ 0 };
+static constexpr int MOVE_HOLD_FRAMES = 12;
 // About as long as a quick tap on Z plus its short release delay, so the black bars flash as briefly as in vanilla.
 static constexpr int RECENTER_FRAMES = 8;
 static bool sRollThisFrame = false;
@@ -284,6 +291,14 @@ static void OnPlayerUpdateTouchActions() {
     if (recenter > 0) {
         sRecenterFrames.store(recenter - 1);
     }
+    const int moveHold = sMoveHoldFrames.load();
+    if (moveHold > 0) {
+        sMoveHoldFrames.store(moveHold - 1);
+    }
+    const int noBars = sNoBarsFrames.load();
+    if (noBars > 0) {
+        sNoBarsFrames.store(noBars - 1);
+    }
     const int takeOut = sTakeOutFrames.load();
     if (takeOut > 0) {
         sTakeOutFrames.store(takeOut - 1);
@@ -322,6 +337,24 @@ static void RegisterTouchActions() {
     COND_VB_SHOULD(VB_CAMERA_PARALLEL_KEEPS_YAW, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
         if (TouchRecenterEnabled()) {
             *should = sRecenterFrames.load() <= 0;
+        }
+    });
+    // Keep pitch / distance / FOV while Z-targeting with no target, so pressing Z does not jerk the view.
+    COND_VB_SHOULD(VB_CAMERA_PARALLEL_KEEPS_VIEW, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
+        if (TouchRecenterEnabled()) {
+            *should = true;
+        }
+    });
+    // The double-tap re-centre turns the camera without the black bars (Z itself still shows them).
+    COND_VB_SHOULD(VB_CAMERA_PARALLEL_NO_LETTERBOX, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
+        if (TouchRecenterEnabled()) {
+            *should = sNoBarsFrames.load() > 0;
+        }
+    });
+    // Right after the re-centre, walk the way Link faces for a moment before following the stick.
+    COND_VB_SHOULD(VB_PLAYER_HOLD_MOVE_YAW, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
+        if (TouchRecenterEnabled()) {
+            *should = sMoveHoldFrames.load() > 0;
         }
     });
     COND_VB_SHOULD(VB_PLAYER_CAMERA_RECENTER_REQUESTED, !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0), {
@@ -374,6 +407,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeAddCame
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeRecenterCamera(JNIEnv*, jobject) {
     if (TouchRecenterEnabled()) {
         sRecenterFrames.store(RECENTER_FRAMES);
+        sNoBarsFrames.store(RECENTER_FRAMES + 4);
+        sMoveHoldFrames.store(RECENTER_FRAMES + MOVE_HOLD_FRAMES);
     }
 }
 

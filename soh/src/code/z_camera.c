@@ -2223,6 +2223,11 @@ s32 Camera_Parallel1(Camera* camera) {
             anim->yawTarget = BINANG_ROT180(playerPosRot->rot.y) + para1->yawTarget;
         }
         sCameraInterfaceFlags = para1->interfaceFlags;
+        // Android touch: the double-tap re-centre must not bring up the black bars. With all shrink-window
+        // bits set Camera_UpdateInterface leaves the letterbox alone.
+        if (GameInteractor_Should(VB_CAMERA_PARALLEL_NO_LETTERBOX, false, camera)) {
+            sCameraInterfaceFlags |= SHRINKWIN_MASK;
+        }
     }
 
     // Android touch: Z with no target keeps the camera where it is (the black bars still show);
@@ -2232,6 +2237,14 @@ s32 Camera_Parallel1(Camera* camera) {
     }
 
     anim->pitchTarget = para1->pitchTarget;
+
+    // Android touch: keep the view as it is (no easing to the Z-target pitch / distance / FOV), otherwise the
+    // picture jerks a little when Z is pressed.
+    if (GameInteractor_Should(VB_CAMERA_PARALLEL_KEEPS_VIEW, false, camera)) {
+        anim->pitchTarget = atToEyeNextDir.pitch;
+        para1->distTarget = atToEyeNextDir.r;
+        para1->fovTarget = camera->fov;
+    }
 
     if (camera->animState == 0x15) {
         anim->unk_16 = 1;
