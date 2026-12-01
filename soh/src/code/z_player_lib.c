@@ -1802,7 +1802,7 @@ Vec3f sLeftRightFootLimbModelFootPos[] = {
 #ifdef __ANDROID__
 s32 Player_TouchShowHeldNut(Player* this);
 // Where and how big the held Deku nut is drawn, in the right hand's own coordinates (tune these if it floats / is tiny)
-#define TOUCH_NUT_POS_X 400.0f
+#define TOUCH_NUT_POS_X 150.0f
 #define TOUCH_NUT_POS_Y 300.0f
 #define TOUCH_NUT_POS_Z 0.0f
 #define TOUCH_NUT_SCALE 6.0f
