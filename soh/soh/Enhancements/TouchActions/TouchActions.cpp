@@ -281,12 +281,20 @@ static void UpdateHoldSprintAfterRoll(Input* input) {
     }
 }
 
+// Defined further down, next to the re-centre counters it sets
+static void StartZPressRecenter();
+
 extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     if (input == nullptr) {
         return;
     }
 
     UpdateHoldSprintAfterRoll(input);
+
+    // Pressing Z (ZL) turns the camera behind Link, the same way and at the same speed as the double-tap
+    if (input->press.button & BTN_Z) {
+        StartZPressRecenter();
+    }
 
     const bool cUp = sCUpHeld.load();
     if (cUp) {
@@ -379,6 +387,15 @@ static constexpr int MOVE_HOLD_FRAMES = 6;
 // the remaining turn it covers each update. Smaller RECENTER_YAW_LERP = slower, smoother turn; raise
 // RECENTER_FRAMES with it so the turn still has time to finish (about 0.8^RECENTER_FRAMES of it is left over).
 static constexpr int RECENTER_FRAMES = 16;
+
+// Same as the double-tap re-centre but without hiding the black bars: Z shows them like vanilla.
+static void StartZPressRecenter() {
+    if (!TouchRecenterEnabled()) {
+        return; // "Z recenters camera (vanilla)" is on: the game does it by itself
+    }
+    sRecenterFrames.store(RECENTER_FRAMES);
+    sMoveHoldFrames.store(MOVE_HOLD_FRAMES);
+}
 static constexpr float RECENTER_YAW_LERP = 0.2f;
 
 // Called by the camera: the turn speed while the double-tap re-centre runs, 0 when it is not running.
