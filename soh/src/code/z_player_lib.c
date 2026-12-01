@@ -1822,7 +1822,7 @@ s32 Player_TouchHeldModelGid(Player* this);
 #define TOUCH_NUT_POS_Z 0.0f
 #define TOUCH_NUT_SCALE 6.0f
 // Every held model other than the nut is this many times bigger (they are small next to Link's hand)
-#define TOUCH_HELD_SCALE_MULT 1.8f
+#define TOUCH_HELD_SCALE_MULT 2.3f
 
 // Size of the model held in the hand. To tune one item, add a line, e.g.  case GID_LENS: return 12.0f;
 static f32 Player_TouchHeldScale(s32 gid) {
