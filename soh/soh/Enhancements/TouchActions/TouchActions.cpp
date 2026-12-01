@@ -109,6 +109,8 @@ static bool IsTakeOutItem(s32 item) {
         case ITEM_HAMMER:
         case ITEM_BOMB:
         case ITEM_BOMBCHU:
+        case ITEM_BOTTLE:  // empty bottle: held like any other tool (A swings it / scoops)
+        case ITEM_BEAN:    // magic bean: held, A plants it
         case ITEM_SWORD_KOKIRI:
         case ITEM_SWORD_MASTER:
         case ITEM_SWORD_BGS:
