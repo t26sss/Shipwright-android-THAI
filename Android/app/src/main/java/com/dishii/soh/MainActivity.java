@@ -928,6 +928,7 @@ public class MainActivity extends SDLActivity{
             aimFromNavi = (System.currentTimeMillis() - naviPressTime) < 1500;
         } else if (!active) {
             aimFromNavi = false;
+            setItemButtonHeld(false);
         }
         mIsAiming = active;
     }
@@ -2431,6 +2432,7 @@ public class MainActivity extends SDLActivity{
     private void selectItemSlot(int slot) {
         selectedItemSlot = slot;
         itemSelectActive = slot >= 0;
+        setItemButtonHeld(false);
         nativeSetSelectedItem(slot);
         refreshItemSlotVisuals();
     }
@@ -3007,9 +3009,8 @@ public class MainActivity extends SDLActivity{
         setCameraTouchActive(false);
         setCameraState(0, 0.0f);
         setCameraState(1, 0.0f);
-        if (mIsAiming && !itemSelectActive && !aimFromNavi) {
-            setItemButtonHeld(false);
-        }
+        // Always release: the held flag is only ever set by this touch area, so never leave it stuck
+        setItemButtonHeld(false);
     }
 
     private void setupLookAround(FrameLayout rightScreenArea) {
