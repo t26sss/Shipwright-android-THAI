@@ -1026,6 +1026,8 @@ Color_RGB8 sTunicColors[] = {
 // hand), so the tunic colour set when Link is drawn is remembered here and put back after drawing the nut.
 static Color_RGB8 sTouchTunicEnv;
 static s32 sTouchTunicEnvValid = false;
+static MtxF sTouchHeldMtx;
+static s32 sTouchHeldGid = -1;
 #endif
 
 Color_RGB8 sGauntletColors[] = {
@@ -1046,6 +1048,9 @@ Gfx* sBootDListGroups[][2] = {
 void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dListCount, s32 lod, s32 tunic, s32 boots,
                      s32 face, OverrideLimbDrawOpa overrideLimbDraw, PostLimbDrawOpa postLimbDraw, void* data) {
     Color_RGB8* color;
+#ifdef __ANDROID__
+    sTouchHeldGid = -1;
+#endif
     s32 eyeIndex = (jointTable[22].x & 0xF) - 1;
     s32 mouthIndex = (jointTable[22].x >> 4) - 1;
 
@@ -1107,6 +1112,16 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
     sDListsLodOffset = lod * 2;
 
     SkelAnime_DrawFlexLod(play, skeleton, jointTable, dListCount, overrideLimbDraw, postLimbDraw, data, lod);
+
+#ifdef __ANDROID__
+    if (sTouchHeldGid >= 0) {
+        Matrix_Push();
+        Matrix_Put(&sTouchHeldMtx);
+        GetItem_Draw(play, sTouchHeldGid);
+        Matrix_Pop();
+        sTouchHeldGid = -1;
+    }
+#endif
 
     if (!GameInteractor_InvisibleLinkActive() &&
         ((CVarGetInteger(CVAR_ENHANCEMENT("FirstPersonGauntlets"), 0) && LINK_IS_ADULT) ||
@@ -1907,13 +1922,9 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
             Matrix_Push();
             Matrix_Translate(TOUCH_NUT_POS_X, TOUCH_NUT_POS_Y, TOUCH_NUT_POS_Z, MTXMODE_APPLY);
             Matrix_Scale(TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, MTXMODE_APPLY);
-            GetItem_Draw(play, touchHeldGid);
+            Matrix_Get(&sTouchHeldMtx);
+            sTouchHeldGid = touchHeldGid;
             Matrix_Pop();
-            if (sTouchTunicEnvValid) {
-                OPEN_DISPS(play->state.gfxCtx);
-                gDPSetEnvColor(POLY_OPA_DISP++, sTouchTunicEnv.r, sTouchTunicEnv.g, sTouchTunicEnv.b, 0);
-                CLOSE_DISPS(play->state.gfxCtx);
-            }
         }
 #endif
 
