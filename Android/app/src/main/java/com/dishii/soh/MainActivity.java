@@ -919,6 +919,9 @@ public class MainActivity extends SDLActivity{
     public native boolean nativeIsMenuTouchMode();
     public native boolean nativeIsPauseTapMode();
     public native void nativeTouchMenuTap(float nx, float ny, float aspect);
+    public native float[] nativeGetItemSpots();
+    public native boolean nativeIsItemFollowHud();
+    private boolean itemSlotsWereFollowing = false;
 
     public void SetFirstPersonAimingActive(boolean active) {
         if (active && !mIsAiming) {
@@ -2301,6 +2304,7 @@ public class MainActivity extends SDLActivity{
                     }
                 }
                 syncItemSlotsWithSetting();
+                followHudItemSpots();
                 updateMinimapTapArea();
                 staminaHandler.postDelayed(this, 200);
             }
@@ -2333,6 +2337,59 @@ public class MainActivity extends SDLActivity{
         }
     }
 
+    // Moves the item tap targets onto the icons where the game's HUD currently draws them (HUD position settings).
+    private void followHudItemSpots() {
+        if (overlayView == null || touchEditMode || overlayView.getHeight() <= 0) return;
+        boolean follow;
+        try {
+            follow = nativeIsItemFollowHud();
+        } catch (Throwable t) {
+            return;
+        }
+        if (!follow) {
+            if (itemSlotsWereFollowing) {
+                // Option turned off: back to the default spots plus the positions the user moved them to
+                itemSlotsWereFollowing = false;
+                positionItemSlots();
+                applySavedButtonPositions();
+            }
+            return;
+        }
+        itemSlotsWereFollowing = true;
+        float[] s;
+        try {
+            s = nativeGetItemSpots();
+        } catch (Throwable t) {
+            return;
+        }
+        if (s == null || s.length < 16) return;
+        float w = overlayView.getWidth();
+        float h = overlayView.getHeight();
+        for (int i = 0; i < itemSlots.length; i++) {
+            Button b = itemSlots[i];
+            float hx = s[i * 2];
+            float hy = s[i * 2 + 1];
+            if (b == null || Float.isNaN(hx) || Float.isNaN(hy)) continue;
+            android.view.ViewGroup.LayoutParams raw = b.getLayoutParams();
+            if (!(raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)) continue;
+            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                    (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) raw;
+            int size = (i < 3 || i == 7) ? dpToPixels(56) : dpToPixels(48);
+            float cx = w / 2f + hx * h;
+            float cy = hy * h;
+            int right = Math.max(0, Math.round(w - cx - size / 2f));
+            int top = Math.max(0, Math.round(cy - size / 2f));
+            if (lp.rightMargin != right || lp.topMargin != top || b.getTranslationX() != 0f
+                    || b.getTranslationY() != 0f) {
+                lp.rightMargin = right;
+                lp.topMargin = top;
+                b.setTranslationX(0f);
+                b.setTranslationY(0f);
+                b.setLayoutParams(lp);
+            }
+        }
+    }
+
     private void positionItemSlotsWhenLaidOut() {
         if (overlayView.getHeight() > 0) {
             positionItemSlots();
@@ -2357,7 +2414,15 @@ public class MainActivity extends SDLActivity{
             final int slot = i;
             Button b = itemSlots[i];
             if (b == null) continue;
-            b.setOnTouchListener(null);
+            // While a game menu / the pause menu is open, forward taps to the game menus instead of selecting an item
+            // (these transparent buttons sit right over the HUD's C / D-pad icons).
+            b.setOnTouchListener((v, event) -> {
+                if (isGameMenuTapActive()) {
+                    handleGameMenuTap(event);
+                    return true;
+                }
+                return false;
+            });
             b.setOnClickListener(v -> selectItemSlot(selectedItemSlot == slot ? -1 : slot));
         }
     }

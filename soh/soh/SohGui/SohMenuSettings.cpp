@@ -739,6 +739,11 @@ void SohMenu::AddMenuSettings() {
               "selected, A uses that item: hold to aim, drag the screen to look around, release to fire. Use "
               "'Edit Touch Button Positions' to line the tap areas up with the icons. Disabled during race "
               "lockout.")));
+    AddWidget(path, T("Item Tap Areas Follow HUD"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchItemFollowHud"))
+        .Options(CheckboxOptions().Tooltip(
+            T("On (default): the tap areas over the sword, C and D-pad icons move to wherever the HUD draws them. "
+              "Off: place them yourself with 'Edit Touch Button Positions'.")).DefaultValue(true));
     AddWidget(path, T("Z (No Target) Recenters Camera (Vanilla)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchZRecentersCamera"))
         .Options(CheckboxOptions().Tooltip(

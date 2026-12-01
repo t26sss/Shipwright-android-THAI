@@ -1996,6 +1996,8 @@
 { "Stick axis threshold:", "เกณฑ์แกนสติ๊ก:" },
 { "Sticks and triggers: push all the way, then let go. Space skips, Escape cancels.", "สติ๊กและทริกเกอร์: กดสุดแล้วปล่อย Space เพื่อข้าม Escape เพื่อยกเลิก" },
 { "Tap Item Icons, A Uses Item", "แตะไอคอนไอเทม, A ใช้ไอเทม" },
+{ "Item Tap Areas Follow HUD", "จุดแตะไอเทมย้ายตาม HUD" },
+{ "On (default): the tap areas over the sword, C and D-pad icons move to wherever the HUD draws them. Off: place them yourself with 'Edit Touch Button Positions'.", "เปิด (ค่าเริ่มต้น): จุดแตะบนไอคอนดาบ, C และ D-pad ย้ายตามตำแหน่งที่ HUD วาดไว้ ปิด: ย้ายเองด้วย 'แก้ไขตำแหน่งปุ่มสัมผัส'" },
 { "Text Color", "สีข้อความ" },
 { "Text size : %dpx", "ขนาดข้อความ : %dpx" },
 { "Theirs: %s", "ของอีกฝ่าย: %s" },

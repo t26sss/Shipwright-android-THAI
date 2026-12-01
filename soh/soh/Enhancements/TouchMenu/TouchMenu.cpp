@@ -2,6 +2,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cmath>
 
 static std::atomic<bool> sHasTap{ false };
 static std::atomic<float> sTapX{ 0.0f };
@@ -26,6 +27,7 @@ static constexpr int kHudCount = 7;
 static std::atomic<float> sHudX[kHudCount] = {};
 static std::atomic<float> sHudY[kHudCount] = {};
 static std::atomic<float> sHudAlpha[kHudCount] = {};
+static std::atomic<bool> sHudSeen[kHudCount] = {};
 
 extern "C" void TouchMenu_SetHudButton(int id, float centerX, float centerY, float alpha) {
     if (id < 0 || id >= kHudCount) {
@@ -34,6 +36,7 @@ extern "C" void TouchMenu_SetHudButton(int id, float centerX, float centerY, flo
     sHudX[id].store(centerX);
     sHudY[id].store(centerY);
     sHudAlpha[id].store(alpha);
+    sHudSeen[id].store(true);
 }
 
 extern "C" bool TouchMenu_HudButtonAt(float px, float py, int* id) {
@@ -92,6 +95,38 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsM
 // True while the pause menu wants taps (they are forwarded without taking over the touch controls).
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsPauseTapMode(JNIEnv*, jobject) {
     return NowMs() < sPauseActiveUntilMs.load() ? JNI_TRUE : JNI_FALSE;
+}
+
+// Where the HUD draws its item icons, so the touch tap targets can sit on top of them. 16 floats: for each slot
+// (C-left, C-down, C-right, D-pad up/down/left/right, B) the x offset from the screen centre and y from the top,
+// both in screen heights; NaN when the HUD has not drawn that icon yet or has it hidden.
+extern "C" JNIEXPORT jfloatArray JNICALL Java_com_dishii_soh_MainActivity_nativeGetItemSpots(JNIEnv* env, jobject) {
+    float v[16];
+    for (int i = 0; i < 16; i++) {
+        v[i] = std::nanf("");
+    }
+    // {id of the HUD button, offset in 4:3 units}; the D-pad icons sit 16 units from the D-pad centre
+    const int ids[8] = { 3, 4, 5, 6, 6, 6, 6, 1 };
+    const float offX[8] = { 0, 0, 0, 0, 0, -16.0f, 16.0f, 0 };
+    const float offY[8] = { 0, 0, 0, -16.0f, 16.0f, 0, 0, 0 };
+    for (int i = 0; i < 8; i++) {
+        int id = ids[i];
+        if (!sHudSeen[id].load()) {
+            continue;
+        }
+        float x = sHudX[id].load() + offX[i];
+        float y = sHudY[id].load() + offY[i];
+        float hx = (x - 160.0f) / 240.0f;
+        float hy = y / 240.0f;
+        if (hx < -3.0f || hx > 3.0f || hy < -1.0f || hy > 2.0f) {
+            continue; // hidden (the HUD parks hidden buttons far off screen)
+        }
+        v[i * 2] = hx;
+        v[i * 2 + 1] = hy;
+    }
+    jfloatArray arr = env->NewFloatArray(16);
+    env->SetFloatArrayRegion(arr, 0, 16, v);
+    return arr;
 }
 
 // nx, ny: tap position as a fraction of the screen (0..1). aspect: screen width / height.
