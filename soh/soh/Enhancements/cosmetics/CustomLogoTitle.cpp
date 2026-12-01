@@ -7,6 +7,7 @@
 #include "assets/objects/gameplay_keep/gameplay_keep.h"
 #include "soh_assets.h"
 #include "soh/cvar_prefixes.h"
+#include "soh/Enhancements/TouchMenu/TouchMenu.h"
 
 extern "C" {
 #include "z64.h"
@@ -185,7 +186,15 @@ void OnZTitleInitReplaceTitleMainWithCustom(void* gameState) {
 void OnZTitleUpdatePressButtonToSkip(void* gameState) {
     TitleContext* titleContext = (TitleContext*)gameState;
 
-    if (CHECK_BTN_ANY(titleContext->state.input->press.button, BTN_A | BTN_B | BTN_START)) {
+    // THAI: tapping the screen skips the logo too
+    bool touchSkip = false;
+    {
+        float touchHx, touchHy;
+        TouchMenu_MarkActive();
+        touchSkip = TouchMenu_ConsumeTap(&touchHx, &touchHy);
+    }
+
+    if (touchSkip || CHECK_BTN_ANY(titleContext->state.input->press.button, BTN_A | BTN_B | BTN_START)) {
         // Force the title state to start fading to black and to last roughly 5 frames based on current fade in/out
         titleContext->visibleDuration = 0;
         titleContext->addAlpha = std::max<int16_t>((255 - titleContext->coverAlpha) / 5, 1);

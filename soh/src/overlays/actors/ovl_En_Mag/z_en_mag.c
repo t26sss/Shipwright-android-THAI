@@ -9,6 +9,7 @@
 #include <soh/GameVersions.h>
 #include "soh/ResourceManagerHelpers.h"
 #include <string.h>
+#include "soh/Enhancements/TouchMenu/TouchMenu.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED)
 
@@ -152,6 +153,15 @@ void EnMag_Update(Actor* thisx, PlayState* play) {
     s32 pad[2];
     EnMag* this = (EnMag*)thisx;
     bool isMQ = ResourceMgr_IsGameMasterQuest();
+
+    // THAI: tap the screen on the PRESS START title to press Start.
+    {
+        float touchHx, touchHy;
+        TouchMenu_MarkActive();
+        if (TouchMenu_ConsumeTap(&touchHx, &touchHy)) {
+            play->state.input[0].press.button |= BTN_START;
+        }
+    }
 
     if (gSaveContext.fileNum != 0xFEDC) {
         if (this->globalState < MAG_STATE_DISPLAY) {
