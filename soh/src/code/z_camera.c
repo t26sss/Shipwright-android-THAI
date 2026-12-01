@@ -2145,6 +2145,9 @@ s32 Camera_Normal0(Camera* camera) {
     return Camera_Noop(camera);
 }
 
+// Android touch: turn speed of the double-tap camera re-centre (0 = not re-centring), see TouchActions.cpp
+float TouchActions_RecenterYawLerp(void);
+
 s32 Camera_Parallel1(Camera* camera) {
     Vec3f* eye = &camera->eye;
     Vec3f* at = &camera->at;
@@ -2202,6 +2205,10 @@ s32 Camera_Parallel1(Camera* camera) {
             } else {
                 anim->animTimer = OREG(23);
             }
+            // Android touch: the re-centre turns smoothly at its own (slower) speed instead of the timed turn
+            if (TouchActions_RecenterYawLerp() > 0.0f) {
+                anim->animTimer = 0;
+            }
             anim->unk_00.x = 0.0f;
             anim->yTarget = playerPosRot->pos.y - camera->playerPosDelta.y;
             camera->animState++;
@@ -2219,7 +2226,7 @@ s32 Camera_Parallel1(Camera* camera) {
             anim->yawTarget = atToEyeNextDir.yaw;
         }
     } else {
-        if (para1->interfaceFlags & 0x20) {
+        if ((para1->interfaceFlags & 0x20) || TouchActions_RecenterYawLerp() > 0.0f) {
             anim->yawTarget = BINANG_ROT180(playerPosRot->rot.y) + para1->yawTarget;
         }
         sCameraInterfaceFlags = para1->interfaceFlags;
@@ -2300,7 +2307,9 @@ s32 Camera_Parallel1(Camera* camera) {
         OLib_Vec3fDiffToVecSphGeo(&spA8, at, eyeNext);
         spA8.r = camera->dist;
 
-        if (para1->interfaceFlags & 0x40) {
+        if (TouchActions_RecenterYawLerp() > 0.0f) {
+            spA8.yaw = Camera_LERPCeilS(anim->yawTarget, atToEyeNextDir.yaw, TouchActions_RecenterYawLerp(), 0xA);
+        } else if (para1->interfaceFlags & 0x40) {
             spA8.yaw = Camera_LERPCeilS(anim->yawTarget, atToEyeNextDir.yaw, 0.6f, 0xA);
         } else {
             spA8.yaw = Camera_LERPCeilS(anim->yawTarget, atToEyeNextDir.yaw, 0.8f, 0xA);

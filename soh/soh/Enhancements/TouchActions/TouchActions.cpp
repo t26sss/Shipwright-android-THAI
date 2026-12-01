@@ -375,7 +375,16 @@ static std::atomic<int> sNoBarsFrames{ 0 };
 static std::atomic<int> sMoveHoldFrames{ 0 };
 static constexpr int MOVE_HOLD_FRAMES = 6;
 // About as long as a quick tap on Z plus its short release delay, so the black bars flash as briefly as in vanilla.
-static constexpr int RECENTER_FRAMES = 8;
+// How long (in game updates, 20 per second) the camera is asked to turn behind Link on a double-tap, and how much of
+// the remaining turn it covers each update. Smaller RECENTER_YAW_LERP = slower, smoother turn; raise
+// RECENTER_FRAMES with it so the turn still has time to finish (about 0.8^RECENTER_FRAMES of it is left over).
+static constexpr int RECENTER_FRAMES = 16;
+static constexpr float RECENTER_YAW_LERP = 0.2f;
+
+// Called by the camera: the turn speed while the double-tap re-centre runs, 0 when it is not running.
+extern "C" float TouchActions_RecenterYawLerp(void) {
+    return (sRecenterFrames.load() > 0 && TouchRecenterEnabled()) ? RECENTER_YAW_LERP : 0.0f;
+}
 static bool sRollThisFrame = false;
 static constexpr uint32_t ROLL_PENDING_MAX_MS = 250;
 
