@@ -104,10 +104,19 @@ static bool IsTakeOutItem(s32 item) {
         case ITEM_HAMMER:
         case ITEM_BOMB:
         case ITEM_BOMBCHU:
+        case ITEM_SWORD_KOKIRI:
+        case ITEM_SWORD_MASTER:
+        case ITEM_SWORD_BGS:
+        case ITEM_SWORD_KNIFE:
             return true;
         default:
             return false;
     }
+}
+
+// Slots 0-6 are C-left, C-down, C-right, D-pad up/down/left/right (item button 1-7); slot 7 is B (button 0).
+static s32 SlotToButtonIndex(int slot) {
+    return slot == 7 ? 0 : slot + 1;
 }
 
 // Slot whose item we have taken out because it was selected (-1 = none)
@@ -132,13 +141,11 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
 
     if (wanted < 0) {
         // Deselected: put away what we took out, if it is still in hand
-        if (sAppliedSlot < 7) { // slot 7 is B (the sword): nothing was taken out
-            const s32 previous = Player_GetItemOnButton(play, sAppliedSlot + 1);
-            if (previous < ITEM_NONE_FE && Player_ItemIsInUse(player, previous)) {
-                Player_UseItem(play, player, ITEM_NONE);
-                // Forget which button the item was on, so nothing keeps re-using it afterwards
-                player->heldItemButton = 0;
-            }
+        const s32 previous = Player_GetItemOnButton(play, SlotToButtonIndex(sAppliedSlot));
+        if (previous < ITEM_NONE_FE && Player_ItemIsInUse(player, previous)) {
+            Player_UseItem(play, player, ITEM_NONE); // puts it away (the sword too)
+            // Forget which button the item was on, so nothing keeps re-using it afterwards
+            player->heldItemButton = 0;
         }
         sTakeOutFrames.store(0);
         sAppliedSlot = -1;
@@ -148,11 +155,7 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
     if (!ItemSelectEnabled()) {
         return;
     }
-    if (wanted == 7) { // B (the sword): A simply acts as B, nothing to take out
-        sAppliedSlot = wanted;
-        return;
-    }
-    const s32 buttonIndex = wanted + 1; // slots 0-6 are C-left, C-down, C-right, D-pad up/down/left/right
+    const s32 buttonIndex = SlotToButtonIndex(wanted);
     const s32 item = Player_GetItemOnButton(play, buttonIndex);
     if (item < ITEM_NONE_FE && IsTakeOutItem(item)) {
         player->heldItemButton = (s8)buttonIndex;
