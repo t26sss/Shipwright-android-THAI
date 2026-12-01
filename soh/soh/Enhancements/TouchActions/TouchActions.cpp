@@ -189,7 +189,8 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
 
     if (ItemSelectEnabled()) {
         const int slot = sSelectedItem.load();
-        if (slot >= 0 && slot <= 7) {
+        // Slot 7 (the sword) only draws it: A stays A (roll), it must not become B (attack)
+        if (slot >= 0 && slot <= 6) {
             static const u16 cButtons[8] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
                                              BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT, BTN_B };
             OSContPad* pads[] = { &input->cur, &input->prev, &input->press, &input->rel };
