@@ -484,4 +484,15 @@ app:layout_constraintEnd_toEndOf="parent" />
         android:visibility="gone"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
+
+    <!-- Transparent tap area over the minimap (tap = hide / show it, like L). Moved and sized in code. -->
+    <Button
+        android:id="@+id/buttonMinimapTap"
+        android:layout_width="96dp"
+        android:layout_height="85dp"
+        android:background="@android:color/transparent"
+        android:stateListAnimator="@null"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"/>
 </androidx.constraintlayout.widget.ConstraintLayout>

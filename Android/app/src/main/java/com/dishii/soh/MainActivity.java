@@ -913,6 +913,9 @@ public class MainActivity extends SDLActivity{
     // Finger-drag camera: how far the finger moved since the last event (see TouchActions.cpp).
     public native void nativeAddCameraDelta(float dx, float dy);
     public native boolean nativeIsGamePaused();
+    // Tap the minimap to hide / show it (see TouchActions.cpp): {active, left, top, width, height} as screen fractions.
+    public native float[] nativeGetMinimapRect();
+    public native void nativeMinimapTap();
     public native boolean nativeIsMenuTouchMode();
     public native boolean nativeIsPauseTapMode();
     public native void nativeTouchMenuTap(float nx, float ny, float aspect);
@@ -966,6 +969,8 @@ public class MainActivity extends SDLActivity{
     private float lastTapX, lastTapY;
     // Tap targets over the HUD's item icons: 0-2 = C-left/down/right, 3-6 = D-pad up/down/left/right, 7 = B (sword).
     private final Button[] itemSlots = new Button[8];
+    // Transparent tap area over the minimap; it follows wherever the game draws the minimap.
+    private Button buttonMinimapTap;
     private int selectedItemSlot = -1;
     private volatile boolean itemSelectActive = false;
     private final Handler staminaHandler = new Handler(Looper.getMainLooper());
@@ -1098,6 +1103,10 @@ public class MainActivity extends SDLActivity{
         itemSlots[5] = overlayView.findViewById(R.id.buttonItemDpadLeft);
         itemSlots[6] = overlayView.findViewById(R.id.buttonItemDpadRight);
         itemSlots[7] = overlayView.findViewById(R.id.buttonItemB);
+        buttonMinimapTap = overlayView.findViewById(R.id.buttonMinimapTap);
+        if (buttonMinimapTap != null) {
+            buttonMinimapTap.setOnClickListener(v -> nativeMinimapTap());
+        }
 
         buttonToggle = overlayView.findViewById(R.id.buttonToggle);
 
@@ -2292,6 +2301,7 @@ public class MainActivity extends SDLActivity{
                     }
                 }
                 syncItemSlotsWithSetting();
+                updateMinimapTapArea();
                 staminaHandler.postDelayed(this, 200);
             }
         });
@@ -2376,6 +2386,42 @@ public class MainActivity extends SDLActivity{
             }
             b.setBackground(ring);
         }
+    }
+
+    // Puts the minimap tap area exactly over the minimap (wherever the player moved it), or hides it when there is
+    // no minimap to tap (menus, pause, scenes without one, editing the layout).
+    private void updateMinimapTapArea() {
+        if (buttonMinimapTap == null || overlayView == null) return;
+        float[] r = null;
+        if (!touchEditMode && !ocarinaEditMode && !ocarinaDpadActive && overlayView.getWidth() > 0) {
+            try {
+                r = nativeGetMinimapRect();
+            } catch (Throwable ignored) {
+            }
+        }
+        if (r == null || r.length < 5 || r[0] < 0.5f || r[3] <= 0f || r[4] <= 0f) {
+            if (buttonMinimapTap.getVisibility() != View.GONE) buttonMinimapTap.setVisibility(View.GONE);
+            return;
+        }
+        float w = overlayView.getWidth();
+        float h = overlayView.getHeight();
+        int left = Math.round(r[1] * w);
+        int top = Math.round(r[2] * h);
+        int bw = Math.max(dpToPixels(24), Math.round(r[3] * w));
+        int bh = Math.max(dpToPixels(24), Math.round(r[4] * h));
+        android.view.ViewGroup.LayoutParams raw = buttonMinimapTap.getLayoutParams();
+        if (raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                    (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) raw;
+            if (lp.leftMargin != left || lp.topMargin != top || lp.width != bw || lp.height != bh) {
+                lp.leftMargin = left;
+                lp.topMargin = top;
+                lp.width = bw;
+                lp.height = bh;
+                buttonMinimapTap.setLayoutParams(lp);
+            }
+        }
+        if (buttonMinimapTap.getVisibility() != View.VISIBLE) buttonMinimapTap.setVisibility(View.VISIBLE);
     }
 
     // Slots only exist while the "Tap item icons" option is on (or while editing the layout).

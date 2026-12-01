@@ -19,6 +19,9 @@ extern "C" {
 #include "sfx.h"
 extern PlayState* gPlayState;
 
+float OTRGetDimensionFromLeftEdge(float v);
+float OTRGetDimensionFromRightEdge(float v);
+
 void Player_Action_80842180(Player* player, PlayState* play); // untargeted walking/running
 void Player_PlayVoiceSfx(Player* player, u16 sfxId);
 bool AudioOcarina_IsInputEnabled(void);
@@ -202,6 +205,50 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tap the minimap to hide / show it (the same as pressing L). The game reports where the minimap is drawn
+// (it follows the Minimap Position cosmetics), as fractions of the screen, and the Java UI puts a
+// transparent tap area there.
+// ---------------------------------------------------------------------------------------------
+static std::atomic<float> sMapFracX{ 0.0f };
+static std::atomic<float> sMapFracY{ 0.0f };
+static std::atomic<float> sMapFracW{ 0.0f };
+static std::atomic<float> sMapFracH{ 0.0f };
+static std::atomic<bool> sMapHaveRect{ false };
+static std::atomic<uint32_t> sMapShownTime{ 0 };
+static std::atomic<bool> sMapTapPending{ false };
+static std::atomic<uint32_t> sMapTapTime{ 0 };
+static constexpr uint32_t MAP_SHOWN_MAX_MS = 400; // the minimap code runs every frame while it is on screen
+static constexpr uint32_t MAP_TAP_MAX_MS = 500;
+
+// Called by the minimap code with the rectangle it draws, in game (320x240-based) units.
+extern "C" void TouchActions_SetMinimapRect(float x, float y, float w, float h) {
+    const float left = OTRGetDimensionFromLeftEdge(0.0f);
+    const float width = OTRGetDimensionFromRightEdge(320.0f) - left;
+    if (width <= 0.0f) {
+        return;
+    }
+    sMapFracX.store((x - left) / width);
+    sMapFracY.store(y / 240.0f);
+    sMapFracW.store(w / width);
+    sMapFracH.store(h / 240.0f);
+    sMapHaveRect.store(true);
+}
+
+// Called every frame by the minimap code while this scene has a minimap that is allowed to show,
+// whether it is currently hidden by L or not (so a tap can bring it back).
+extern "C" void TouchActions_MinimapShown(void) {
+    sMapShownTime.store(SDL_GetTicks());
+}
+
+// True once per tap on the minimap (a stale tap is dropped).
+extern "C" int TouchActions_ConsumeMinimapTap(void) {
+    if (!sMapTapPending.exchange(false)) {
+        return 0;
+    }
+    return uint32_t(SDL_GetTicks() - sMapTapTime.load()) <= MAP_TAP_MAX_MS ? 1 : 0;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -410,6 +457,25 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeRecente
         sNoBarsFrames.store(RECENTER_FRAMES + 4);
         sMoveHoldFrames.store(RECENTER_FRAMES + MOVE_HOLD_FRAMES);
     }
+}
+
+// {1 or 0 (minimap can be tapped now), left, top, width, height} as fractions of the screen.
+extern "C" JNIEXPORT jfloatArray JNICALL Java_com_dishii_soh_MainActivity_nativeGetMinimapRect(JNIEnv* env, jobject) {
+    const bool active = ContextReady() && sMapHaveRect.load() &&
+                        uint32_t(SDL_GetTicks() - sMapShownTime.load()) <= MAP_SHOWN_MAX_MS &&
+                        gPlayState != nullptr && gPlayState->pauseCtx.state == 0;
+    jfloat values[5] = { active ? 1.0f : 0.0f, sMapFracX.load(), sMapFracY.load(), sMapFracW.load(),
+                         sMapFracH.load() };
+    jfloatArray result = env->NewFloatArray(5);
+    if (result != nullptr) {
+        env->SetFloatArrayRegion(result, 0, 5, values);
+    }
+    return result;
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeMinimapTap(JNIEnv*, jobject) {
+    sMapTapTime.store(SDL_GetTicks());
+    sMapTapPending.store(true);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchCUp(JNIEnv*, jobject, jboolean down) {

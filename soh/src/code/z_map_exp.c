@@ -12,6 +12,11 @@
 #include "soh/Enhancements/savestate_serialize.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
+// Android touch: tap the minimap to hide / show it (see TouchActions.cpp)
+void TouchActions_SetMinimapRect(float x, float y, float w, float h);
+void TouchActions_MinimapShown(void);
+int TouchActions_ConsumeMinimapTap(void);
+
 MapData* gMapData;
 
 static s16 sPlayerInitialPosX = 0;
@@ -818,6 +823,10 @@ void Minimap_Draw(PlayState* play) {
             case SCENE_SHADOW_TEMPLE:
             case SCENE_BOTTOM_OF_THE_WELL:
             case SCENE_ICE_CAVERN:
+                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN &&
+                    CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
+                    TouchActions_MinimapShown();
+                }
                 if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN) {
                     Gfx_SetupDL_39Overlay(play->state.gfxCtx);
                     gDPSetCombineLERP(OVERLAY_DISP++, 1, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, 1, 0, PRIMITIVE, 0,
@@ -857,6 +866,8 @@ void Minimap_Draw(PlayState* play) {
                             }
                         }
 
+                        TouchActions_SetMinimapRect(dgnMiniMapX, dgnMiniMapY, 96, 85);
+
                         s32 sValue = 0;
                         if (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0)) {
                             // Flip the minimap on the x-axis (s-axis) by setting s to the textures mirror boundary
@@ -875,8 +886,8 @@ void Minimap_Draw(PlayState* play) {
                     }
                 }
 
-                if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) && !Play_InCsMode(play) &&
-                    enableMapToggle) {
+                if ((CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) || TouchActions_ConsumeMinimapTap()) &&
+                    !Play_InCsMode(play) && enableMapToggle) {
                     osSyncPrintf("Game_play_demo_mode_check=%d\n", Play_InCsMode(play));
                     // clang-format off
                     if (!R_MINIMAP_DISABLED) { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4,
@@ -908,6 +919,9 @@ void Minimap_Draw(PlayState* play) {
             case SCENE_GORON_CITY:
             case SCENE_LON_LON_RANCH:
             case SCENE_OUTSIDE_GANONS_CASTLE:
+                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) { // Not Hidden
+                    TouchActions_MinimapShown();
+                }
                 if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) { // Not Hidden
                     Gfx_SetupDL_39Overlay(play->state.gfxCtx);
 
@@ -944,6 +958,9 @@ void Minimap_Draw(PlayState* play) {
                             oWMiniMapX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
                         }
                     }
+
+                    TouchActions_SetMinimapRect(oWMiniMapX, oWMiniMapY, gMapData->owMinimapWidth[mapIndex],
+                                                gMapData->owMinimapHeight[mapIndex]);
 
                     s32 sValue = 0;
                     if (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0)) {
@@ -1068,8 +1085,8 @@ void Minimap_Draw(PlayState* play) {
                     Minimap_DrawCompassIcons(play); // Draw icons for the player spawn and current position
                 }
 
-                if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) && !Play_InCsMode(play) &&
-                    enableMapToggle) {
+                if ((CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) || TouchActions_ConsumeMinimapTap()) &&
+                    !Play_InCsMode(play) && enableMapToggle) {
                     // clang-format off
                     if (!R_MINIMAP_DISABLED) { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4,
                                                                       &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
