@@ -1084,6 +1084,12 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
 
     if (GameInteractor_Should(VB_APPLY_TUNIC_COLOR, true, data, color)) {
         gDPSetEnvColor(POLY_OPA_DISP++, color->r, color->g, color->b, 0);
+#ifdef __ANDROID__
+        sTouchTunicEnv = *color;
+        sTouchTunicEnvValid = true;
+    } else {
+        sTouchTunicEnvValid = false;
+#endif
     }
 
     // If we have a custom link model, always use the most detailed LOD
@@ -1790,9 +1796,13 @@ Vec3f sLeftRightFootLimbModelFootPos[] = {
 s32 Player_TouchShowHeldNut(Player* this);
 // Where and how big the held Deku nut is drawn, in the right hand's own coordinates (tune these if it floats / is tiny)
 #define TOUCH_NUT_POS_X 400.0f
-#define TOUCH_NUT_POS_Y 800.0f
+#define TOUCH_NUT_POS_Y 300.0f
 #define TOUCH_NUT_POS_Z 0.0f
-#define TOUCH_NUT_SCALE 3.0f
+#define TOUCH_NUT_SCALE 6.0f
+// The nut's display list changes the env colour, which Link's tunic uses (the torso is drawn after the hand),
+// so the tunic colour set in Player_DrawImpl is remembered here and put back after drawing the nut.
+static Color_RGB8 sTouchTunicEnv;
+static s32 sTouchTunicEnvValid = false;
 #endif
 
 void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
@@ -1894,6 +1904,11 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
             Matrix_Scale(TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, MTXMODE_APPLY);
             GetItem_Draw(play, GID_NUTS);
             Matrix_Pop();
+            if (sTouchTunicEnvValid) {
+                OPEN_DISPS(play->state.gfxCtx);
+                gDPSetEnvColor(POLY_OPA_DISP++, sTouchTunicEnv.r, sTouchTunicEnv.g, sTouchTunicEnv.b, 0);
+                CLOSE_DISPS(play->state.gfxCtx);
+            }
         }
 #endif
 
