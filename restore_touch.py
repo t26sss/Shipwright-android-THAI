@@ -87,3 +87,28 @@ if a>=0:
         open(F,'wb').write(raw.encode('utf-8')); print('ok  แก้ปุ่มยืนยันลบ/คัดลอกแล้ว')
     else: print('ข้าม: หาจุดแก้ confirm ไม่เจอ (อาจแก้แล้ว)')
 else: print('ข้าม: หาจุดแก้ confirm ไม่เจอ')
+
+# ---- หน้า PRESS START: ตัวรับปุ่ม Start อยู่ใน En_Mag (โลโก้ Zelda) ----
+M='soh/src/overlays/actors/ovl_En_Mag/z_en_mag.c'
+m=open(M,'rb').read().decode('utf-8'); nl='\r\n' if '\r\n' in m else '\n'
+m=m.replace('\r\n','\n')
+if 'TouchMenu_ConsumeTap' in m:
+    print('ข้าม: En_Mag มีตัวรับแตะแล้ว')
+else:
+    a='#include <string.h>\n'
+    b='    if (gSaveContext.fileNum != 0xFEDC) {\n        if (this->globalState < MAG_STATE_DISPLAY) {'
+    if m.count(a)!=1 or m.count(b)!=1:
+        print('!! หาจุดแก้ En_Mag ไม่เจอ')
+    else:
+        m=m.replace(a,a+'#include "soh/Enhancements/TouchMenu/TouchMenu.h"\n')
+        m=m.replace(b,'''    // THAI: tap the screen on the PRESS START title to press Start.
+    {
+        float touchHx, touchHy;
+        TouchMenu_MarkActive();
+        if (TouchMenu_ConsumeTap(&touchHx, &touchHy)) {
+            play->state.input[0].press.button |= BTN_START;
+        }
+    }
+
+'''+b)
+        open(M,'wb').write(m.replace('\n',nl).encode('utf-8')); print('ok  เพิ่มแตะหน้า PRESS START (En_Mag)')
