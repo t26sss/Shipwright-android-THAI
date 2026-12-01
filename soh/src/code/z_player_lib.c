@@ -1021,6 +1021,13 @@ Color_RGB8 sTunicColors[] = {
     { 0, 60, 100 },
 };
 
+#ifdef __ANDROID__
+// The held Deku nut's display list changes the env colour, which Link's tunic uses (the torso is drawn after the
+// hand), so the tunic colour set when Link is drawn is remembered here and put back after drawing the nut.
+static Color_RGB8 sTouchTunicEnv;
+static s32 sTouchTunicEnvValid = false;
+#endif
+
 Color_RGB8 sGauntletColors[] = {
     { 255, 255, 255 },
     { 254, 207, 15 },
@@ -1799,10 +1806,6 @@ s32 Player_TouchShowHeldNut(Player* this);
 #define TOUCH_NUT_POS_Y 300.0f
 #define TOUCH_NUT_POS_Z 0.0f
 #define TOUCH_NUT_SCALE 6.0f
-// The nut's display list changes the env colour, which Link's tunic uses (the torso is drawn after the hand),
-// so the tunic colour set in Player_DrawImpl is remembered here and put back after drawing the nut.
-static Color_RGB8 sTouchTunicEnv;
-static s32 sTouchTunicEnvValid = false;
 #endif
 
 void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
