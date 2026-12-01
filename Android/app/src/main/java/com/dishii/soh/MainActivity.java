@@ -81,6 +81,8 @@ public class MainActivity extends SDLActivity{
     private static final String PREF_TOUCH_CONTROLS_HIDDEN = "controlsVisible";
     private static final String PREF_TOUCH_FACE_BUTTON_LAYOUT = "touchFaceButtonLayout";
     private static final String PREF_TOUCH_LEFT_STICK_FLOATING = "touchLeftStickFloating";
+    private static final String PREF_TOUCH_BUTTON_IMAGES = "touchButtonImages";
+    private static final String PREF_TOUCH_BUTTON_OPACITY = "touchButtonOpacity";
     private static final int TOUCH_FACE_BUTTON_LAYOUT_ABXY = 0;
     private static final int TOUCH_FACE_BUTTON_LAYOUT_BAYX = 1;
     private static final int TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE = 2;
@@ -910,6 +912,9 @@ public class MainActivity extends SDLActivity{
     // Finger-drag camera: how far the finger moved since the last event (see TouchActions.cpp).
     public native void nativeAddCameraDelta(float dx, float dy);
     public native boolean nativeIsGamePaused();
+    public native boolean nativeIsMenuTouchMode();
+    public native boolean nativeIsPauseTapMode();
+    public native void nativeTouchMenuTap(float nx, float ny, float aspect);
 
     public void SetFirstPersonAimingActive(boolean active) {
         if (active && !mIsAiming) {
@@ -1115,6 +1120,10 @@ public class MainActivity extends SDLActivity{
         startStaminaPolling();
         applyTouchLeftStickMode();
         applyTouchControlsVisibility();
+        applyTouchButtonStyle();
+        applyTouchButtonOpacity();
+        // Start's size is only known after layout: draw its picture again once it has one.
+        buttonStart.post(this::applyTouchButtonStyle);
 
         // Exclude Back/Start from gesture nav zones (they sit at screen edges in landscape).
         // Must be called on each button in its own local coordinates.
@@ -1586,6 +1595,75 @@ public class MainActivity extends SDLActivity{
         runOnUiThread(() -> applyTouchFaceButtonLayout(normalizedLayout));
     }
 
+    // ---------------- Touch button pictures + opacity ----------------
+
+    private final Map<Button, String> touchButtonOrigText = new HashMap<>();
+    private final Map<View, Float> touchViewOrigAlpha = new HashMap<>();
+
+    private boolean touchButtonImagesOn() {
+        return preferences.getBoolean(PREF_TOUCH_BUTTON_IMAGES, true);
+    }
+
+    public void setTouchButtonImagesFromNative(int on) {
+        preferences.edit().putBoolean(PREF_TOUCH_BUTTON_IMAGES, on != 0).apply();
+        runOnUiThread(this::applyTouchButtonStyle);
+    }
+
+    public void setTouchButtonOpacityFromNative(int percent) {
+        int p = Math.max(10, Math.min(100, percent));
+        preferences.edit().putInt(PREF_TOUCH_BUTTON_OPACITY, p).apply();
+        runOnUiThread(this::applyTouchButtonOpacity);
+    }
+
+    // Swaps the letters on A, B, Jump, Navi, Roll, Run, Start, ZL and ZR for the pictures in
+    // res/drawable-nodpi/btn_img_*.png (or back to the original round buttons with letters).
+    private void applyTouchButtonStyle() {
+        if (overlayView == null) return;
+        boolean images = touchButtonImagesOn();
+        Button[] bs = {buttonA, buttonB, buttonJump, buttonNavi, buttonRoll, buttonRun, buttonStart, buttonZL, buttonZR};
+        int[] img = {R.drawable.btn_img_a, R.drawable.btn_img_b, R.drawable.btn_img_jump, R.drawable.btn_img_navi,
+                R.drawable.btn_img_roll, R.drawable.btn_img_run, R.drawable.btn_img_start, R.drawable.btn_img_zl,
+                R.drawable.btn_img_zr};
+        for (int i = 0; i < bs.length; i++) {
+            Button b = bs[i];
+            if (b == null) continue;
+            if (!touchButtonOrigText.containsKey(b)) touchButtonOrigText.put(b, b.getText().toString());
+            if (images) {
+                android.graphics.drawable.Drawable d = androidx.core.content.ContextCompat.getDrawable(this, img[i]);
+                if (d != null && b == buttonStart) {
+                    // The picture is round but Start is a wide button: draw it as a square in the middle.
+                    int side = Math.min(b.getWidth(), b.getHeight());
+                    int inset = b.getWidth() > side ? (b.getWidth() - side) / 2 : dpToPixels(13);
+                    d = new android.graphics.drawable.InsetDrawable(d, inset, 0, inset, 0);
+                }
+                b.setBackground(d);
+                b.setText("");
+            } else {
+                b.setBackgroundResource(b == buttonStart ? R.drawable.ic_rectangular_button : R.drawable.ic_button);
+                if (b != buttonRun) b.setText(touchButtonOrigText.get(b));
+            }
+        }
+        refreshTriggerLockVisuals(); // ZL / ZR stay yellow while locked
+    }
+
+    // One slider for every touch button (the stick is left alone). 100% = the original look.
+    private void applyTouchButtonOpacity() {
+        if (overlayView == null) return;
+        float op = preferences.getInt(PREF_TOUCH_BUTTON_OPACITY, 100) / 100f;
+        for (MoveGroup g : moveGroups) {
+            if (!g.hideable) continue;
+            for (View v : g.moved) {
+                if (v == null) continue;
+                if (!touchViewOrigAlpha.containsKey(v)) {
+                    Float known = viewBaseAlpha.get(v);
+                    touchViewOrigAlpha.put(v, known != null ? known : v.getAlpha());
+                }
+                viewBaseAlpha.put(v, touchViewOrigAlpha.get(v) * op);
+            }
+        }
+        applyButtonVisibility();
+    }
+
     public void setTouchLeftStickFloatingFromNative(boolean floating) {
         preferences.edit().putBoolean(PREF_TOUCH_LEFT_STICK_FLOATING, floating).apply();
         runOnUiThread(this::applyTouchLeftStickMode);
@@ -1813,12 +1891,12 @@ public class MainActivity extends SDLActivity{
                 if (buttonRun != null && buttonRun.getVisibility() == View.VISIBLE) {
                     int v = nativeGetStamina();
                     if (v < 0) {
-                        buttonRun.setText("Run");
+                        buttonRun.setText(touchButtonImagesOn() ? "" : "Run");
                         if (buttonRun.getBackground() != null) buttonRun.getBackground().clearColorFilter();
                     } else {
                         boolean tired = v >= 1000;
                         int pct = v % 1000;
-                        buttonRun.setText(tired ? "Tired" : "Run\n" + pct + "%");
+                        buttonRun.setText(touchButtonImagesOn() ? "" : (tired ? "Tired" : "Run\n" + pct + "%"));
                         if (buttonRun.getBackground() != null) {
                             if (tired) {
                                 buttonRun.getBackground().setColorFilter(0xAAFF3030, PorterDuff.Mode.SRC_ATOP);
@@ -2191,6 +2269,56 @@ public class MainActivity extends SDLActivity{
         });
     }
 
+
+    // THAI: while a game menu that understands taps is on screen (file select, name entry), a quick tap is sent to the
+    // game as a screen position instead of moving the stick or camera. Returns true when the event was consumed.
+    private float menuTapDownX, menuTapDownY;
+    private long menuTapDownTime;
+    private boolean menuTapMoved;
+    // The left stick only starts after the finger has dragged; a plain tap in a menu never moves it.
+    private boolean leftStickEngaged = true;
+
+    private boolean isGameMenuTapActive() {
+        return nativeIsMenuTouchMode() || nativeIsPauseTapMode();
+    }
+
+    private boolean handleGameMenuTap(MotionEvent event) {
+        if (overlayView == null) {
+            return false;
+        }
+        // Taps are forwarded to the game in every menu, but the touch controls keep working (analog stays usable).
+        final boolean consume = false;
+        if (!isGameMenuTapActive()) {
+            return false;
+        }
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                menuTapDownX = event.getRawX();
+                menuTapDownY = event.getRawY();
+                menuTapDownTime = System.currentTimeMillis();
+                menuTapMoved = false;
+                return consume;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.hypot(event.getRawX() - menuTapDownX, event.getRawY() - menuTapDownY) > dpToPixels(24)) {
+                    menuTapMoved = true;
+                }
+                return consume;
+            case MotionEvent.ACTION_UP: {
+                boolean isTap = !menuTapMoved && (System.currentTimeMillis() - menuTapDownTime) < 600;
+                if (isTap && overlayView.getWidth() > 0 && overlayView.getHeight() > 0) {
+                    int[] loc = new int[2];
+                    overlayView.getLocationOnScreen(loc);
+                    float w = overlayView.getWidth();
+                    float h = overlayView.getHeight();
+                    nativeTouchMenuTap((event.getRawX() - loc[0]) / w, (event.getRawY() - loc[1]) / h, w / h);
+                }
+                return consume;
+            }
+            default:
+                return consume;
+        }
+    }
+
     boolean TouchAreaEnabled = true;
 
     void DisableTouchArea(){
@@ -2242,6 +2370,9 @@ public class MainActivity extends SDLActivity{
             if (!TouchAreaEnabled || touchEditMode) {
                 return false;
             }
+            if (handleGameMenuTap(event)) {
+                return true;
+            }
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                 case MotionEvent.ACTION_POINTER_DOWN: {
@@ -2251,10 +2382,23 @@ public class MainActivity extends SDLActivity{
                             && leftStickPointerId != MotionEvent.INVALID_POINTER_ID) {
                         return true;
                     }
-                    leftStickPointerId = event.getPointerId(actionIndex);
                     float downX = event.getX(actionIndex);
                     float downY = event.getY(actionIndex);
                     boolean floating = preferences.getBoolean(PREF_TOUCH_LEFT_STICK_FLOATING, true);
+                    if (!floating) {
+                        // Fixed stick: only start when the finger lands on the stick itself (ring + small margin)
+                        float ringCx = leftJoystick.getX() + leftJoystick.getWidth() / 2.0f;
+                        float ringCy = leftJoystick.getY() + leftJoystick.getHeight() / 2.0f;
+                        float hitRadius = leftJoystick.getWidth() / 2.0f * getStickScale() + dpToPixels(12);
+                        float dx = downX - ringCx;
+                        float dy = downY - ringCy;
+                        if (dx * dx + dy * dy > hitRadius * hitRadius) {
+                            // Not on the stick: do not start it, but keep receiving this touch so that taps on game
+                            // menus (handleGameMenuTap, which needs the finger-up event) still work.
+                            return true;
+                        }
+                    }
+                    leftStickPointerId = event.getPointerId(actionIndex);
                     if (floating) {
                         leftStickStartX = downX;
                         leftStickStartY = downY;
@@ -2265,13 +2409,22 @@ public class MainActivity extends SDLActivity{
                         leftStickStartY = leftJoystick.getY() + leftJoystick.getHeight() / 2.0f;
                     }
                     centerLeftKnob();
-                    leftJoystick.setVisibility(View.VISIBLE);
+                    leftStickEngaged = !isGameMenuTapActive();
+                    leftJoystick.setVisibility(leftStickEngaged ? View.VISIBLE : View.INVISIBLE);
                     return true;
                 }
                 case MotionEvent.ACTION_MOVE: {
                     int idx = event.findPointerIndex(leftStickPointerId);
                     if (idx < 0) {
                         return true;
+                    }
+                    if (!leftStickEngaged) {
+                        if (Math.hypot(event.getX(idx) - leftStickStartX, event.getY(idx) - leftStickStartY)
+                                <= dpToPixels(24)) {
+                            return true;
+                        }
+                        leftStickEngaged = true;
+                        leftJoystick.setVisibility(View.VISIBLE);
                     }
                     final float stickScale = getStickScale();
                     final float maxRadius = dpToPixels(51) * stickScale;
@@ -2283,10 +2436,14 @@ public class MainActivity extends SDLActivity{
                         deltaX *= scale;
                         deltaY *= scale;
                     }
-                    // The ring may be scaled; the knob lives inside it, so divide by the scale.
-                    leftJoystickKnob.setX(leftJoystick.getWidth() / 2.0f + deltaX / stickScale -
+                    // Knob travel is mapped to the ring: full stick = knob touching the inside of the ring edge.
+                    final float knobTravelX = Math.max(0.0f,
+                            (leftJoystick.getWidth() - leftJoystickKnob.getWidth()) / 2.0f);
+                    final float knobTravelY = Math.max(0.0f,
+                            (leftJoystick.getHeight() - leftJoystickKnob.getHeight()) / 2.0f);
+                    leftJoystickKnob.setX(leftJoystick.getWidth() / 2.0f + deltaX / maxRadius * knobTravelX -
                             leftJoystickKnob.getWidth() / 2.0f);
-                    leftJoystickKnob.setY(leftJoystick.getHeight() / 2.0f + deltaY / stickScale -
+                    leftJoystickKnob.setY(leftJoystick.getHeight() / 2.0f + deltaY / maxRadius * knobTravelY -
                             leftJoystickKnob.getHeight() / 2.0f);
                     setAxis(ControllerButtons.AXIS_LX, (short) (deltaX / maxRadius * Short.MAX_VALUE));
                     setAxis(ControllerButtons.AXIS_LY, (short) (deltaY / maxRadius * Short.MAX_VALUE));
@@ -2337,6 +2494,9 @@ public class MainActivity extends SDLActivity{
             public boolean onTouch(View v, MotionEvent event) {
                 if (!TouchAreaEnabled) {
                     return false;
+                }
+                if (handleGameMenuTap(event)) {
+                    return true;
                 }
 
                 switch (event.getActionMasked()) {

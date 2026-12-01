@@ -3111,7 +3111,7 @@ static void FileChoose_TouchInput(FileChooseContext* this) {
                 sel = FS_BTN_CONFIRM_QUIT;
             }
             if (sel >= 0) {
-                this->confirmButtonIndex = sel;
+                this->buttonIndex = sel;
                 sTouchConfigMode = this->configMode;
                 sTouchMenuMode = this->menuMode;
                 sTouchPressDelay = 2;
