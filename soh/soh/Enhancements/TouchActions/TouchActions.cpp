@@ -113,6 +113,12 @@ static bool IsTakeOutItem(s32 item) {
 // Slot whose item we have taken out because it was selected (-1 = none)
 static int sAppliedSlot = -1;
 
+// In vanilla, once a swap to a new item finishes the game uses it straight away (a slingshot starts aiming).
+// While this counts down after we took an item out by selecting it, that automatic use is skipped so the item
+// is only held; A then aims / fires it.
+static std::atomic<int> sTakeOutFrames{ 0 };
+static constexpr int TAKE_OUT_WINDOW_FRAMES = 40;
+
 // Runs from the player's item handling every update. Selecting an icon takes the item out (like the first
 // press of its C button); selecting nothing puts it away again. Using it is still A (see the remap above).
 extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* play) {
@@ -130,8 +136,11 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
             const s32 previous = Player_GetItemOnButton(play, sAppliedSlot + 1);
             if (previous < ITEM_NONE_FE && Player_ItemIsInUse(player, previous)) {
                 Player_UseItem(play, player, ITEM_NONE);
+                // Forget which button the item was on, so nothing keeps re-using it afterwards
+                player->heldItemButton = 0;
             }
         }
+        sTakeOutFrames.store(0);
         sAppliedSlot = -1;
         return;
     }
@@ -148,6 +157,7 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
     if (item < ITEM_NONE_FE && IsTakeOutItem(item)) {
         player->heldItemButton = (s8)buttonIndex;
         if (!Player_ItemIsInUse(player, item)) {
+            sTakeOutFrames.store(TAKE_OUT_WINDOW_FRAMES);
             Player_UseItem(play, player, item); // takes it out, does not use it
         }
     }
@@ -269,6 +279,10 @@ static void OnPlayerUpdateTouchActions() {
     if (recenter > 0) {
         sRecenterFrames.store(recenter - 1);
     }
+    const int takeOut = sTakeOutFrames.load();
+    if (takeOut > 0) {
+        sTakeOutFrames.store(takeOut - 1);
+    }
     const bool pending = sRollPending.exchange(false);
     sRollThisFrame = pending && uint32_t(SDL_GetTicks() - sRollPendingTime.load()) <= ROLL_PENDING_MAX_MS;
     TickStamina();
@@ -279,8 +293,16 @@ static void RegisterTouchActions() {
     sSprintedThisFrame = false;
     PublishStamina();
 
-    COND_HOOK(OnPlayerUpdate, SeparateRollEnabled() || SprintEnabled() || TouchRecenterEnabled(),
+    COND_HOOK(OnPlayerUpdate,
+              SeparateRollEnabled() || SprintEnabled() || TouchRecenterEnabled() || ItemSelectEnabled(),
               OnPlayerUpdateTouchActions);
+
+    // After an item was taken out by selecting its icon, do not use it automatically (e.g. start aiming).
+    COND_VB_SHOULD(VB_USE_HELD_ITEM_AFTER_CHANGE, CVarGetInteger(CVAR_TOUCH_ITEM_SELECT, 0), {
+        if (ItemSelectEnabled() && sTakeOutFrames.load() > 0) {
+            *should = false;
+        }
+    });
 
     // A no longer rolls: only the touch Roll button does. A keeps its other jobs (put away sword, Navi).
     COND_VB_SHOULD(VB_PLAYER_ROLL_BUTTON_PRESSED, CVarGetInteger(CVAR_SEPARATE_ROLL, 0), {
@@ -320,7 +342,7 @@ static void RegisterTouchActions() {
 }
 
 static RegisterShipInitFunc initFunc(RegisterTouchActions,
-                                     { CVAR_SEPARATE_ROLL, CVAR_TOUCH_SPRINT, CVAR_Z_RECENTERS_CAMERA });
+                                     { CVAR_SEPARATE_ROLL, CVAR_TOUCH_SPRINT, CVAR_Z_RECENTERS_CAMERA, CVAR_TOUCH_ITEM_SELECT });
 
 #ifdef __ANDROID__
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchRoll(JNIEnv*, jobject) {
