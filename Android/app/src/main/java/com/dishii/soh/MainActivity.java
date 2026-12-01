@@ -1132,6 +1132,7 @@ public class MainActivity extends SDLActivity{
 
         setupFloatingJoystick(leftScreenArea);
         setupLookAround(rightScreenArea);
+        makeTouchOnlyButtonsPassSecondFinger(overlayView);
 
         setupToggleButton(buttonToggle,buttonGroup);
         startStaminaPolling();
@@ -2853,6 +2854,23 @@ public class MainActivity extends SDLActivity{
         centerLeftKnob();
         if (preferences.getBoolean(PREF_TOUCH_LEFT_STICK_FLOATING, true)) {
             leftJoystick.setVisibility(View.INVISIBLE);
+        }
+    }
+
+    // A Button that only has a touch listener is still "clickable", and View.onTouchEvent() answers true for any
+    // event it does not know. When a second finger lands outside every button (for example the stick area) while a
+    // button such as A or B is held, Android hands that finger to the held button, which swallowed it, so the
+    // stick never started. Making these buttons non-clickable lets the second finger fall through to the stick
+    // area. Buttons that really use onClick (item slots, Z Hold, the minimap tap area) are left alone.
+    private void makeTouchOnlyButtonsPassSecondFinger(View view) {
+        if (view instanceof Button && !view.hasOnClickListeners()) {
+            view.setClickable(false);
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                makeTouchOnlyButtonsPassSecondFinger(group.getChildAt(i));
+            }
         }
     }
 
