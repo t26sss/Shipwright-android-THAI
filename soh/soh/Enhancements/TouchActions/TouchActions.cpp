@@ -371,9 +371,9 @@ static std::atomic<int> sRecenterFrames{ 0 };
 // back to its normal mode one update late.
 static std::atomic<int> sNoBarsFrames{ 0 };
 // After a double-tap re-centre the stick keeps moving Link the way he faces for this many updates (20 per
-// second) before it follows the new camera view. Raise it for a longer pause, lower it for a shorter one.
+// second, counted from the double-tap) before it follows the new camera view. Raise it for a longer pause, lower it for a shorter one.
 static std::atomic<int> sMoveHoldFrames{ 0 };
-static constexpr int MOVE_HOLD_FRAMES = 12;
+static constexpr int MOVE_HOLD_FRAMES = 6;
 // About as long as a quick tap on Z plus its short release delay, so the black bars flash as briefly as in vanilla.
 static constexpr int RECENTER_FRAMES = 8;
 static bool sRollThisFrame = false;
@@ -563,7 +563,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeRecente
     if (TouchRecenterEnabled()) {
         sRecenterFrames.store(RECENTER_FRAMES);
         sNoBarsFrames.store(RECENTER_FRAMES + 4);
-        sMoveHoldFrames.store(RECENTER_FRAMES + MOVE_HOLD_FRAMES);
+        sMoveHoldFrames.store(MOVE_HOLD_FRAMES);
     }
 }
 

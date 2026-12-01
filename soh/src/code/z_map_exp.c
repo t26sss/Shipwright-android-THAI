@@ -782,6 +782,28 @@ void Minimap_DrawCompassIcons(PlayState* play) {
     }
 }
 
+// Android touch: where the minimap sits (or would sit) on screen, so it can be tapped to show it again even
+// when it is hidden and therefore not drawn (Minimal UI starts every scene with it hidden).
+static void Minimap_UpdateTouchRect(s16 baseX, s16 baseY, s16 w, s16 h, s16 xMargin, s16 yMargin) {
+    s32 posType = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0);
+    s16 x = OTRGetRectDimensionFromRightEdge(baseX + xMargin);
+    s16 y = baseY + yMargin;
+    if (posType != ORIGINAL_LOCATION) {
+        s32 posX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
+        y = baseY + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) + yMargin;
+        if (posType == ANCHOR_LEFT) {
+            s16 m = (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) ? Left_MM_Margin : xMargin;
+            x = OTRGetDimensionFromLeftEdge(baseX + posX + m);
+        } else if (posType == ANCHOR_RIGHT) {
+            s16 m = (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) ? Right_MM_Margin : xMargin;
+            x = OTRGetDimensionFromRightEdge(baseX + posX + m);
+        } else if (posType == ANCHOR_NONE) {
+            x = posX;
+        }
+    }
+    TouchActions_SetMinimapRect(x, y, w, h);
+}
+
 void Minimap_Draw(PlayState* play) {
     s32 pad[2];
     InterfaceContext* interfaceCtx = &play->interfaceCtx;
@@ -884,6 +906,12 @@ void Minimap_Draw(PlayState* play) {
                         Gfx_SetupDL_39Overlay(play->state.gfxCtx);
                         MapMark_Draw(play);
                     }
+                }
+
+                if (R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN &&
+                    CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
+                    Minimap_UpdateTouchRect(R_DGN_MINIMAP_X, R_DGN_MINIMAP_Y, 96, 85, X_Margins_Minimap,
+                                            Y_Margins_Minimap);
                 }
 
                 if ((CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) || TouchActions_ConsumeMinimapTap()) &&
@@ -1083,6 +1111,11 @@ void Minimap_Draw(PlayState* play) {
                     }
 
                     Minimap_DrawCompassIcons(play); // Draw icons for the player spawn and current position
+                }
+
+                if (R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) {
+                    Minimap_UpdateTouchRect(R_OW_MINIMAP_X, R_OW_MINIMAP_Y, gMapData->owMinimapWidth[mapIndex],
+                                            gMapData->owMinimapHeight[mapIndex], X_Margins_Minimap, Y_Margins_Minimap);
                 }
 
                 if ((CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) || TouchActions_ConsumeMinimapTap()) &&
