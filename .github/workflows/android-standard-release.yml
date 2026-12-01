@@ -35,8 +35,17 @@ jobs:
           git -C libultraship apply ../CMake/patches/libultraship-android-fullscreen.patch
       - name: Install host dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build libzip-dev libpng-dev zlib1g-dev ccache
+          for i in 1 2 3 4 5; do
+            if sudo apt-get update && sudo apt-get -o Acquire::Retries=5 install -y --fix-missing ninja-build libzip-dev libpng-dev zlib1g-dev ccache; then
+              break
+            fi
+            if [ "$i" -eq 5 ]; then
+              echo "apt failed after 5 attempts"
+              exit 1
+            fi
+            echo "apt failed, retry $i in 20s"
+            sleep 20
+          done
           ccache -z
       - name: Restore ccache
         uses: actions/cache/restore@v4
@@ -109,7 +118,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/standard-release.jks"
       - name: ccache stats
         if: always()
-        run: ccache -s
+        run: ccache -s || true
       - name: Save ccache
         if: always()
         uses: actions/cache/save@v4
