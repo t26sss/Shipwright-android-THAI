@@ -45,6 +45,8 @@ extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
 extern void TouchActions_ProcessItemSelection(Player* player, PlayState* play);
 // Item chosen by tapping its icon, taken out WITHOUT being used (ocarina, bottles with contents). See TouchActions.cpp
 static s32 sTouchHoldItemId = -1;
+// Deku nut held after tapping its icon: vanilla has no held nut, so z_player_lib.c draws one in the hand
+s32 Player_TouchShowHeldNut(Player* this);
 void Player_TouchHoldItem(PlayState* play, Player* this, s32 item);
 void Player_DestroyHookshot(Player* this);
 extern bool Ship_Mobile_IsTouchItemButtonPulse(void);
@@ -14371,6 +14373,20 @@ void Player_Action_8084E604(Player* this, PlayState* play) {
 
     Player_DecelerateToZero(this);
 }
+
+#ifdef __ANDROID__
+// True while a Deku nut that was taken out by tapping its icon should be drawn in Link's hand.
+s32 Player_TouchShowHeldNut(Player* this) {
+    if (this->heldItemAction != PLAYER_IA_DEKU_NUT || this->itemAction != PLAYER_IA_DEKU_NUT || AMMO(ITEM_NUT) == 0) {
+        return false;
+    }
+    // While throwing, the nut leaves the hand at frame 3 (see Player_Action_8084E604)
+    if (this->actionFunc == Player_Action_8084E604 && this->skelAnime.curFrame >= 3.0f) {
+        return false;
+    }
+    return true;
+}
+#endif
 
 static AnimSfxEntry D_808549E0[] = {
     { 0, ANIMSFX_DATA(ANIMSFX_TYPE_JUMPING, 87) },

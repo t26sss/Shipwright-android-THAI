@@ -1786,6 +1786,15 @@ Vec3f sLeftRightFootLimbModelFootPos[] = {
     { 200.0f, 200.0f, 0.0f },
 };
 
+#ifdef __ANDROID__
+s32 Player_TouchShowHeldNut(Player* this);
+// Where and how big the held Deku nut is drawn, in the right hand's own coordinates (tune these if it floats / is tiny)
+#define TOUCH_NUT_POS_X 400.0f
+#define TOUCH_NUT_POS_Y 800.0f
+#define TOUCH_NUT_POS_Z 0.0f
+#define TOUCH_NUT_SCALE 3.0f
+#endif
+
 void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
     Player* this = (Player*)thisx;
 
@@ -1877,6 +1886,16 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
         }
     } else if (limbIndex == PLAYER_LIMB_R_HAND) {
         Actor* heldActor = this->heldActor;
+
+#ifdef __ANDROID__
+        if ((this->actor.scale.y >= 0.0f) && Player_TouchShowHeldNut(this)) {
+            Matrix_Push();
+            Matrix_Translate(TOUCH_NUT_POS_X, TOUCH_NUT_POS_Y, TOUCH_NUT_POS_Z, MTXMODE_APPLY);
+            Matrix_Scale(TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, TOUCH_NUT_SCALE, MTXMODE_APPLY);
+            GetItem_Draw(play, GID_NUTS);
+            Matrix_Pop();
+        }
+#endif
 
         if (this->rightHandType == PLAYER_MODELTYPE_RH_FF) {
             Matrix_Get(&this->shieldMf);

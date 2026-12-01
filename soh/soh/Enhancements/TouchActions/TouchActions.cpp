@@ -127,6 +127,7 @@ static bool IsTakeOutItem(s32 item) {
 // without "using" them. Player_TouchHoldItem does that; A then uses them as usual.
 static bool IsHoldOnlyItem(s32 item) {
     switch (item) {
+        case ITEM_NUT: // no model in vanilla: z_player_lib.c draws one in the hand while it is held
         case ITEM_OCARINA_FAIRY:
         case ITEM_OCARINA_TIME:
         case ITEM_POTION_RED:
