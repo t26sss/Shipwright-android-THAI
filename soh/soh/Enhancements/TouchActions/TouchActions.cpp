@@ -21,6 +21,7 @@ extern PlayState* gPlayState;
 
 void Player_Action_80842180(Player* player, PlayState* play); // untargeted walking/running
 void Player_PlayVoiceSfx(Player* player, u16 sfxId);
+bool AudioOcarina_IsInputEnabled(void);
 
 // Item helpers from z_player.c
 void Player_UseItem(PlayState* play, Player* player, s32 item);
@@ -382,6 +383,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchCU
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsDpadEquipsEnabled(JNIEnv*, jobject) {
     return (ContextReady() && CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0)) ? JNI_TRUE : JNI_FALSE;
+}
+
+// True while the "Ocarina D-pad mode" setting is on AND the ocarina is ready to be played.
+// The Java UI then swaps the analog stick for the D-pad (D-pad = ocarina notes, see code_800EC960.c).
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsOcarinaDpadMode(JNIEnv*, jobject) {
+    return (ContextReady() && CVarGetInteger(CVAR_SETTING("TouchControls.OcarinaDpad"), 0) &&
+            AudioOcarina_IsInputEnabled())
+               ? JNI_TRUE
+               : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemSelectEnabled(JNIEnv*, jobject) {

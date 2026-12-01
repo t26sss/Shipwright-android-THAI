@@ -400,6 +400,68 @@
         android:visibility="gone"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
+
+    <!-- Ocarina D-pad mode: pitch bend buttons (stick up / down). Only shown while playing the ocarina. -->
+    <Button
+        android:id="@+id/buttonBendUp"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/ic_button"
+        android:stateListAnimator="@null"
+        android:text="▲"
+        android:textColor="#FFFFFFFF"
+        android:textSize="16sp"
+        android:padding="0dp"
+        android:alpha="0.85"
+        android:visibility="invisible"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"/>
+
+    <Button
+        android:id="@+id/buttonBendDown"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/ic_button"
+        android:stateListAnimator="@null"
+        android:text="▼"
+        android:textColor="#FFFFFFFF"
+        android:textSize="16sp"
+        android:padding="0dp"
+        android:alpha="0.85"
+        android:visibility="invisible"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"/>
+
+    <!-- Vibrato buttons (stick left / right) -->
+    <Button
+        android:id="@+id/buttonVibLeft"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/ic_button"
+        android:stateListAnimator="@null"
+        android:text="◀"
+        android:textColor="#FFFFFFFF"
+        android:textSize="16sp"
+        android:padding="0dp"
+        android:alpha="0.85"
+        android:visibility="invisible"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"/>
+
+    <Button
+        android:id="@+id/buttonVibRight"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/ic_button"
+        android:stateListAnimator="@null"
+        android:text="▶"
+        android:textColor="#FFFFFFFF"
+        android:textSize="16sp"
+        android:padding="0dp"
+        android:alpha="0.85"
+        android:visibility="invisible"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"/>
 </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Toggle Button -->

@@ -906,6 +906,7 @@ public class MainActivity extends SDLActivity{
     public native void nativeSetSelectedItem(int slot);
     public native boolean nativeIsItemSelectEnabled();
     public native boolean nativeIsDpadEquipsEnabled();
+    public native boolean nativeIsOcarinaDpadMode();
     public native void nativeTouchCUp(boolean down);
     // Double-tap on the right side: turn the camera behind the player (see TouchActions.cpp)
     public native void nativeRecenterCamera();
@@ -1103,6 +1104,10 @@ public class MainActivity extends SDLActivity{
         // Initialize joysticks and joystick knobs from the inflated layout
         leftJoystick = overlayView.findViewById(R.id.left_joystick);
         leftJoystickKnob = overlayView.findViewById(R.id.left_joystick_knob);
+        buttonBendUp = overlayView.findViewById(R.id.buttonBendUp);
+        buttonBendDown = overlayView.findViewById(R.id.buttonBendDown);
+        buttonVibLeft = overlayView.findViewById(R.id.buttonVibLeft);
+        buttonVibRight = overlayView.findViewById(R.id.buttonVibRight);
 
         FrameLayout leftScreenArea = overlayView.findViewById(R.id.left_screen_area);
         FrameLayout rightScreenArea = overlayView.findViewById(R.id.right_screen_area);
@@ -1118,6 +1123,7 @@ public class MainActivity extends SDLActivity{
 
         setupToggleButton(buttonToggle,buttonGroup);
         startStaminaPolling();
+        startOcarinaDpadPolling();
         applyTouchLeftStickMode();
         applyTouchControlsVisibility();
         applyTouchButtonStyle();
@@ -1150,10 +1156,15 @@ public class MainActivity extends SDLActivity{
         addCUpTouchListener(buttonNavi);
         addZHoldToggleListener(buttonZHold);
         attachItemSlotListeners();
-        setupCButtons(buttonDpadUp, ControllerButtons.BUTTON_DPAD_UP);
-        setupCButtons(buttonDpadDown, ControllerButtons.BUTTON_DPAD_DOWN);
-        setupCButtons(buttonDpadLeft, ControllerButtons.BUTTON_DPAD_LEFT);
-        setupCButtons(buttonDpadRight, ControllerButtons.BUTTON_DPAD_RIGHT);
+        // Order matters: index 0..3 = up, down, left, right (same order as ControllerButtons.BUTTON_DPAD_*).
+        setupDpadButton(buttonDpadUp, 0);
+        setupDpadButton(buttonDpadDown, 1);
+        setupDpadButton(buttonDpadLeft, 2);
+        setupDpadButton(buttonDpadRight, 3);
+        setupBendButton(buttonBendUp, ControllerButtons.AXIS_LY, (short) -Short.MAX_VALUE);   // stick up   = bend up
+        setupBendButton(buttonBendDown, ControllerButtons.AXIS_LY, (short) Short.MAX_VALUE);  // stick down = bend down
+        setupBendButton(buttonVibLeft, ControllerButtons.AXIS_LX, (short) -Short.MAX_VALUE);  // stick left / right = vibrato
+        setupBendButton(buttonVibRight, ControllerButtons.AXIS_LX, (short) Short.MAX_VALUE);
 
         addTouchListener(buttonLB, ControllerButtons.BUTTON_LB);
         addTouchListener(buttonRB, ControllerButtons.BUTTON_RB);
@@ -1192,7 +1203,7 @@ public class MainActivity extends SDLActivity{
     }
 
     private void applyGroupScale(MoveGroup g) {
-        float sc = getGroupScale(g.name);
+        float sc = getGroupScale(g.name) * (g.name.equals("dpad") ? ocarinaDpadScaleBoost : 1.0f);
         // Scale around the centre of the whole group so the d-pad keeps its shape.
         float left = Float.MAX_VALUE, top = Float.MAX_VALUE;
         float right = -Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
@@ -1297,6 +1308,12 @@ public class MainActivity extends SDLActivity{
     public void openTouchLayoutEditorFromNative() {
         runOnUiThread(() -> {
             if (overlayView != null && !touchEditMode) enterTouchEditMode();
+        });
+    }
+
+    public void openOcarinaLayoutEditorFromNative() {
+        runOnUiThread(() -> {
+            if (overlayView != null && !touchEditMode) enterOcarinaEditMode();
         });
     }
 
@@ -1431,9 +1448,14 @@ public class MainActivity extends SDLActivity{
     }
 
     private void showTouchLayoutDialog() {
+        if (ocarinaEditMode) {
+            showOcarinaLayoutDialog();
+            return;
+        }
         String[] items = touchEditMode
                 ? new String[]{"บันทึกและออกจากโหมดแก้ไข", "ปรับขนาดปุ่ม", "แสดง / ซ่อนปุ่ม", "รีเซ็ตทั้งหมด (ตำแหน่ง ขนาด การแสดง)"}
-                : new String[]{"แก้ไขตำแหน่งปุ่ม (ลากปุ่มเพื่อย้าย)", "ปรับขนาดปุ่ม", "แสดง / ซ่อนปุ่ม", "รีเซ็ตทั้งหมด (ตำแหน่ง ขนาด การแสดง)"};
+                : new String[]{"แก้ไขตำแหน่งปุ่ม (ลากปุ่มเพื่อย้าย)", "ปรับขนาดปุ่ม", "แสดง / ซ่อนปุ่ม", "รีเซ็ตทั้งหมด (ตำแหน่ง ขนาด การแสดง)",
+                        "แก้ไขตำแหน่งปุ่มโอคาริน่า (แยกต่างหาก)"};
         new AlertDialog.Builder(this)
                 .setTitle("ปุ่มควบคุมบนหน้าจอ")
                 .setItems(items, (d, which) -> {
@@ -1443,8 +1465,10 @@ public class MainActivity extends SDLActivity{
                         showScaleGroupPicker();
                     } else if (which == 2) {
                         showButtonVisibilityDialog();
-                    } else {
+                    } else if (which == 3) {
                         resetButtonPositions();
+                    } else {
+                        enterOcarinaEditMode();
                     }
                 })
                 .setNegativeButton("ยกเลิก", null)
@@ -1688,7 +1712,8 @@ public class MainActivity extends SDLActivity{
             leftJoystickKnob.setX(leftJoystick.getWidth() / 2.0f - leftJoystickKnob.getWidth() / 2.0f);
             leftJoystickKnob.setY(leftJoystick.getHeight() / 2.0f - leftJoystickKnob.getHeight() / 2.0f);
         }
-        leftJoystick.setVisibility(floating && !touchEditMode ? View.INVISIBLE : View.VISIBLE);
+        // Ocarina D-pad mode keeps the stick hidden (the D-pad stands in for it).
+        leftJoystick.setVisibility((floating || ocarinaDpadActive) && !touchEditMode ? View.INVISIBLE : View.VISIBLE);
     }
 
     // The face buttons used to sit inside a small 132dp box, which clipped them (and blocked touches) as soon
@@ -1814,7 +1839,7 @@ public class MainActivity extends SDLActivity{
         button.setOnClickListener(v -> {
             if (touchEditMode) {
                 // A single tap on the eye button saves and leaves the layout editor.
-                exitTouchEditMode();
+                if (ocarinaEditMode) exitOcarinaEditMode(); else exitTouchEditMode();
                 Toast.makeText(this, "บันทึกตำแหน่งปุ่มแล้ว", Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -1880,6 +1905,344 @@ public class MainActivity extends SDLActivity{
             }
             return false;
         });
+    }
+
+    // ---------------- Ocarina D-pad mode ----------------
+    // While the ocarina can be played (and the setting is on) the analog stick is hidden and the D-pad is shown in
+    // its place, bigger. The game itself turns D-pad presses into ocarina notes (code_800EC960.c).
+    private boolean ocarinaDpadActive = false;
+    private boolean ocarinaEditMode = false;
+    private float ocarinaDpadScaleBoost = 1.0f;
+    private Button buttonBendUp, buttonBendDown, buttonVibLeft, buttonVibRight;
+    private final Handler ocarinaHandler = new Handler(Looper.getMainLooper());
+    // Buttons that have their own place in the ocarina layout (separate from the normal layout).
+    private static final String[] OCARINA_GROUPS = {"dpad", "a", "b", "lb", "bendUp", "bendDown", "vibLeft", "vibRight"};
+    // Normal buttons that stay on screen in the ocarina layout (everything else is hidden while it is used).
+    private static final String[] OCARINA_KEEP_GROUPS = {"dpad", "a", "b", "lb", "start", "back"};
+
+    private MoveGroup findMoveGroup(String name) {
+        for (MoveGroup g : moveGroups) {
+            if (g.name.equals(name)) return g;
+        }
+        return null;
+    }
+
+    private void startOcarinaDpadPolling() {
+        ocarinaHandler.removeCallbacksAndMessages(null);
+        ocarinaHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    boolean controlsShown = overlayView != null
+                            && !preferences.getBoolean(PREF_TOUCH_CONTROLS_DISABLED, false)
+                            && !preferences.getBoolean(PREF_TOUCH_CONTROLS_HIDDEN, false);
+                    boolean want = controlsShown && !touchEditMode && nativeIsOcarinaDpadMode();
+                    if (want != ocarinaDpadActive) {
+                        setOcarinaDpadMode(want);
+                    }
+                } catch (Throwable ignored) {
+                    // Native side not ready yet; try again on the next tick.
+                }
+                ocarinaHandler.postDelayed(this, 50);
+            }
+        });
+    }
+
+    private boolean ocarinaLayoutReady() {
+        return findMoveGroup("dpad") != null && leftJoystick != null && leftJoystick.getWidth() != 0
+                && buttonBendUp != null && buttonBendUp.getWidth() != 0 && buttonVibLeft != null && buttonVibRight != null && !Float.isNaN(leftStickFixedX);
+    }
+
+    private void setOcarinaDpadMode(boolean on) {
+        if (!ocarinaLayoutReady()) {
+            return; // layout not ready; the poll tries again
+        }
+        ocarinaDpadActive = on;
+        if (on) {
+            // Release / hide the stick so it cannot keep walking Link.
+            resetLeftStick();
+            leftJoystick.setVisibility(View.INVISIBLE);
+            applyOcarinaLayout(true);
+        } else {
+            applyOcarinaLayout(false);
+            applyTouchLeftStickMode(); // stick back (fixed ring, or hidden until touched when floating)
+        }
+    }
+
+    private View[] ocarinaViews(String name) {
+        switch (name) {
+            case "dpad": return findMoveGroup("dpad").moved;
+            case "a": return new View[]{buttonA};
+            case "b": return new View[]{buttonB};
+            case "lb": return new View[]{buttonLB};
+            case "bendUp": return new View[]{buttonBendUp};
+            case "bendDown": return new View[]{buttonBendDown};
+            case "vibLeft": return new View[]{buttonVibLeft};
+            default: return new View[]{buttonVibRight};
+        }
+    }
+
+    private float[] screenOrigin() {
+        int[] l = new int[2];
+        overlayView.getLocationOnScreen(l);
+        return new float[]{l[0], l[1]};
+    }
+
+    // Where each ocarina button sits before the player's own offset (ocarinaPos_*) is added.
+    // Right side: the note buttons (D-pad, A) and B. Left side: everything else (bend / vibrato diamond, L).
+    private float[] ocarinaDefaultTranslation(String name) {
+        float stickCy = leftStickFixedY + leftJoystick.getHeight() / 2.0f;
+        float noteCx = overlayView.getWidth() - dpToPixels(105); // centre of the D-pad (layout coordinates)
+        if (name.equals("dpad")) {
+            float left = Float.MAX_VALUE, top = Float.MAX_VALUE, right = -Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+            for (View v : findMoveGroup("dpad").moved) {
+                left = Math.min(left, v.getLeft());
+                top = Math.min(top, v.getTop());
+                right = Math.max(right, v.getRight());
+                bottom = Math.max(bottom, v.getBottom());
+            }
+            return new float[]{noteCx - (left + right) / 2f, stickCy - (top + bottom) / 2f};
+        }
+        float[] o = screenOrigin();
+        float nx = o[0] + noteCx, ny = o[1] + stickCy;                        // right cluster anchor (notes)
+        float lx = o[0] + dpToPixels(95);                                     // left cluster anchor (extras)
+        float ly = o[1] + overlayView.getHeight() - dpToPixels(105);
+        float tx, ty;
+        switch (name) {
+            case "a": tx = nx - dpToPixels(122); ty = ny + dpToPixels(38); break;
+            case "b": tx = nx - dpToPixels(122); ty = ny - dpToPixels(34); break;
+            case "lb": tx = lx; ty = ly - dpToPixels(118); break;
+            case "bendUp": tx = lx; ty = ly - dpToPixels(44); break;
+            case "bendDown": tx = lx; ty = ly + dpToPixels(44); break;
+            case "vibLeft": tx = lx - dpToPixels(38); ty = ly; break;
+            default: tx = lx + dpToPixels(38); ty = ly; break;
+        }
+        View v = ocarinaViews(name)[0];
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        float cx = loc[0] + v.getWidth() * v.getScaleX() / 2f;
+        float cy = loc[1] + v.getHeight() * v.getScaleY() / 2f;
+        return new float[]{v.getTranslationX() + tx - cx, v.getTranslationY() + ty - cy};
+    }
+
+    private void applyOcarinaPositions() {
+        for (String n : OCARINA_GROUPS) {
+            float[] d = ocarinaDefaultTranslation(n);
+            float tx = d[0] + preferences.getFloat("ocarinaPos_" + n + "_x", 0f);
+            float ty = d[1] + preferences.getFloat("ocarinaPos_" + n + "_y", 0f);
+            for (View v : ocarinaViews(n)) {
+                v.setTranslationX(tx);
+                v.setTranslationY(ty);
+            }
+        }
+    }
+
+    // on = the ocarina layout (own positions, bigger D-pad, bend / vibrato buttons); off = back to the normal layout.
+    private void applyOcarinaLayout(boolean on) {
+        MoveGroup g = findMoveGroup("dpad");
+        if (g == null) return;
+        ocarinaDpadScaleBoost = on ? 1.5f : 1.0f;
+        applyGroupScale(g);
+        Button[] extra = {buttonBendUp, buttonBendDown, buttonVibLeft, buttonVibRight};
+        if (on) {
+            applyOcarinaPositions();
+            // Hide the buttons the ocarina does not use.
+            for (MoveGroup m : moveGroups) {
+                if (Arrays.asList(OCARINA_KEEP_GROUPS).contains(m.name)) continue;
+                for (View v : m.moved) {
+                    if (v != null) v.setVisibility(View.INVISIBLE);
+                }
+            }
+            // Notes, B and L are always shown here, even if they were hidden in the layout settings.
+            for (View v : g.moved) v.setVisibility(View.VISIBLE);
+            buttonA.setVisibility(View.VISIBLE);
+            buttonB.setVisibility(View.VISIBLE);
+            buttonLB.setVisibility(View.VISIBLE);
+            for (Button b : extra) b.setVisibility(View.VISIBLE);
+        } else {
+            for (Button b : extra) b.setVisibility(View.INVISIBLE);
+            applySavedButtonPositions(); // normal translations + each button's own show / hide setting
+        }
+    }
+
+    // Bend buttons act as the analog stick's up / down while the ocarina is played.
+    private void setupBendButton(Button button, int axis, short axisValue) {
+        if (button == null) return;
+        button.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    setAxis(axis, axisValue);
+                    setTouchButtonPressed(button, true);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    setAxis(axis, (short) 0);
+                    setTouchButtonPressed(button, false);
+                    return true;
+            }
+            return true;
+        });
+    }
+
+    // ---- D-pad buttons (index 0..3 = up, down, left, right) ----
+    private Button[] dpadButtons() {
+        return new Button[]{buttonDpadUp, buttonDpadDown, buttonDpadLeft, buttonDpadRight};
+    }
+
+    private void pressDpad(int idx, boolean down) {
+        if (idx < 0) return;
+        setButton(ControllerButtons.BUTTON_DPAD_UP + idx, down);
+        nativeMenuNavKey(idx, down);
+        setTouchButtonPressed(dpadButtons()[idx], down);
+    }
+
+    // Which D-pad button is under the finger (nearest one; -1 when the finger is far away from all of them).
+    private int dpadIndexAt(float rawX, float rawY) {
+        Button[] bs = dpadButtons();
+        int best = -1;
+        float bestDist = Float.MAX_VALUE;
+        int[] loc = new int[2];
+        for (int i = 0; i < bs.length; i++) {
+            Button b = bs[i];
+            b.getLocationOnScreen(loc);
+            float w = b.getWidth() * b.getScaleX();
+            float h = b.getHeight() * b.getScaleY();
+            float dx = rawX - (loc[0] + w / 2f);
+            float dy = rawY - (loc[1] + h / 2f);
+            float dist = (float) Math.hypot(dx, dy);
+            if (dist < w * 1.0f && dist < bestDist) {
+                bestDist = dist;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    // Normal: press while touched. Ocarina mode: sliding the finger onto another button switches the note
+    // without lifting (the old note is released first, then the new one is pressed).
+    private void setupDpadButton(Button button, int idx) {
+        button.setOnTouchListener(new View.OnTouchListener() {
+            int cur = -1;
+            @Override
+            public boolean onTouch(View v, MotionEvent ev) {
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        cur = idx;
+                        pressDpad(cur, true);
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        if (ocarinaDpadActive && cur >= 0) {
+                            int n = dpadIndexAt(ev.getRawX(), ev.getRawY());
+                            if (n >= 0 && n != cur) {
+                                pressDpad(cur, false);
+                                cur = n;
+                                pressDpad(cur, true);
+                            }
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        if (cur >= 0) pressDpad(cur, false);
+                        cur = -1;
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    // ---------------- Ocarina layout editor (separate from the normal one) ----------------
+
+    private void enterOcarinaEditMode() {
+        if (overlayView == null || touchEditMode || ocarinaEditMode) return;
+        if (!ocarinaLayoutReady()) {
+            Toast.makeText(this, "หน้าจอยังไม่พร้อม ลองอีกครั้ง", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (ocarinaDpadActive) setOcarinaDpadMode(false);
+        ocarinaEditMode = true;
+        touchEditMode = true;
+        preferences.edit().putBoolean(PREF_TOUCH_CONTROLS_HIDDEN, false).apply();
+        resetLeftStick();
+        applyTouchControlsVisibility();
+        leftJoystick.setVisibility(View.INVISIBLE);
+        applyOcarinaLayout(true);
+
+        for (String n : OCARINA_GROUPS) {
+            final View[] moved = ocarinaViews(n);
+            View.OnTouchListener drag = new View.OnTouchListener() {
+                float downRawX, downRawY, startTx, startTy;
+                @Override
+                public boolean onTouch(View v, MotionEvent ev) {
+                    switch (ev.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            downRawX = ev.getRawX();
+                            downRawY = ev.getRawY();
+                            startTx = moved[0].getTranslationX();
+                            startTy = moved[0].getTranslationY();
+                            return true;
+                        case MotionEvent.ACTION_MOVE: {
+                            float tx = startTx + (ev.getRawX() - downRawX);
+                            float ty = startTy + (ev.getRawY() - downRawY);
+                            for (View m : moved) {
+                                m.setTranslationX(tx);
+                                m.setTranslationY(ty);
+                            }
+                            return true;
+                        }
+                        case MotionEvent.ACTION_UP:
+                        case MotionEvent.ACTION_CANCEL: {
+                            float[] d = ocarinaDefaultTranslation(n);
+                            preferences.edit()
+                                    .putFloat("ocarinaPos_" + n + "_x", moved[0].getTranslationX() - d[0])
+                                    .putFloat("ocarinaPos_" + n + "_y", moved[0].getTranslationY() - d[1])
+                                    .apply();
+                            return true;
+                        }
+                    }
+                    return true;
+                }
+            };
+            if (n.equals("dpad")) {
+                for (View t : findMoveGroup("dpad").targets) t.setOnTouchListener(drag);
+            } else {
+                for (View t : moved) t.setOnTouchListener(drag);
+            }
+        }
+        Toast.makeText(this, "โหมดแก้ไขปุ่มโอคาริน่า: ลากปุ่มเพื่อย้าย • แตะปุ่มรูปตาเพื่อบันทึกและออก",
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void exitOcarinaEditMode() {
+        if (!ocarinaEditMode) return;
+        ocarinaEditMode = false;
+        applyOcarinaLayout(false);
+        exitTouchEditMode(); // restores the other buttons, listeners and the stick
+    }
+
+    private void resetOcarinaLayout() {
+        SharedPreferences.Editor ed = preferences.edit();
+        for (String n : OCARINA_GROUPS) {
+            ed.remove("ocarinaPos_" + n + "_x").remove("ocarinaPos_" + n + "_y");
+        }
+        ed.apply();
+        if (ocarinaEditMode) applyOcarinaPositions();
+        Toast.makeText(this, "รีเซ็ตตำแหน่งปุ่มโอคาริน่าแล้ว", Toast.LENGTH_SHORT).show();
+    }
+
+    private void showOcarinaLayoutDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("ปุ่มโอคาริน่า")
+                .setItems(new String[]{"บันทึกและออกจากโหมดแก้ไข", "รีเซ็ตตำแหน่งปุ่มโอคาริน่า"}, (d, which) -> {
+                    if (which == 0) {
+                        exitOcarinaEditMode();
+                        Toast.makeText(this, "บันทึกตำแหน่งปุ่มแล้ว", Toast.LENGTH_SHORT).show();
+                    } else {
+                        resetOcarinaLayout();
+                    }
+                })
+                .setNegativeButton("ยกเลิก", null)
+                .show();
     }
 
     // Shows the stamina on the Run button: percent while fine, red "Tired" when out of breath.
@@ -1995,6 +2358,12 @@ public class MainActivity extends SDLActivity{
 
     // Slots only exist while the "Tap item icons" option is on (or while editing the layout).
     private void syncItemSlotsWithSetting() {
+        if (ocarinaEditMode || ocarinaDpadActive) {
+            for (Button b : itemSlots) {
+                if (b != null) b.setVisibility(View.GONE);
+            }
+            return;
+        }
         boolean enabled = nativeIsItemSelectEnabled();
         if (!enabled && selectedItemSlot >= 0) {
             selectItemSlot(-1);
@@ -2377,6 +2746,10 @@ public class MainActivity extends SDLActivity{
                 case MotionEvent.ACTION_DOWN:
                 case MotionEvent.ACTION_POINTER_DOWN: {
                     int actionIndex = event.getActionIndex();
+                    // Ocarina D-pad mode: the D-pad replaces the stick, so touching the screen must not start it.
+                    if (ocarinaDpadActive) {
+                        return true;
+                    }
                     // A fresh ACTION_DOWN always restarts the stick (clears any stale pointer).
                     if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN
                             && leftStickPointerId != MotionEvent.INVALID_POINTER_ID) {

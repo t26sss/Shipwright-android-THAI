@@ -1455,7 +1455,9 @@ void AudioOcarina_SetCustomButtonMapping(bool customControls) {
         sOcarinaF4BtnMap = BTN_CDOWN;
         sOcarinaD4BtnMap = BTN_A;
     }
-    if (CVarGetInteger(CVAR_SETTING("CustomOcarina.Dpad"), 0)) {
+    // THAI: touch "Ocarina D-pad mode" makes the D-pad play the notes with no other setup needed
+    if (CVarGetInteger(CVAR_SETTING("CustomOcarina.Dpad"), 0) ||
+        CVarGetInteger(CVAR_SETTING("TouchControls.OcarinaDpad"), 0)) {
         sOcarinaD5BtnMap |= BTN_DUP;
         sOcarinaB4BtnMap |= BTN_DLEFT;
         sOcarinaA4BtnMap |= BTN_DRIGHT;
@@ -1470,6 +1472,11 @@ void AudioOcarina_SetCustomButtonMapping(bool customControls) {
 
     sOcarinaAllowedButtonMask =
         (sOcarinaD5BtnMap | sOcarinaB4BtnMap | sOcarinaA4BtnMap | sOcarinaF4BtnMap | sOcarinaD4BtnMap);
+}
+
+// THAI: lets the Android touch UI know the player is currently able to play notes.
+bool AudioOcarina_IsInputEnabled(void) {
+    return sIsOcarinaInputEnabled;
 }
 
 void AudioOcarina_ReadControllerInput(void) {

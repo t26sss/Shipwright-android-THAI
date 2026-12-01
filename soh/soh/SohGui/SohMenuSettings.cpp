@@ -701,6 +701,20 @@ void SohMenu::AddMenuSettings() {
         .Options(ButtonOptions().Tooltip(
             T("Closes this menu and lets you drag the touch buttons and stick. Long-press the touch toggle "
             "button to save and exit.")));
+    AddWidget(path, T("Edit Ocarina Button Positions"), WIDGET_BUTTON)
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) {
+            // Close the menu first so the on-screen buttons can be dragged.
+            std::shared_ptr<Menu> menu =
+                static_pointer_cast<Menu>(Ship::Context::GetRawInstance()->GetWindow()->GetGui()->GetMenu());
+            if (menu != nullptr && !menu->IsMenuPopped()) {
+                menu->ToggleVisibility();
+            }
+            CallAndroidActivityVoid("openOcarinaLayoutEditorFromNative");
+        })
+        .Options(ButtonOptions().Tooltip(
+            T("Drag the D-pad, the pitch bend / vibrato buttons and A as they appear while playing the Ocarina. This is "
+              "separate from the normal button positions. Tap the eye button to save and exit.")));
     AddWidget(path, T("Adjust Touch Button Size"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) { CallAndroidActivityVoid("openTouchSizeEditorFromNative"); })
@@ -735,6 +749,12 @@ void SohMenu::AddMenuSettings() {
         .Options(CheckboxOptions().Tooltip(
             T("Hold the on-screen Run button to run faster. Stamina drains while sprinting; at zero you get tired "
               "and move slower until it recovers. Disabled during race lockout.")));
+    AddWidget(path, T("Ocarina D-pad Mode"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("TouchControls.OcarinaDpad"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().Tooltip(
+            T("While playing the Ocarina, the analog stick is replaced by a D-pad. Up / Left / Right / Down play the "
+              "notes (C-up / C-left / C-right / C-down) and A plays the low D. Nothing else needs to be set up.")));
     AddWidget(path, T("Disable Touch Controls"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_SETTING("TouchControls.Disabled"))
         .RaceDisable(false)
