@@ -40,6 +40,8 @@ u32 Attention_ActorIsInRange(Actor* actor, f32 arg1);
 #define CVAR_TOUCH_ITEM_SELECT CVAR_ENHANCEMENT("TouchItemSelect")
 #define CVAR_TOUCH_TAP_LOCKON CVAR_ENHANCEMENT("TouchTapLockOn")
 #define CVAR_TOUCH_TAP_LOCKON_RADIUS CVAR_ENHANCEMENT("TouchTapLockOnRadius")
+#define CVAR_TOUCH_TAP_LOCKON_HAPTIC CVAR_ENHANCEMENT("TouchTapLockOnHaptic")
+#define CVAR_TOUCH_TAP_LOCKON_Z_RELEASE CVAR_ENHANCEMENT("TouchTapLockOnZRelease")
 // When ON, Z with no target swings the camera behind the player like vanilla. Default OFF: it does not,
 // and a double-tap on the right side of the screen does that instead.
 #define CVAR_Z_RECENTERS_CAMERA CVAR_ENHANCEMENT("TouchZRecentersCamera")
@@ -291,6 +293,29 @@ static void UpdateHoldSprintAfterRoll(Input* input) {
 // Defined further down, next to the re-centre counters it sets
 static void StartZPressRecenter();
 
+// Actor locked on by a screen tap (game thread only), and the "a tap just locked on" flag the Java side reads to buzz.
+static Actor* sTapLockActor = nullptr;
+static std::atomic<int> sTapLockResult{ 0 };
+
+static bool TapLockZReleaseEnabled() {
+    return TapLockOnEnabled() && CVarGetInteger(CVAR_TOUCH_TAP_LOCKON_Z_RELEASE, 1);
+}
+
+// A Z press while locked on by a tap lets go of the lock (otherwise the game would switch target or start Parallel).
+static bool TryZReleaseTapLock(Input* input) {
+    if (!TapLockZReleaseEnabled() || gPlayState == nullptr || sTapLockActor == nullptr) {
+        return false;
+    }
+    Player* player = GET_PLAYER(gPlayState);
+    if (player == nullptr || player->focusActor != sTapLockActor) {
+        return false;
+    }
+    Player_ReleaseLockOn(player);
+    sTapLockActor = nullptr;
+    input->press.button &= ~BTN_Z;
+    return true;
+}
+
 extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     if (input == nullptr) {
         return;
@@ -299,7 +324,7 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     UpdateHoldSprintAfterRoll(input);
 
     // Pressing Z (ZL) turns the camera behind Link, the same way and at the same speed as the double-tap
-    if (input->press.button & BTN_Z) {
+    if ((input->press.button & BTN_Z) && !TryZReleaseTapLock(input)) {
         StartZPressRecenter();
     }
 
@@ -564,6 +589,7 @@ static bool TryLockOnAt(PlayState* play, float nx, float ny, float aspect) {
     if (best == player->focusActor) {
         if (now - sLastLockTicks >= LOCK_RELEASE_MIN_MS) {
             Player_ReleaseLockOn(player);
+            sTapLockActor = nullptr;
         }
         return true;
     }
@@ -575,10 +601,17 @@ static bool TryLockOnAt(PlayState* play, float nx, float ny, float aspect) {
     player->stateFlags2 &= ~(PLAYER_STATE2_CAN_ACCEPT_TALK_OFFER | PLAYER_STATE2_NAVI_ALERT);
     player->zTargetActiveTimer = 15;
     sLastLockTicks = now;
+    sTapLockActor = best;
+    if (CVarGetInteger(CVAR_TOUCH_TAP_LOCKON_HAPTIC, 1)) {
+        sTapLockResult.store(1);
+    }
     return true;
 }
 
 static void ResolveTapLockOn() {
+    if (sTapLockActor != nullptr && (gPlayState == nullptr || GET_PLAYER(gPlayState)->focusActor != sTapLockActor)) {
+        sTapLockActor = nullptr; // the lock ended or was replaced
+    }
     if (!sLockTapPending.exchange(false)) {
         return;
     }
@@ -737,6 +770,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchLo
     sLockTapAspect.store(aspect > 0.1f ? aspect : 16.0f / 9.0f);
     sLockTapTime.store(SDL_GetTicks());
     sLockTapPending.store(true);
+}
+
+// 1 once after a tap locked on to a target (the Java side buzzes), otherwise 0.
+extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeConsumeLockResult(JNIEnv*, jobject) {
+    return sTapLockResult.exchange(0);
 }
 
 // {1 or 0 (minimap can be tapped now), left, top, width, height} as fractions of the screen.

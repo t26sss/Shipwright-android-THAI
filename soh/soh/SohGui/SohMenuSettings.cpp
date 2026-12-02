@@ -760,6 +760,14 @@ void SohMenu::AddMenuSettings() {
         .Options(IntSliderOptions().Min(5).Max(30).DefaultValue(14).ShowButtons(true).Format("").Tooltip(
             T("How far from your finger a target can be and still be locked on, as a percentage of the screen "
               "height. Higher is easier to hit, but a nearby target may be picked by mistake.")));
+    AddWidget(path, T("Tap Lock-On Vibration"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchTapLockOnHaptic"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(T("A short buzz when a tap locks on to a target.")));
+    AddWidget(path, T("Z Button Releases Tap Lock"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchTapLockOnZRelease"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            T("Pressing Z while locked on by a tap lets go of the lock instead of switching target. Pressing Z "
+              "without a tap lock works as usual.")));
     AddWidget(path, T("Sprint Button (Stamina)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchSprint"))
         .Options(CheckboxOptions().Tooltip(

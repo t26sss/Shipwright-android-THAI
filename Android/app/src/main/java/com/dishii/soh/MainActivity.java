@@ -918,6 +918,7 @@ public class MainActivity extends SDLActivity{
     public native void nativeMinimapTap();
     // Quick tap on the game screen: lock on to the target under the finger (see TouchActions.cpp).
     public native void nativeTouchLockOn(float nx, float ny, float aspect);
+    public native int nativeConsumeLockResult();
     public native boolean nativeIsMenuTouchMode();
     public native boolean nativeIsPauseTapMode();
     public native void nativeTouchMenuTap(float nx, float ny, float aspect);
@@ -2664,6 +2665,33 @@ public class MainActivity extends SDLActivity{
         float w = overlayView.getWidth();
         float h = overlayView.getHeight();
         nativeTouchLockOn((areaLoc[0] + x - overlayLoc[0]) / w, (areaLoc[1] + y - overlayLoc[1]) / h, w / h);
+        pollLockHaptic(8);
+    }
+
+    // Short buzz when a tap locked on to a target (the game decides; the menu has an on/off switch).
+    private void pollLockHaptic(final int triesLeft) {
+        if (overlayView == null) {
+            return;
+        }
+        overlayView.postDelayed(() -> {
+            if (nativeConsumeLockResult() == 1) {
+                vibrateLockOn();
+            } else if (triesLeft > 1) {
+                pollLockHaptic(triesLeft - 1);
+            }
+        }, 40);
+    }
+
+    private void vibrateLockOn() {
+        Vibrator sv = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        if (sv == null || !sv.hasVibrator()) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            sv.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE));
+        } else {
+            sv.vibrate(30);
+        }
     }
 
     // Two quick taps on the right side of the screen turn the camera to the way the player is facing.
