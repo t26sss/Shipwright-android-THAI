@@ -42,6 +42,7 @@ u32 Attention_ActorIsInRange(Actor* actor, f32 arg1);
 #define CVAR_TOUCH_TAP_LOCKON_RADIUS CVAR_ENHANCEMENT("TouchTapLockOnRadius")
 #define CVAR_TOUCH_TAP_LOCKON_HAPTIC CVAR_ENHANCEMENT("TouchTapLockOnHaptic")
 #define CVAR_TOUCH_TAP_LOCKON_Z_RELEASE CVAR_ENHANCEMENT("TouchTapLockOnZRelease")
+#define CVAR_TOUCH_SWIPE_SWITCH CVAR_ENHANCEMENT("TouchSwipeSwitch")
 // When ON, Z with no target swings the camera behind the player like vanilla. Default OFF: it does not,
 // and a double-tap on the right side of the screen does that instead.
 #define CVAR_Z_RECENTERS_CAMERA CVAR_ENHANCEMENT("TouchZRecentersCamera")
@@ -626,8 +627,122 @@ static void ResolveTapLockOn() {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Flick on the screen while locked on: switch to the next target in the direction of the flick.
+// ---------------------------------------------------------------------------------------------
+static std::atomic<bool> sSwitchPending{ false };
+static std::atomic<float> sSwitchDirX{ 0.0f };
+static std::atomic<float> sSwitchDirY{ 0.0f };
+static std::atomic<float> sSwitchAspect{ 16.0f / 9.0f };
+static std::atomic<uint32_t> sSwitchTime{ 0 };
+
+// Where an actor is on the screen: x as a fraction of the width, y as a fraction of the height (0 = top).
+static bool ActorScreenPos(PlayState* play, Actor* actor, float* sx, float* sy) {
+    const float edgeLeft = OTRGetDimensionFromLeftEdge(0.0f);
+    const float edgeWidth = OTRGetDimensionFromRightEdge(320.0f) - edgeLeft;
+    if (edgeWidth < 1.0f) {
+        return false;
+    }
+    Vec3f pos;
+    f32 w;
+    Actor_ProjectPos(play, &actor->focus.pos, &pos, &w);
+    if (pos.z <= 0.0f) {
+        return false; // behind the camera
+    }
+    *sx = (pos.x * w * 160.0f + 160.0f - edgeLeft) / edgeWidth;
+    *sy = (1.0f - pos.y * w) * 0.5f;
+    return true;
+}
+
+// Same state the game sets for a Z press with Switch targeting (see Player_UpdateZTargeting).
+static void LockOnActor(Player* player, Actor* actor) {
+    player->focusActor = actor;
+    player->stateFlags1 |= PLAYER_STATE1_Z_TARGETING;
+    player->stateFlags2 |= PLAYER_STATE2_LOCK_ON_WITH_SWITCH;
+    player->stateFlags2 &= ~(PLAYER_STATE2_CAN_ACCEPT_TALK_OFFER | PLAYER_STATE2_NAVI_ALERT);
+    player->zTargetActiveTimer = 15;
+    sLastLockTicks = SDL_GetTicks();
+    sTapLockActor = actor;
+    if (CVarGetInteger(CVAR_TOUCH_TAP_LOCKON_HAPTIC, 1)) {
+        sTapLockResult.store(1);
+    }
+}
+
+static bool TrySwitchTarget(PlayState* play, float dirX, float dirY, float aspect) {
+    Player* player = GET_PLAYER(play);
+    if (player == nullptr || player->focusActor == nullptr || play->pauseCtx.state != 0 ||
+        play->msgCtx.msgMode != 0 || Player_InCsMode(play) ||
+        (player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_IN_CUTSCENE)) ||
+        (player->stateFlags3 & PLAYER_STATE3_FLYING_WITH_HOOKSHOT)) {
+        return false;
+    }
+    const float len = sqrtf(dirX * dirX + dirY * dirY);
+    float curX, curY;
+    Actor* cur = player->focusActor;
+    if (len < 1.0f || !ActorScreenPos(play, cur, &curX, &curY)) {
+        return false;
+    }
+    dirX /= len;
+    dirY /= len;
+
+    Actor* best = nullptr;
+    float bestScore = 1000.0f;
+    for (int cat = 0; cat < ACTORCAT_MAX; cat++) {
+        for (Actor* actor = play->actorCtx.actorLists[cat].head; actor != nullptr; actor = actor->next) {
+            if (actor->update == nullptr || actor == &player->actor || actor == cur) {
+                continue;
+            }
+            if (!(actor->flags & ACTOR_FLAG_ATTENTION_ENABLED) || (actor->flags & ACTOR_FLAG_LOCK_ON_DISABLED)) {
+                continue;
+            }
+            if (!Attention_ActorIsInRange(actor, actor->xyzDistToPlayerSq)) {
+                continue;
+            }
+            float sx, sy;
+            if (!ActorScreenPos(play, actor, &sx, &sy) || sx < -0.1f || sx > 1.1f || sy < -0.1f || sy > 1.1f) {
+                continue;
+            }
+            const float vx = (sx - curX) * aspect; // in screen heights, so the angle matches the finger's
+            const float vy = sy - curY;
+            const float dist = sqrtf(vx * vx + vy * vy);
+            if (dist < 0.02f) {
+                continue; // practically the same spot
+            }
+            const float cosA = (vx * dirX + vy * dirY) / dist;
+            if (cosA < 0.5f) {
+                continue; // more than 60 degrees away from the flick
+            }
+            float score = dist * (2.0f - cosA); // near and in line with the flick wins
+            if (actor->flags & ACTOR_FLAG_HOSTILE) {
+                score *= LOCK_HOSTILE_BIAS;
+            }
+            if (score < bestScore) {
+                best = actor;
+                bestScore = score;
+            }
+        }
+    }
+    if (best == nullptr) {
+        return false;
+    }
+    LockOnActor(player, best);
+    return true;
+}
+
+static void ResolveSwipeSwitch() {
+    if (!sSwitchPending.exchange(false)) {
+        return;
+    }
+    if (!TapLockOnEnabled() || !CVarGetInteger(CVAR_TOUCH_SWIPE_SWITCH, 1) || gPlayState == nullptr ||
+        uint32_t(SDL_GetTicks() - sSwitchTime.load()) > LOCK_TAP_MAX_MS) {
+        return;
+    }
+    TrySwitchTarget(gPlayState, sSwitchDirX.load(), sSwitchDirY.load(), sSwitchAspect.load());
+}
+
 static void OnPlayerUpdateTouchActions() {
     ResolveTapLockOn();
+    ResolveSwipeSwitch();
     const int recenter = sRecenterFrames.load();
     if (recenter > 0) {
         sRecenterFrames.store(recenter - 1);
@@ -775,6 +890,19 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchLo
 // 1 once after a tap locked on to a target (the Java side buzzes), otherwise 0.
 extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeConsumeLockResult(JNIEnv*, jobject) {
     return sTapLockResult.exchange(0);
+}
+
+// A quick flick; (dx, dy) is how far the finger moved in pixels (y down), aspect = screen width / height.
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeTouchSwitchTarget(JNIEnv*, jobject, jfloat dx,
+                                                                                           jfloat dy, jfloat aspect) {
+    if (!TapLockOnEnabled() || !CVarGetInteger(CVAR_TOUCH_SWIPE_SWITCH, 1)) {
+        return;
+    }
+    sSwitchDirX.store(dx);
+    sSwitchDirY.store(dy);
+    sSwitchAspect.store(aspect > 0.1f ? aspect : 16.0f / 9.0f);
+    sSwitchTime.store(SDL_GetTicks());
+    sSwitchPending.store(true);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsTapLockOnEnabled(JNIEnv*, jobject) {

@@ -2035,6 +2035,8 @@
 { "Yours: %u", "ของคุณ: %u" },
 { "Z (No Target) Recenters Camera (Vanilla)", "Z (ไม่ล็อกเป้า) รีเซ็ตกล้องกลับกลาง (ปกติ)" },
 { "Tap to Lock On", "แตะเพื่อล็อกเป้า" },
+{ "Swipe to Switch Target", "ปัดสลับเป้า" },
+{ "While locked on, a quick flick on the right side of the screen switches to the next target in the direction of the flick. Needs Tap to Lock On.", "ตอนล็อกเป้าอยู่ ปัดนิ้วเร็วๆ ที่ครึ่งขวาของจอ เพื่อสลับไปเป้าถัดไปในทิศที่ปัด ต้องเปิด \"แตะเพื่อล็อกเป้า\" ด้วย" },
 { "Tap Lock-On Vibration", "แตะล็อกเป้า: สั่นเมื่อล็อกติด" },
 { "A short buzz when a tap locks on to a target.", "สั่นสั้นๆ เมื่อแตะแล้วล็อกเป้าติด" },
 { "Z Button Releases Tap Lock", "ปุ่ม Z ปล่อยล็อกที่ล็อกด้วยการแตะ" },

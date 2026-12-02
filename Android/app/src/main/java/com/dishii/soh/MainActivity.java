@@ -919,6 +919,7 @@ public class MainActivity extends SDLActivity{
     // Quick tap on the game screen: lock on to the target under the finger (see TouchActions.cpp).
     public native void nativeTouchLockOn(float nx, float ny, float aspect);
     public native int nativeConsumeLockResult();
+    public native void nativeTouchSwitchTarget(float dx, float dy, float aspect);
     public native boolean nativeIsTapLockOnEnabled();
     public native boolean nativeIsMenuTouchMode();
     public native boolean nativeIsPauseTapMode();
@@ -2669,6 +2670,22 @@ public class MainActivity extends SDLActivity{
         pollLockHaptic(8);
     }
 
+    // A quick flick on the right side while locked on switches to the next target in that direction.
+    private void sendSwipeSwitchTarget(float dx, float dy) {
+        final long now = System.currentTimeMillis();
+        if (!tapMoved || (now - tapDownTime) > 260 || mIsAiming || nativeIsGamePaused()) {
+            return;
+        }
+        if (Math.hypot(dx, dy) < dpToPixels(48)) {
+            return;
+        }
+        if (overlayView == null || overlayView.getHeight() <= 0) {
+            return;
+        }
+        nativeTouchSwitchTarget(dx, dy, (float) overlayView.getWidth() / overlayView.getHeight());
+        pollLockHaptic(8);
+    }
+
     // Short buzz when a tap locked on to a target (the game decides; the menu has an on/off switch).
     private void pollLockHaptic(final int triesLeft) {
         if (overlayView == null) {
@@ -3193,6 +3210,8 @@ public class MainActivity extends SDLActivity{
                     case MotionEvent.ACTION_UP:
                         if (event.getPointerId(event.getActionIndex()) == rightStickPointerId) {
                             int upIndex = event.getActionIndex();
+                            sendSwipeSwitchTarget(event.getX(upIndex) - rightStickStartX,
+                                    event.getY(upIndex) - rightStickStartY);
                             sendTapLockOn(v, event.getX(upIndex), event.getY(upIndex));
                             registerRightTap(event.getX(upIndex), event.getY(upIndex));
                             resetRightTouch();
