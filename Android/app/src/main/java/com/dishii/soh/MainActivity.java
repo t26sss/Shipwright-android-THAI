@@ -1738,6 +1738,7 @@ public class MainActivity extends SDLActivity{
         runOnUiThread(() -> {
             touchControlsMenuVisible = visible;
             applyTouchControlsVisibility();
+            updateMinimapTapArea(); // hide the minimap tap area at once while the settings menu is open
         });
     }
 
@@ -2466,7 +2467,8 @@ public class MainActivity extends SDLActivity{
     private void updateMinimapTapArea() {
         if (buttonMinimapTap == null || overlayView == null) return;
         float[] r = null;
-        if (!touchEditMode && !ocarinaEditMode && !ocarinaDpadActive && overlayView.getWidth() > 0) {
+        if (!touchEditMode && !ocarinaEditMode && !ocarinaDpadActive && !touchControlsMenuVisible
+                && overlayView.getWidth() > 0) {
             try {
                 r = nativeGetMinimapRect();
             } catch (Throwable ignored) {
