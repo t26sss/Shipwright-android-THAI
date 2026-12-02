@@ -42,6 +42,7 @@ u32 Attention_ActorIsInRange(Actor* actor, f32 arg1);
 #define CVAR_TOUCH_TAP_LOCKON_RADIUS CVAR_ENHANCEMENT("TouchTapLockOnRadius")
 #define CVAR_TOUCH_TAP_LOCKON_HAPTIC CVAR_ENHANCEMENT("TouchTapLockOnHaptic")
 #define CVAR_TOUCH_TAP_LOCKON_Z_RELEASE CVAR_ENHANCEMENT("TouchTapLockOnZRelease")
+#define CVAR_TOUCH_TAP_INTERACT CVAR_ENHANCEMENT("TouchTapInteract")
 #define CVAR_TOUCH_SWIPE_SWITCH CVAR_ENHANCEMENT("TouchSwipeSwitch")
 // When ON, Z with no target swings the camera behind the player like vanilla. Default OFF: it does not,
 // and a double-tap on the right side of the screen does that instead.
@@ -317,6 +318,8 @@ static bool TryZReleaseTapLock(Input* input) {
     return true;
 }
 
+static void TapInteractInject(Input* input);
+
 extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     if (input == nullptr) {
         return;
@@ -354,6 +357,8 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
             }
         }
     }
+
+    TapInteractInject(input);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -738,6 +743,91 @@ static void ResolveSwipeSwitch() {
         return;
     }
     TrySwitchTarget(gPlayState, sSwitchDirX.load(), sSwitchDirY.load(), sSwitchAspect.load());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tap the thing Link is offered an A action for (talk to an NPC, read a sign, open a chest, pick something up):
+// the game presses A for him. This runs at the start of Player_Update, when the game still knows which actor it
+// is offering the action for (it forgets at the end of the update). Taps that miss it go on to lock on as usual.
+// ---------------------------------------------------------------------------------------------
+static std::atomic<int> sTapAFrames{ 0 };
+static constexpr int TAP_A_FRAMES = 3; // A stays down this many updates, like a short real tap
+
+static bool TapInteractEnabled() {
+    return TapLockOnEnabled() && CVarGetInteger(CVAR_TOUCH_TAP_INTERACT, 1);
+}
+
+static bool TapIsNearPos(PlayState* play, Vec3f* at, float nx, float ny, float aspect, float radius) {
+    const float edgeLeft = OTRGetDimensionFromLeftEdge(0.0f);
+    const float edgeWidth = OTRGetDimensionFromRightEdge(320.0f) - edgeLeft;
+    if (edgeWidth < 1.0f) {
+        return false;
+    }
+    Vec3f pos;
+    f32 w;
+    Actor_ProjectPos(play, at, &pos, &w);
+    if (pos.z <= 0.0f) {
+        return false; // behind the camera
+    }
+    const float sx = (pos.x * w * 160.0f + 160.0f - edgeLeft) / edgeWidth; // 0 = left edge, 1 = right edge
+    const float sy = (1.0f - pos.y * w) * 0.5f;                            // 0 = top, 1 = bottom
+    const float dx = (sx - nx) * aspect;
+    const float dy = sy - ny;
+    return sqrtf(dx * dx + dy * dy) <= radius;
+}
+
+static void TapInteractInject(Input* input) {
+    const int left = sTapAFrames.load();
+    if (left > 0) {
+        sTapAFrames.store(left - 1);
+        input->cur.button |= BTN_A;
+        return;
+    }
+    if (!sLockTapPending.load() || !TapInteractEnabled() || gPlayState == nullptr) {
+        return;
+    }
+    PlayState* play = gPlayState;
+    Player* player = GET_PLAYER(play);
+    if (player == nullptr || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0 || Player_InCsMode(play) ||
+        (player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_IN_CUTSCENE))) {
+        return;
+    }
+    if (uint32_t(SDL_GetTicks() - sLockTapTime.load()) > LOCK_TAP_MAX_MS) {
+        return;
+    }
+
+    // The actor the A button is offering something for right now.
+    Actor* offered = nullptr;
+    if ((player->stateFlags2 & PLAYER_STATE2_CAN_ACCEPT_TALK_OFFER) && player->talkActor != nullptr) {
+        offered = player->talkActor;
+    } else if (player->interactRangeActor != nullptr && player->heldActor == nullptr) {
+        offered = player->interactRangeActor;
+    }
+    if (offered == nullptr || offered->update == nullptr) {
+        return;
+    }
+
+    const float nx = sLockTapX.load();
+    const float ny = sLockTapY.load();
+    const float aspect = sLockTapAspect.load();
+    const float radius = fmaxf(CLAMP(CVarGetInteger(CVAR_TOUCH_TAP_LOCKON_RADIUS, 14), 5, 30) / 100.0f * 1.5f, 0.1f);
+    Vec3f raised = offered->world.pos;
+    raised.y += 25.0f; // a chest or a sign is tapped on its body, not on the ground under it
+    if (!TapIsNearPos(play, &offered->focus.pos, nx, ny, aspect, radius) &&
+        !TapIsNearPos(play, &offered->world.pos, nx, ny, aspect, radius) &&
+        !TapIsNearPos(play, &raised, nx, ny, aspect, radius)) {
+        return;
+    }
+
+    // Hit: press A now, and do not also lock on or re-centre the camera for this tap.
+    sLockTapPending.store(false);
+    sRecenterDeferred.store(false);
+    input->press.button |= BTN_A;
+    input->cur.button |= BTN_A;
+    sTapAFrames.store(TAP_A_FRAMES - 1);
+    if (CVarGetInteger(CVAR_TOUCH_TAP_LOCKON_HAPTIC, 1)) {
+        sTapLockResult.store(1);
+    }
 }
 
 static void OnPlayerUpdateTouchActions() {

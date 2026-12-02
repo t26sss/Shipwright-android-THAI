@@ -2035,6 +2035,8 @@
 { "Yours: %u", "ของคุณ: %u" },
 { "Z (No Target) Recenters Camera (Vanilla)", "Z (ไม่ล็อกเป้า) รีเซ็ตกล้องกลับกลาง (ปกติ)" },
 { "Tap to Lock On", "แตะเพื่อล็อกเป้า" },
+{ "Tap to Talk / Open / Read", "แตะเพื่อคุย/เปิด/อ่าน" },
+{ "When the A button shows an action (Speak, Check, Open, Grab...), tap the character, sign or chest on the screen to do it. You still have to walk up to it first. Needs Tap to Lock On.", "เมื่อปุ่ม A ขึ้นคำสั่ง (คุย ดู เปิด หยิบ...) ให้แตะที่ตัวละคร ป้าย หรือหีบบนจอเพื่อทำคำสั่งนั้น ยังต้องเดินเข้าไปใกล้ก่อน ต้องเปิด \"แตะเพื่อล็อกเป้า\" ด้วย" },
 { "Swipe to Switch Target", "ปัดสลับเป้า" },
 { "While locked on, a quick flick on the right side of the screen switches to the next target in the direction of the flick. Needs Tap to Lock On.", "ตอนล็อกเป้าอยู่ ปัดนิ้วเร็วๆ ที่ครึ่งขวาของจอ เพื่อสลับไปเป้าถัดไปในทิศที่ปัด ต้องเปิด \"แตะเพื่อล็อกเป้า\" ด้วย" },
 { "Tap Lock-On Vibration", "แตะล็อกเป้า: สั่นเมื่อล็อกติด" },

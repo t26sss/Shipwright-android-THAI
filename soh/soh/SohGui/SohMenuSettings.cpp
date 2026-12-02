@@ -773,6 +773,11 @@ void SohMenu::AddMenuSettings() {
         .Options(CheckboxOptions().DefaultValue(true).Tooltip(
             T("While locked on, a quick flick on the right side of the screen switches to the next target in the "
               "direction of the flick. Needs Tap to Lock On.")));
+    AddWidget(path, T("Tap to Talk / Open / Read"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchTapInteract"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            T("When the A button shows an action (Speak, Check, Open, Grab...), tap the character, sign or chest on "
+              "the screen to do it. You still have to walk up to it first. Needs Tap to Lock On.")));
     AddWidget(path, T("Sprint Button (Stamina)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchSprint"))
         .Options(CheckboxOptions().Tooltip(
