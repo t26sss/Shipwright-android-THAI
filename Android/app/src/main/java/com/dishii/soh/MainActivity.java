@@ -2632,7 +2632,29 @@ public class MainActivity extends SDLActivity{
     private void sendTapLockOn(View area, float x, float y) {
         final long now = System.currentTimeMillis();
         boolean isTap = !tapMoved && (now - tapDownTime) < 250 && !mIsAiming && !nativeIsGamePaused();
-        if (!isTap || overlayView == null || overlayView.getWidth() <= 0 || overlayView.getHeight() <= 0) {
+        if (isTap) {
+            sendTapLockOnAt(area, x, y);
+        }
+    }
+
+    // Same for a tap on the left half of the screen (where the floating stick is).
+    private void sendLeftTapLockOn(View area, MotionEvent event) {
+        final int idx = event.getActionIndex();
+        if (event.getPointerId(idx) != leftTapPointerId) {
+            return;
+        }
+        leftTapPointerId = MotionEvent.INVALID_POINTER_ID;
+        final long now = System.currentTimeMillis();
+        boolean isTap = !leftTapMoved && (now - leftTapDownTime) < 250 && !mIsAiming && !ocarinaDpadActive
+                && !nativeIsGamePaused();
+        if (isTap) {
+            sendTapLockOnAt(area, event.getX(idx), event.getY(idx));
+        }
+    }
+
+    // x, y are inside 'area'; the game wants them as fractions of the whole screen.
+    private void sendTapLockOnAt(View area, float x, float y) {
+        if (overlayView == null || overlayView.getWidth() <= 0 || overlayView.getHeight() <= 0) {
             return;
         }
         int[] areaLoc = new int[2];
@@ -2800,6 +2822,11 @@ public class MainActivity extends SDLActivity{
     private boolean menuTapMoved;
     // The left stick only starts after the finger has dragged; a plain tap in a menu never moves it.
     private boolean leftStickEngaged = true;
+    // A quick tap on the left half locks on to a target (the stick only moves if the finger drags).
+    private int leftTapPointerId = MotionEvent.INVALID_POINTER_ID;
+    private float leftTapDownX, leftTapDownY;
+    private long leftTapDownTime;
+    private boolean leftTapMoved;
 
     private boolean isGameMenuTapActive() {
         return nativeIsMenuTouchMode() || nativeIsPauseTapMode();
@@ -2928,6 +2955,11 @@ public class MainActivity extends SDLActivity{
                     }
                     float downX = event.getX(actionIndex);
                     float downY = event.getY(actionIndex);
+                    leftTapPointerId = event.getPointerId(actionIndex);
+                    leftTapDownX = downX;
+                    leftTapDownY = downY;
+                    leftTapDownTime = System.currentTimeMillis();
+                    leftTapMoved = false;
                     boolean floating = preferences.getBoolean(PREF_TOUCH_LEFT_STICK_FLOATING, true);
                     if (!floating) {
                         // Fixed stick: only start when the finger lands on the stick itself (ring + small margin)
@@ -2958,6 +2990,11 @@ public class MainActivity extends SDLActivity{
                     return true;
                 }
                 case MotionEvent.ACTION_MOVE: {
+                    int tapIdx = event.findPointerIndex(leftTapPointerId);
+                    if (tapIdx >= 0 && Math.hypot(event.getX(tapIdx) - leftTapDownX, event.getY(tapIdx) - leftTapDownY)
+                            > dpToPixels(12)) {
+                        leftTapMoved = true;
+                    }
                     int idx = event.findPointerIndex(leftStickPointerId);
                     if (idx < 0) {
                         return true;
@@ -2994,12 +3031,17 @@ public class MainActivity extends SDLActivity{
                     return true;
                 }
                 case MotionEvent.ACTION_POINTER_UP:
+                    sendLeftTapLockOn(view, event);
                     if (event.getPointerId(event.getActionIndex()) == leftStickPointerId) {
                         releaseLeftStick();
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
+                    sendLeftTapLockOn(view, event);
+                    releaseLeftStick();
+                    return true;
                 case MotionEvent.ACTION_CANCEL:
+                    leftTapPointerId = MotionEvent.INVALID_POINTER_ID;
                     releaseLeftStick();
                     return true;
                 default:

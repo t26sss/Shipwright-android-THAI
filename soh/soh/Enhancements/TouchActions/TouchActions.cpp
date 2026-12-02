@@ -504,8 +504,13 @@ static bool TryLockOnAt(PlayState* play, float nx, float ny, float aspect) {
         return false;
     }
 
-    const float tapX = nx * 2.0f - 1.0f;
-    const float tapY = 1.0f - ny * 2.0f;
+    // The game projects into a 4:3 picture (320 x 240 units). On a wider screen that picture is stretched
+    // sideways, so turn a 320-unit x position into a screen fraction with the same helpers the minimap uses.
+    const float edgeLeft = OTRGetDimensionFromLeftEdge(0.0f);
+    const float edgeWidth = OTRGetDimensionFromRightEdge(320.0f) - edgeLeft;
+    if (edgeWidth < 1.0f) {
+        return false;
+    }
     Actor* best = nullptr;
     float bestDist = LOCK_TAP_RADIUS;
 
@@ -528,11 +533,13 @@ static bool TryLockOnAt(PlayState* play, float nx, float ny, float aspect) {
             }
             const float ndcX = pos.x * w;
             const float ndcY = pos.y * w;
-            if (fabsf(ndcX) > 1.2f || fabsf(ndcY) > 1.2f) {
+            const float screenX = (ndcX * 160.0f + 160.0f - edgeLeft) / edgeWidth; // 0 = left edge, 1 = right edge
+            const float screenY = (1.0f - ndcY) * 0.5f;                            // 0 = top, 1 = bottom
+            if (screenX < -0.1f || screenX > 1.1f || screenY < -0.1f || screenY > 1.1f) {
                 continue; // off screen
             }
-            const float dx = (ndcX - tapX) * aspect * 0.5f;
-            const float dy = (ndcY - tapY) * 0.5f;
+            const float dx = (screenX - nx) * aspect;
+            const float dy = screenY - ny;
             const float dist = sqrtf(dx * dx + dy * dy);
             if (dist < bestDist) {
                 best = actor;
