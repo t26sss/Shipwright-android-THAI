@@ -755,6 +755,11 @@ void SohMenu::AddMenuSettings() {
             T("Tap an enemy or NPC on the screen to lock on to it (like pressing Z). Tap it again to let go, or tap "
               "another one to switch. Double-tap an empty spot to re-center the camera. Disabled during race "
               "lockout.")));
+    AddWidget(path, T("Tap Lock-On Area: %d %%"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchTapLockOnRadius"))
+        .Options(IntSliderOptions().Min(5).Max(30).DefaultValue(14).ShowButtons(true).Format("").Tooltip(
+            T("How far from your finger a target can be and still be locked on, as a percentage of the screen "
+              "height. Higher is easier to hit, but a nearby target may be picked by mistake.")));
     AddWidget(path, T("Sprint Button (Stamina)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchSprint"))
         .Options(CheckboxOptions().Tooltip(

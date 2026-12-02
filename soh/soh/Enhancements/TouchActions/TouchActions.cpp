@@ -39,6 +39,7 @@ u32 Attention_ActorIsInRange(Actor* actor, f32 arg1);
 #define CVAR_TOUCH_SPRINT CVAR_ENHANCEMENT("TouchSprint")
 #define CVAR_TOUCH_ITEM_SELECT CVAR_ENHANCEMENT("TouchItemSelect")
 #define CVAR_TOUCH_TAP_LOCKON CVAR_ENHANCEMENT("TouchTapLockOn")
+#define CVAR_TOUCH_TAP_LOCKON_RADIUS CVAR_ENHANCEMENT("TouchTapLockOnRadius")
 // When ON, Z with no target swings the camera behind the player like vanilla. Default OFF: it does not,
 // and a double-tap on the right side of the screen does that instead.
 #define CVAR_Z_RECENTERS_CAMERA CVAR_ENHANCEMENT("TouchZRecentersCamera")
@@ -488,7 +489,7 @@ static std::atomic<float> sLockTapAspect{ 16.0f / 9.0f };
 static uint32_t sLastLockTicks = 0;
 static constexpr uint32_t LOCK_TAP_MAX_MS = 300;          // older taps are ignored
 static constexpr uint32_t LOCK_RELEASE_MIN_MS = 400;      // tapping the locked actor again lets go after this long
-static constexpr float LOCK_TAP_RADIUS = 0.14f;           // how far from the finger a target may be (screen heights)
+static constexpr float LOCK_HOSTILE_BIAS = 0.6f;         // enemies count as this much closer to the finger
 
 static void StartTouchRecenter() {
     sRecenterFrames.store(RECENTER_FRAMES);
@@ -512,7 +513,9 @@ static bool TryLockOnAt(PlayState* play, float nx, float ny, float aspect) {
         return false;
     }
     Actor* best = nullptr;
-    float bestDist = LOCK_TAP_RADIUS;
+    // How far from the finger a target may be, in screen heights (menu slider, percent).
+    const float radius = CLAMP(CVarGetInteger(CVAR_TOUCH_TAP_LOCKON_RADIUS, 14), 5, 30) / 100.0f;
+    float bestScore = 1000.0f;
 
     for (int cat = 0; cat < ACTORCAT_MAX; cat++) {
         for (Actor* actor = play->actorCtx.actorLists[cat].head; actor != nullptr; actor = actor->next) {
@@ -541,9 +544,14 @@ static bool TryLockOnAt(PlayState* play, float nx, float ny, float aspect) {
             const float dx = (screenX - nx) * aspect;
             const float dy = screenY - ny;
             const float dist = sqrtf(dx * dx + dy * dy);
-            if (dist < bestDist) {
+            if (dist > radius) {
+                continue;
+            }
+            // Enemies win over friendly actors that are about as close to the finger.
+            const float score = (actor->flags & ACTOR_FLAG_HOSTILE) ? dist * LOCK_HOSTILE_BIAS : dist;
+            if (score < bestScore) {
                 best = actor;
-                bestDist = dist;
+                bestScore = score;
             }
         }
     }
