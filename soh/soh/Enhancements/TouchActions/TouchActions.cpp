@@ -777,6 +777,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeConsume
     return sTapLockResult.exchange(0);
 }
 
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsTapLockOnEnabled(JNIEnv*, jobject) {
+    return TapLockOnEnabled() ? JNI_TRUE : JNI_FALSE;
+}
+
 // {1 or 0 (minimap can be tapped now), left, top, width, height} as fractions of the screen.
 extern "C" JNIEXPORT jfloatArray JNICALL Java_com_dishii_soh_MainActivity_nativeGetMinimapRect(JNIEnv* env, jobject) {
     const bool active = ContextReady() && sMapHaveRect.load() &&

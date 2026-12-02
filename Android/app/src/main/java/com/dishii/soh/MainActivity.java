@@ -919,6 +919,7 @@ public class MainActivity extends SDLActivity{
     // Quick tap on the game screen: lock on to the target under the finger (see TouchActions.cpp).
     public native void nativeTouchLockOn(float nx, float ny, float aspect);
     public native int nativeConsumeLockResult();
+    public native boolean nativeIsTapLockOnEnabled();
     public native boolean nativeIsMenuTouchMode();
     public native boolean nativeIsPauseTapMode();
     public native void nativeTouchMenuTap(float nx, float ny, float aspect);
@@ -2632,7 +2633,7 @@ public class MainActivity extends SDLActivity{
     // A quick tap on the screen asks the game to lock on to the target under the finger.
     private void sendTapLockOn(View area, float x, float y) {
         final long now = System.currentTimeMillis();
-        boolean isTap = !tapMoved && (now - tapDownTime) < 250 && !mIsAiming && !nativeIsGamePaused();
+        boolean isTap = !tapMoved && (now - tapDownTime) < 250 && !nativeIsGamePaused();
         if (isTap) {
             sendTapLockOnAt(area, x, y);
         }
@@ -2646,7 +2647,7 @@ public class MainActivity extends SDLActivity{
         }
         leftTapPointerId = MotionEvent.INVALID_POINTER_ID;
         final long now = System.currentTimeMillis();
-        boolean isTap = !leftTapMoved && (now - leftTapDownTime) < 250 && !mIsAiming && !ocarinaDpadActive
+        boolean isTap = !leftTapMoved && (now - leftTapDownTime) < 250 && !ocarinaDpadActive
                 && !nativeIsGamePaused();
         if (isTap) {
             sendTapLockOnAt(area, event.getX(idx), event.getY(idx));
@@ -3127,7 +3128,7 @@ public class MainActivity extends SDLActivity{
                         }
                         if (mIsAiming) {
                             setCameraTouchActive(true);
-                            if (!itemSelectActive && !aimFromNavi) {
+                            if (!itemSelectActive && !aimFromNavi && !nativeIsTapLockOnEnabled()) {
                                 // Without a selected item, touching the screen holds the aim and lifting fires.
                                 setItemButtonPulse();
                                 setItemButtonHeld(true);
