@@ -446,7 +446,7 @@ void Regs_InitDataImpl(void) {
         bool keepState = CVarGetInteger(CVAR_ENHANCEMENT("RememberMapToggleState"), 0) ||
                          CVarGetInteger(CVAR_ENHANCEMENT("MinimalUI"), 0);
         if (!sMinimapStateInit || !keepState) {
-            R_MINIMAP_DISABLED = CVarGetInteger(CVAR_ENHANCEMENT("MinimalUI"), 0);
+            R_MINIMAP_DISABLED = 0; // always start with the HUD shown so it can never get stuck hidden
             sMinimapStateInit = true;
         }
     }
