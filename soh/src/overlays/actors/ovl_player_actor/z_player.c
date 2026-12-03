@@ -6043,6 +6043,17 @@ void func_8083B010(Player* this) {
     this->actor.focus.rot.y = this->actor.shape.rot.y;
 }
 
+// THAI: when entering first-person item aiming (bow, slingshot, hookshot, boomerang), face where the camera is
+// looking instead of the direction Link was facing.
+static void Player_AimFacesCamera(Player* this, PlayState* play) {
+    if ((func_8002DD78(this) || func_808334B4(this)) && (this->focusActor == NULL)) {
+        s16 camYaw = Camera_GetCamDirYaw(GET_ACTIVE_CAM(play));
+        this->actor.shape.rot.y = camYaw;
+        this->actor.focus.rot.y = camYaw;
+        this->yaw = camYaw;
+    }
+}
+
 static u8 D_80854528[] = {
     GI_LETTER_ZELDA, // EXCH_ITEM_ZELDAS_LETTER
     GI_WEIRD_EGG,    // EXCH_ITEM_WEIRD_EGG
@@ -6212,6 +6223,7 @@ s32 Player_ActionHandler_13(Player* this, PlayState* play) {
                     Player_SetupAction(play, this, Player_Action_8084B1D8, 1);
                     this->av2.actionVar2 = 13;
                     func_8083B010(this);
+                    Player_AimFacesCamera(this, play);
                 }
                 this->stateFlags1 |= PLAYER_STATE1_FIRST_PERSON;
                 Sfx_PlaySfxCentered(NA_SE_SY_CAMERA_ZOOM_UP);
@@ -12971,6 +12983,7 @@ s32 func_8084B3CC(PlayState* play, Player* this) {
         Player_AnimPlayOnce(play, this, Player_GetIdleAnim(this));
         Player_ZeroSpeedXZ(this);
         func_8083B010(this);
+        Player_AimFacesCamera(this, play);
         return 1;
     }
 
