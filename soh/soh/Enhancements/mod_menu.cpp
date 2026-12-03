@@ -10,6 +10,10 @@
 #include <imgui_internal.h> // ClearActiveID, used by the touch scrolling below
 
 #include "mod_menu.h"
+#ifdef __ANDROID__
+#include <jni.h>
+#include <SDL2/SDL.h>
+#endif
 #include "soh/resource/type/Skeleton.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/audio/OotrsArchive.h"
@@ -445,6 +449,39 @@ void ApplyModsNow() {
     gSaveContext.nextTransitionType = TRANS_TYPE_FADE_BLACK;
 }
 
+// THAI: relaunch the app so a changed mod list takes effect (hot-swapping archives crashes the renderer).
+static void RestartApp() {
+#ifdef __ANDROID__
+    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    jobject activity = (jobject)SDL_AndroidGetActivity();
+    if (env == nullptr || activity == nullptr) {
+        Ship::Context::GetRawInstance()->GetWindow()->Close();
+        return;
+    }
+    jclass actCls = env->GetObjectClass(activity);
+    jmethodID getPM = env->GetMethodID(actCls, "getPackageManager", "()Landroid/content/pm/PackageManager;");
+    jmethodID getPkg = env->GetMethodID(actCls, "getPackageName", "()Ljava/lang/String;");
+    jobject pm = env->CallObjectMethod(activity, getPM);
+    jstring pkg = (jstring)env->CallObjectMethod(activity, getPkg);
+    jclass pmCls = env->GetObjectClass(pm);
+    jmethodID getLaunch = env->GetMethodID(pmCls, "getLaunchIntentForPackage",
+                                           "(Ljava/lang/String;)Landroid/content/Intent;");
+    jobject intent = env->CallObjectMethod(pm, getLaunch, pkg);
+    if (intent == nullptr) {
+        Ship::Context::GetRawInstance()->GetWindow()->Close();
+        return;
+    }
+    jclass intentCls = env->GetObjectClass(intent);
+    jmethodID addFlags = env->GetMethodID(intentCls, "addFlags", "(I)Landroid/content/Intent;");
+    env->CallObjectMethod(intent, addFlags, (jint)(0x10000000 | 0x00008000)); // NEW_TASK | CLEAR_TASK
+    jmethodID startAct = env->GetMethodID(actCls, "startActivity", "(Landroid/content/Intent;)V");
+    env->CallVoidMethod(activity, startAct, intent);
+    exit(0);
+#else
+    Ship::Context::GetRawInstance()->GetWindow()->Close();
+#endif
+}
+
 void HandleModDropBoundaries() {
     const ImGuiPayload* payload = ImGui::GetDragDropPayload();
     if (modRowBounds.empty() || payload == nullptr || !payload->IsDataType("DragMove"))
@@ -702,12 +739,12 @@ void ModMenuWindow::DrawElement() {
                                   });
         }
         ImGui::SameLine();
-        if (UIWidgets::Button(SohGui::T("Apply Now"),
+        if (UIWidgets::Button("Apply & Restart",
                               UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline).Color(THEME_COLOR))) {
-            ApplyModsNow();
             SetEnabledModsCVarValue();
             Ship::Context::GetRawInstance()->GetConsoleVariables()->Save();
             editing = false;
+            RestartApp();
         }
         ImGui::SameLine();
         if (UIWidgets::Button(SohGui::T("Apply & Close"),
