@@ -651,14 +651,22 @@ void ModMenuWindow::DrawElement() {
     ImGui::SameLine();
     SohGui::mSohMenu->MenuDrawItem(tabHotkeyWidget, THEME_COLOR);
 
-    ImGui::TextColored(
-        UIWidgets::ColorValues.at(UIWidgets::Colors::Yellow),
-        "%s", SohGui::T("Mods are currently not reloaded at runtime. Close and re-open Ship for the changes to take effect.\n"
-        "Drag ordering for the enabled list is available.\nMod priority is top to bottom. They override mods listed "
-        "below them."));
-
-    ImGui::TextWrapped("%s", SohGui::T("Tick a mod to turn it on, untick to turn it off. Press Apply & Close to save "
-                                       "(the game must restart for mods to change)."));
+    // THAI: the notes live in a tooltip so the mod list gets the vertical space.
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered()) {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 32.0f);
+        ImGui::TextColored(
+            UIWidgets::ColorValues.at(UIWidgets::Colors::Yellow),
+            "%s", SohGui::T("Mods are currently not reloaded at runtime. Close and re-open Ship for the changes to take effect.\n"
+            "Drag ordering for the enabled list is available.\nMod priority is top to bottom. They override mods listed "
+            "below them."));
+        ImGui::TextWrapped("%s", SohGui::T("Tick a mod to turn it on, untick to turn it off. Press Apply & Close to save "
+                                           "(the game must restart for mods to change)."));
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
     DrawCustomMusicSummary();
 
     // if (UIWidgets::Button(
