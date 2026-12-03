@@ -1,11 +1,13 @@
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <map>
 #include <set>
 #include <vector>
 
 #include <ship/utils/StringHelper.h>
 #include <ship/Context.h>
+#include <imgui_internal.h> // ClearActiveID, used by the touch scrolling below
 
 #include "mod_menu.h"
 #include "soh/Enhancements/audio/OotrsArchive.h"
@@ -21,6 +23,60 @@ std::vector<std::string> enabledModFiles;
 std::vector<std::string> disabledModFiles;
 std::vector<std::string> unsupportedFiles;
 std::map<std::string, std::filesystem::path> filePaths;
+extern bool editing; // defined further down
+
+// On a phone the mouse-style box select and drag-and-drop would swallow the finger that should scroll the list.
+static bool TouchModUI() {
+#ifdef __ANDROID__
+    return true;
+#else
+    return false;
+#endif
+}
+
+static ImVec2 ModArrowSize() {
+    return TouchModUI() ? ImVec2(ImGui::GetFrameHeight(), ImGui::GetFrameHeight()) : ImVec2(25, 25);
+}
+
+// THAI: drag a finger up/down inside the mod list to scroll it. (The helper in Menu.cpp only covers the outer window,
+// not this nested list.) A mostly vertical drag scrolls and cancels the widget under the finger; a mostly horizontal
+// drag is left alone.
+static void ModListTouchScroll() {
+    if (!TouchModUI()) {
+        return;
+    }
+    static bool tracking = false;
+    static int dragMode = 0; // 0 = undecided, 1 = scrolling, 2 = leave to the widgets
+    ImGuiIO& io = ImGui::GetIO();
+    const float scrollbarLeft = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - ImGui::GetStyle().ScrollbarSize;
+    if (io.MouseClicked[0] && io.MousePos.x < scrollbarLeft &&
+        ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) {
+        tracking = true;
+        dragMode = 0;
+    }
+    if (!tracking) {
+        return;
+    }
+    if (!io.MouseDown[0]) {
+        tracking = false;
+        dragMode = 0;
+        return;
+    }
+    if (dragMode == 0) {
+        ImVec2 d = ImGui::GetMouseDragDelta(0, 0.0f);
+        if (fabsf(d.x) + fabsf(d.y) < 10.0f) {
+            return;
+        }
+        dragMode = fabsf(d.y) > fabsf(d.x) ? 1 : 2;
+        if (dragMode == 1) {
+            ImGui::ClearActiveID(); // do not "click" the checkbox or button the finger started on
+        }
+    }
+    if (dragMode == 1) {
+        ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseDelta.y);
+    }
+}
+
 static int dragSourceIndex = -1;
 static std::set<std::string> selectedEnabledModFiles;
 static int lastSelectedModIndex = -1;
@@ -54,6 +110,9 @@ static WidgetInfo tabHotkeyWidget;
 #define CVAR_ENABLED_MODS_NAME CVAR_SETTING("EnabledMods")
 #define CVAR_ENABLED_MODS_DEFAULT ""
 #define CVAR_ENABLED_MODS_VALUE CVarGetString(CVAR_ENABLED_MODS_NAME, CVAR_ENABLED_MODS_DEFAULT)
+// Mods the user switched off. They stay in the mods folder but are not loaded, and are not switched back on by the
+// "new mod found" step below.
+#define CVAR_DISABLED_MODS_NAME CVAR_SETTING("DisabledMods")
 
 // "|" was chosen as the separator due to
 // it being an invalid character in NTFS
@@ -80,6 +139,15 @@ void SetEnabledModsCVarValue() {
     }
 
     CVarSetString(CVAR_ENABLED_MODS_NAME, s.c_str());
+
+    std::string disabled = "";
+    for (auto& modPath : disabledModFiles) {
+        disabled += modPath + SEPARATOR;
+    }
+    if (disabled.length() != 0) {
+        disabled.pop_back();
+    }
+    CVarSetString(CVAR_DISABLED_MODS_NAME, disabled.c_str());
     Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
 }
 
@@ -184,6 +252,13 @@ std::vector<std::string> GetEnabledModsFromCVar() {
     return StringHelper::Split(enabledModsCVarValue, SEPARATOR);
 }
 
+std::vector<std::string> GetDisabledModsFromCVar() {
+    std::string disabledModsCVarValue = CVarGetString(CVAR_DISABLED_MODS_NAME, "");
+    if (disabledModsCVarValue.empty())
+        return {};
+    return StringHelper::Split(disabledModsCVarValue, SEPARATOR);
+}
+
 std::vector<std::string>& GetModFiles(bool enabled) {
     return enabled ? enabledModFiles : disabledModFiles;
 }
@@ -220,6 +295,7 @@ void UpdateModFiles(bool init = false, bool reset = false) {
     unsupportedFiles.clear();
     filePaths.clear();
     bool changed = false;
+    const std::vector<std::string> persistedDisabled = GetDisabledModsFromCVar();
     std::string modsPath = Ship::Context::LocateFileAcrossAppDirs("mods", appShortName);
     std::map<std::string, std::string> tempMods;
     std::vector<std::filesystem::path> ootrsFiles;
@@ -242,7 +318,12 @@ void UpdateModFiles(bool init = false, bool reset = false) {
                     continue;
                 }
                 bool enabled = SohUtils::Contains(filename, enabledModFiles);
-                if (!enabled) {
+                bool userDisabled = !enabled && SohUtils::Contains(filename, persistedDisabled);
+                if (userDisabled) {
+                    if (!SohUtils::Contains(filename, disabledModFiles)) {
+                        disabledModFiles.push_back(filename);
+                    }
+                } else if (!enabled) {
                     tempMods.emplace(p.path().lexically_normal().generic_string(), filename);
                 }
                 filePaths.emplace(filename, p.path());
@@ -272,6 +353,7 @@ void UpdateModFiles(bool init = false, bool reset = false) {
             SetEnabledModsCVarValue();
         }
     }
+    AfterModChange();
 }
 
 extern "C" void gfx_texture_cache_clear();
@@ -347,8 +429,14 @@ void DrawMods(bool enabled) {
     int switchFromIndex = -1;
     int switchToIndex = -1;
 
+    // Toggled by the checkbox in a row; applied after the loop because it changes the lists being drawn.
+    std::string toggleFile;
+    bool toggleToEnabled = false;
+
     if (enabled) {
-        UpdateBoxSelection();
+        if (editing && !TouchModUI()) {
+            UpdateBoxSelection();
+        }
         modRowBounds.clear();
     }
 
@@ -356,6 +444,17 @@ void DrawMods(bool enabled) {
         std::string file = selectedModFiles[i];
         if (enabled) {
             ImGui::BeginGroup();
+        }
+        {
+            // Switch this one mod on or off (works without pressing Edit first; Edit mode starts by itself).
+            bool on = enabled;
+            ImGui::PushID(file.c_str());
+            if (ImGui::Checkbox("##modOn", &on)) {
+                toggleFile = file;
+                toggleToEnabled = on;
+            }
+            ImGui::PopID();
+            ImGui::SameLine();
         }
         // if (UIWidgets::StateButton((file + "_left_right").c_str(), enabled ? ICON_FA_ARROW_RIGHT :
         // ICON_FA_ARROW_LEFT,
@@ -369,11 +468,12 @@ void DrawMods(bool enabled) {
 
         // it's not relevant to reorder disabled mods
         if (enabled) {
+            ImGui::BeginDisabled(!editing); // arrows and selection only while editing
             // ImGui::SameLine();
             if (i == selectedModFiles.size() - 1) {
                 ImGui::BeginDisabled();
             }
-            if (UIWidgets::StateButton((file + "_up").c_str(), ICON_FA_ARROW_UP, ImVec2(25, 25),
+            if (UIWidgets::StateButton((file + "_up").c_str(), ICON_FA_ARROW_UP, ModArrowSize(),
                                        UIWidgets::ButtonOptions().Color(THEME_COLOR))) {
                 madeAnyChange = true;
                 switchFromIndex = static_cast<int>(i);
@@ -387,7 +487,7 @@ void DrawMods(bool enabled) {
             if (i == 0) {
                 ImGui::BeginDisabled();
             }
-            if (UIWidgets::StateButton((file + "_down").c_str(), ICON_FA_ARROW_DOWN, ImVec2(25, 25),
+            if (UIWidgets::StateButton((file + "_down").c_str(), ICON_FA_ARROW_DOWN, ModArrowSize(),
                                        UIWidgets::ButtonOptions().Color(THEME_COLOR))) {
                 madeAnyChange = true;
                 switchFromIndex = static_cast<int>(i);
@@ -408,14 +508,15 @@ void DrawMods(bool enabled) {
                                   ImVec2(selectableWidth, 0.0f)))
                 HandleModSelection(i, file);
             ImGui::PopID();
+            ImGui::EndDisabled();
         } else {
-            ImGui::Text("%s", displayName.c_str());
+            ImGui::TextDisabled("%s", displayName.c_str());
         }
 
         if (enabled) {
             ImGui::EndGroup();
             modRowBounds.push_back({ file, i, ImGui::GetItemRectMin(), ImGui::GetItemRectMax() });
-            if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
+            if (editing && !TouchModUI() && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
                 int sourceIndex = static_cast<int>(i);
                 if (!selectedEnabledModFiles.contains(file))
                     SelectOnlyMod(file, sourceIndex);
@@ -438,6 +539,15 @@ void DrawMods(bool enabled) {
         std::iter_swap(selectedModFiles.begin() + switchFromIndex, selectedModFiles.begin() + switchToIndex);
         ClearSelectedMods();
         AfterModChange();
+    }
+
+    if (!toggleFile.empty()) {
+        editing = true; // shows Cancel / Apply & Close; nothing is saved until Apply & Close
+        if (toggleToEnabled) {
+            EnableMod(toggleFile);
+        } else {
+            DisableMod(toggleFile);
+        }
     }
 }
 
@@ -480,6 +590,8 @@ void ModMenuWindow::DrawElement() {
         "Drag ordering for the enabled list is available.\nMod priority is top to bottom. They override mods listed "
         "below them."));
 
+    ImGui::TextWrapped("%s", SohGui::T("Tick a mod to turn it on, untick to turn it off. Press Apply & Close to save "
+                                       "(the game must restart for mods to change)."));
     DrawCustomMusicSummary();
 
     // if (UIWidgets::Button(
@@ -509,6 +621,7 @@ void ModMenuWindow::DrawElement() {
                                   "to save this change.",
                                   "Clear", "Cancel", [&]() {
                                       enabledModFiles.clear();
+                                      disabledModFiles.clear();
                                       ClearSelectedMods();
                                       AfterModChange();
                                   });
@@ -531,7 +644,6 @@ void ModMenuWindow::DrawElement() {
                                   });
         }
     }
-    ImGui::BeginDisabled(!editing);
     if (ImGui::BeginTable("tableMods", 2, ImGuiTableFlags_BordersH | ImGuiTableFlags_BordersV)) {
         ImGui::TableSetupColumn(SohGui::T("Enabled Mods"), ImGuiTableColumnFlags_WidthStretch, 200.0f);
         // ImGui::TableSetupColumn("Disabled Mods", ImGuiTableColumnFlags_WidthStretch, 200.0f);
@@ -544,6 +656,12 @@ void ModMenuWindow::DrawElement() {
 
         if (ImGui::BeginChild("Enabled Mods", ImVec2(0, -8))) {
             DrawMods(true);
+            if (!disabledModFiles.empty()) {
+                ImGui::Separator();
+                ImGui::TextDisabled("%s", SohGui::T("Disabled Mods"));
+                DrawMods(false);
+            }
+            ModListTouchScroll();
 
             ImGui::EndChild();
         }
@@ -558,7 +676,6 @@ void ModMenuWindow::DrawElement() {
 
         ImGui::EndTable();
     }
-    ImGui::EndDisabled();
 }
 
 void ModMenuWindow::InitElement() {
