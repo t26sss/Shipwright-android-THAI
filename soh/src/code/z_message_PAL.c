@@ -2932,8 +2932,10 @@ void Message_OpenText(PlayState* play, u16 textId) {
                 // 4D == Hylian Shield
                 textId == 0x4D)) {
         // NTSC TODO: Translate EquipNow Message
-        Message_FindMessage(play, textId);
-        if (gSaveContext.language == LANGUAGE_JPN) {
+        if (!gThaiMode) {
+            Message_FindMessage(play, textId);
+        }
+        if (gSaveContext.language == LANGUAGE_JPN && !gThaiMode) {
             sDisplayNextMessageAsEnglish = true;
             if (!sTextIsCredits) {
                 R_TEXT_CHAR_SCALE = 75;
@@ -2941,7 +2943,36 @@ void Message_OpenText(PlayState* play, u16 textId) {
                 R_TEXT_INIT_XPOS = 65;
             }
         }
-        msgCtx->msgLength = font->msgLength = GetEquipNowMessage(font->msgBuf, font->msgOffset, sizeof(font->msgBuf));
+        if (gThaiMode) {
+            // THAI: Thai text from the table, then the "equip it now?" question in Thai (instead of the English one)
+            static const u16 sThaiEquipPrompt[] = {
+                0x81A5, // new text box
+                0x8E65, 0x8C6F, 0x8B41, 0x8D5B, 0x8B52, 0x8C4A, 0x8DAE, 0x8B4A, 0x8DD7, 0x8C46, 0x8DBE, 0x8E57, 0x8C6F,
+                0x8F43, 0x8F4C, 0x8A42, 0x8D98, 0x8D88, 0x8C47, 0x8EA8, 0x8DD7, // ต้องการสวมใส่ตอนนี้เลยไหม
+                0x8C41,                                                       // ?
+                0x000A, 0x81BC, 0x000B, 0x0C02,                               // two choices, green
+                0x8C46, 0x8F6B,                                               // ใช่
+                0x000A, 0x8C47, 0x8DE6, 0x8C46, 0x8F6B,                       // ไม่ใช่
+                0x000B, 0x0C00, 0x8170,
+            };
+            Message_FindMessageJPN(play, textId);
+            font->msgLength = (u32)font->msgLength;
+            memcpy(font->msgBuf, (char*)font->msgOffset, font->msgLength);
+            {
+                s32 words = (s32)(font->msgLength / 2);
+                s32 end = words - 1;
+                while (end > 0 && font->msgBufWide[end] != 0x8170) {
+                    end--;
+                }
+                if (end > 0 && end + (s32)ARRAY_COUNT(sThaiEquipPrompt) < ARRAY_COUNT(font->msgBufWide)) {
+                    memcpy(&font->msgBufWide[end], sThaiEquipPrompt, sizeof(sThaiEquipPrompt));
+                    font->msgLength = (end + ARRAY_COUNT(sThaiEquipPrompt)) * 2;
+                }
+            }
+            msgCtx->msgLength = font->msgLength;
+        } else {
+            msgCtx->msgLength = font->msgLength = GetEquipNowMessage(font->msgBuf, font->msgOffset, sizeof(font->msgBuf));
+        }
     } else {
         if (gSaveContext.language == LANGUAGE_JPN) {
             Message_FindMessageJPN(play, textId);
