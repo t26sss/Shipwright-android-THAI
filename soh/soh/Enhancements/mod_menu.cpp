@@ -396,6 +396,10 @@ static void RemountMods() {
     auto resMgr = Ship::Context::GetRawInstance()->GetResourceManager();
     auto archiveMgr = resMgr->GetArchiveManager();
 
+    // clear everything cached while the old mods are still visible in the virtual filesystem
+    resMgr->UnloadResources("*");
+    gfx_texture_cache_clear();
+
     auto normalize = [](const std::string& p) { return std::filesystem::path(p).lexically_normal().generic_string(); };
     std::set<std::string> modPaths;
     for (auto& [name, path] : filePaths) {
