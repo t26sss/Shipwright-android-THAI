@@ -10,6 +10,8 @@
 #include <imgui_internal.h> // ClearActiveID, used by the touch scrolling below
 
 #include "mod_menu.h"
+#include "soh/resource/type/Skeleton.h"
+#include "Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/audio/OotrsArchive.h"
 #include "soh/OTRGlobals.h"
 #include "soh/util.h"
@@ -378,6 +380,47 @@ void DisableMod(std::string file) {
     AfterModChange();
 }
 
+// THAI: apply the enabled mod list to the running game without restarting.
+void ApplyModsNow() {
+    auto resMgr = Ship::Context::GetRawInstance()->GetResourceManager();
+    auto archiveMgr = resMgr->GetArchiveManager();
+
+    // 1. clear cached state before the swap (same order the game uses on state teardown)
+    SOH::SkeletonPatcher::ClearSkeletons();
+    resMgr->UnloadResources("alt/*");
+
+    // 2. unmount every mod archive in one pass (single virtual filesystem rebuild)
+    auto normalize = [](const std::string& p) {
+        return std::filesystem::path(p).lexically_normal().generic_string();
+    };
+    std::set<std::string> modPaths;
+    for (auto& [name, path] : filePaths) {
+        modPaths.insert(normalize(path.generic_string()));
+    }
+    auto current = archiveMgr->GetArchives();
+    auto kept = std::make_shared<std::vector<std::shared_ptr<Ship::Archive>>>();
+    for (auto& a : *current) {
+        if (!modPaths.contains(normalize(a->GetPath()))) {
+            kept->push_back(a);
+        }
+    }
+    archiveMgr->SetArchives(kept);
+
+    // 3. mount enabled mods in list order, same as boot
+    for (const auto& mod : enabledModFiles) {
+        auto it = filePaths.find(mod);
+        if (it != filePaths.end()) {
+            archiveMgr->AddArchive(it->second.generic_string());
+        }
+    }
+
+    // 4. refresh whatever the game has cached
+    resMgr->DirtyResources("*");
+    gfx_texture_cache_clear();
+    SOH::SkeletonPatcher::UpdateSkeletons();
+    GameInteractor::Instance->ExecuteHooks<GameInteractor::OnAssetAltChange>();
+}
+
 void HandleModDropBoundaries() {
     const ImGuiPayload* payload = ImGui::GetDragDropPayload();
     if (modRowBounds.empty() || payload == nullptr || !payload->IsDataType("DragMove"))
@@ -625,6 +668,14 @@ void ModMenuWindow::DrawElement() {
                                       ClearSelectedMods();
                                       AfterModChange();
                                   });
+        }
+        ImGui::SameLine();
+        if (UIWidgets::Button(SohGui::T("Apply Now"),
+                              UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline).Color(THEME_COLOR))) {
+            ApplyModsNow();
+            SetEnabledModsCVarValue();
+            Ship::Context::GetRawInstance()->GetConsoleVariables()->Save();
+            editing = false;
         }
         ImGui::SameLine();
         if (UIWidgets::Button(SohGui::T("Apply & Close"),
