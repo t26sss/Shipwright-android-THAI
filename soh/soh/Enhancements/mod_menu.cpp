@@ -10,10 +10,6 @@
 #include <imgui_internal.h> // ClearActiveID, used by the touch scrolling below
 
 #include "mod_menu.h"
-#ifdef __ANDROID__
-#include <jni.h>
-#include <SDL2/SDL.h>
-#endif
 #include "soh/resource/type/Skeleton.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/audio/OotrsArchive.h"
@@ -25,13 +21,6 @@
 #include "soh/SohGui/UIWidgets.hpp"
 #include "soh/SohGui/ThaiText.h"
 
-extern "C" {
-#include "functions.h"
-#include "macros.h"
-#include "variables.h"
-#include "z64.h"
-}
-extern "C" PlayState* gPlayState;
 
 std::vector<std::string> enabledModFiles;
 std::vector<std::string> disabledModFiles;
@@ -392,96 +381,6 @@ void DisableMod(std::string file) {
     AfterModChange();
 }
 
-// THAI: swapping mods while actors/skeletons are alive crashes the game (they point into resource data).
-// So Apply Now only reloads the current area; the actual swap runs at scene teardown (see game.c).
-static bool sModApplyPending = false;
-
-static void RemountMods() {
-    auto resMgr = Ship::Context::GetRawInstance()->GetResourceManager();
-    auto archiveMgr = resMgr->GetArchiveManager();
-
-    // clear everything cached while the old mods are still visible in the virtual filesystem
-    resMgr->UnloadResources("*");
-    gfx_texture_cache_clear();
-
-    auto normalize = [](const std::string& p) { return std::filesystem::path(p).lexically_normal().generic_string(); };
-    std::set<std::string> modPaths;
-    for (auto& [name, path] : filePaths) {
-        modPaths.insert(normalize(path.generic_string()));
-    }
-    auto current = archiveMgr->GetArchives();
-    auto kept = std::make_shared<std::vector<std::shared_ptr<Ship::Archive>>>();
-    for (auto& a : *current) {
-        if (!modPaths.contains(normalize(a->GetPath()))) {
-            kept->push_back(a);
-        }
-    }
-    archiveMgr->SetArchives(kept);
-
-    for (const auto& mod : enabledModFiles) {
-        auto it = filePaths.find(mod);
-        if (it != filePaths.end()) {
-            archiveMgr->AddArchive(it->second.generic_string());
-        }
-    }
-
-    resMgr->UnloadResources("alt/*");
-    gfx_texture_cache_clear();
-}
-
-extern "C" void ModMenu_ApplyPendingMods() {
-    if (!sModApplyPending) {
-        return;
-    }
-    sModApplyPending = false;
-    RemountMods();
-}
-
-void ApplyModsNow() {
-    sModApplyPending = true;
-    if (gPlayState == NULL) {
-        ModMenu_ApplyPendingMods();
-        return;
-    }
-    gPlayState->nextEntranceIndex = gSaveContext.entranceIndex;
-    gPlayState->transitionTrigger = TRANS_TRIGGER_START;
-    gPlayState->transitionType = TRANS_TYPE_FADE_BLACK;
-    gSaveContext.nextTransitionType = TRANS_TYPE_FADE_BLACK;
-}
-
-// THAI: relaunch the app so a changed mod list takes effect (hot-swapping archives crashes the renderer).
-static void RestartApp() {
-#ifdef __ANDROID__
-    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
-    jobject activity = (jobject)SDL_AndroidGetActivity();
-    if (env == nullptr || activity == nullptr) {
-        Ship::Context::GetRawInstance()->GetWindow()->Close();
-        return;
-    }
-    jclass actCls = env->GetObjectClass(activity);
-    jmethodID getPM = env->GetMethodID(actCls, "getPackageManager", "()Landroid/content/pm/PackageManager;");
-    jmethodID getPkg = env->GetMethodID(actCls, "getPackageName", "()Ljava/lang/String;");
-    jobject pm = env->CallObjectMethod(activity, getPM);
-    jstring pkg = (jstring)env->CallObjectMethod(activity, getPkg);
-    jclass pmCls = env->GetObjectClass(pm);
-    jmethodID getLaunch = env->GetMethodID(pmCls, "getLaunchIntentForPackage",
-                                           "(Ljava/lang/String;)Landroid/content/Intent;");
-    jobject intent = env->CallObjectMethod(pm, getLaunch, pkg);
-    if (intent == nullptr) {
-        Ship::Context::GetRawInstance()->GetWindow()->Close();
-        return;
-    }
-    jclass intentCls = env->GetObjectClass(intent);
-    jmethodID addFlags = env->GetMethodID(intentCls, "addFlags", "(I)Landroid/content/Intent;");
-    env->CallObjectMethod(intent, addFlags, (jint)(0x10000000 | 0x00008000)); // NEW_TASK | CLEAR_TASK
-    jmethodID startAct = env->GetMethodID(actCls, "startActivity", "(Landroid/content/Intent;)V");
-    env->CallVoidMethod(activity, startAct, intent);
-    exit(0);
-#else
-    Ship::Context::GetRawInstance()->GetWindow()->Close();
-#endif
-}
-
 void HandleModDropBoundaries() {
     const ImGuiPayload* payload = ImGui::GetDragDropPayload();
     if (modRowBounds.empty() || payload == nullptr || !payload->IsDataType("DragMove"))
@@ -737,14 +636,6 @@ void ModMenuWindow::DrawElement() {
                                       ClearSelectedMods();
                                       AfterModChange();
                                   });
-        }
-        ImGui::SameLine();
-        if (UIWidgets::Button("Apply & Restart",
-                              UIWidgets::ButtonOptions().Size(UIWidgets::Sizes::Inline).Color(THEME_COLOR))) {
-            SetEnabledModsCVarValue();
-            Ship::Context::GetRawInstance()->GetConsoleVariables()->Save();
-            editing = false;
-            RestartApp();
         }
         ImGui::SameLine();
         if (UIWidgets::Button(SohGui::T("Apply & Close"),

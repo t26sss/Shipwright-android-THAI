@@ -30,7 +30,6 @@ GameState* gGameState;
 int gfx_create_framebuffer(uint32_t width, uint32_t height, uint32_t native_width, uint32_t native_height,
                            uint8_t resize, bool forceFixedAspect);
 void gfx_texture_cache_clear();
-void ModMenu_ApplyPendingMods(void);
 
 void GameState_FaultPrint(void) {
     static char sBtnChars[] = "ABZSuldr*+LRudlr";
@@ -497,9 +496,6 @@ void GameState_Destroy(GameState* gameState) {
         ResourceUnloadDirectory("alt/*");
         gfx_texture_cache_clear();
     }
-
-    // THAI: apply mod changes requested from the mod menu now that nothing points into resource data
-    ModMenu_ApplyPendingMods();
 }
 
 GameStateFunc GameState_GetInit(GameState* gameState) {
