@@ -692,6 +692,11 @@ void SohMenu::AddMenuEnhancements() {
         .RaceDisable(false)
         .Options(IntSliderOptions().Min(4).Max(6).DefaultValue(6).Tooltip(
             T("Space between text characters (useful for HD font textures).")));
+    AddWidget(path, T("Thai Letter Tightness: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("ThaiLetterTight"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions().Min(0).Max(4).DefaultValue(2).Tooltip(
+            T("How many pixels closer Thai letters are drawn in text boxes (0 = original spacing).")));
     AddWidget(path, T("Models & Textures"), WIDGET_SEPARATOR_TEXT);
     AddWidget(path, T("Disable LOD"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("DisableLOD"))

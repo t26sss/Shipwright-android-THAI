@@ -1297,7 +1297,7 @@ void Message_DrawTextJPN(PlayState* play, Gfx** gfxP) {
                         // THAI: for high bytes 0x88-0x94 the advance in pixels is (hi - 0x84) = 4..16.
                         // Any other code advances a full 16 pixels.
                         if ((u8)((character >> 8) - 0x88) < 13) {
-                            msgCtx->textPosX += (character >> 8) - 0x84 - 1; // THAI: 1px tighter
+                            msgCtx->textPosX += (character >> 8) - 0x84 - CVarGetInteger(CVAR_ENHANCEMENT("ThaiLetterTight"), 2); // THAI: tighter
                         } else {
                             msgCtx->textPosX += 16;
                         }

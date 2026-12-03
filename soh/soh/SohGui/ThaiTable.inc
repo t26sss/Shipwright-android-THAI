@@ -602,6 +602,8 @@
 { "Infinite...", "ไม่จำกัด..." },
 { "Info", "ข้อมูล" },
 { "Ingame Text Spacing: %d", "ระยะห่างข้อความในเกม: %d" },
+{ "Thai Letter Tightness: %d", "ความชิดของตัวอักษรไทย: %d" },
+{ "How many pixels closer Thai letters are drawn in text boxes (0 = original spacing).", "ตัวอักษรไทยในกล่องข้อความชิดกันขึ้นกี่พิกเซล (0 = ระยะเดิม)" },
 { "Ingo's Race", "การแข่งของอิงโก" },
 { "Input Viewer", "แสดงปุ่มกด" },
 { "Input Viewer Settings", "ตั้งค่าตัวแสดงอินพุต" },
