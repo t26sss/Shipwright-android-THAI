@@ -21,6 +21,13 @@
 #include "soh/SohGui/UIWidgets.hpp"
 #include "soh/SohGui/ThaiText.h"
 
+extern "C" {
+#include "functions.h"
+#include "macros.h"
+#include "variables.h"
+#include "z64.h"
+}
+
 std::vector<std::string> enabledModFiles;
 std::vector<std::string> disabledModFiles;
 std::vector<std::string> unsupportedFiles;
@@ -380,19 +387,15 @@ void DisableMod(std::string file) {
     AfterModChange();
 }
 
-// THAI: apply the enabled mod list to the running game without restarting.
-void ApplyModsNow() {
+// THAI: swapping mods while actors/skeletons are alive crashes the game (they point into resource data).
+// So Apply Now only reloads the current area; the actual swap runs at scene teardown (see game.c).
+static bool sModApplyPending = false;
+
+static void RemountMods() {
     auto resMgr = Ship::Context::GetRawInstance()->GetResourceManager();
     auto archiveMgr = resMgr->GetArchiveManager();
 
-    // 1. clear cached state before the swap (same order the game uses on state teardown)
-    SOH::SkeletonPatcher::ClearSkeletons();
-    resMgr->UnloadResources("alt/*");
-
-    // 2. unmount every mod archive in one pass (single virtual filesystem rebuild)
-    auto normalize = [](const std::string& p) {
-        return std::filesystem::path(p).lexically_normal().generic_string();
-    };
+    auto normalize = [](const std::string& p) { return std::filesystem::path(p).lexically_normal().generic_string(); };
     std::set<std::string> modPaths;
     for (auto& [name, path] : filePaths) {
         modPaths.insert(normalize(path.generic_string()));
@@ -406,7 +409,6 @@ void ApplyModsNow() {
     }
     archiveMgr->SetArchives(kept);
 
-    // 3. mount enabled mods in list order, same as boot
     for (const auto& mod : enabledModFiles) {
         auto it = filePaths.find(mod);
         if (it != filePaths.end()) {
@@ -414,11 +416,28 @@ void ApplyModsNow() {
         }
     }
 
-    // 4. refresh whatever the game has cached
-    resMgr->DirtyResources("*");
+    resMgr->UnloadResources("alt/*");
     gfx_texture_cache_clear();
-    SOH::SkeletonPatcher::UpdateSkeletons();
-    GameInteractor::Instance->ExecuteHooks<GameInteractor::OnAssetAltChange>();
+}
+
+extern "C" void ModMenu_ApplyPendingMods() {
+    if (!sModApplyPending) {
+        return;
+    }
+    sModApplyPending = false;
+    RemountMods();
+}
+
+void ApplyModsNow() {
+    sModApplyPending = true;
+    if (gPlayState == NULL) {
+        ModMenu_ApplyPendingMods();
+        return;
+    }
+    gPlayState->nextEntranceIndex = gSaveContext.entranceIndex;
+    gPlayState->transitionTrigger = TRANS_TRIGGER_START;
+    gPlayState->transitionType = TRANS_TYPE_FADE_BLACK;
+    gSaveContext.nextTransitionType = TRANS_TYPE_FADE_BLACK;
 }
 
 void HandleModDropBoundaries() {
