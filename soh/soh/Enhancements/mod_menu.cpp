@@ -27,6 +27,7 @@ extern "C" {
 #include "variables.h"
 #include "z64.h"
 }
+extern "C" PlayState* gPlayState;
 
 std::vector<std::string> enabledModFiles;
 std::vector<std::string> disabledModFiles;
