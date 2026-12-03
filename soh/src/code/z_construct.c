@@ -438,8 +438,17 @@ void Regs_InitDataImpl(void) {
     WREG(28) = 0;
     R_OW_MINIMAP_X = 238;
     R_OW_MINIMAP_Y = 164;
-    if (!CVarGetInteger(CVAR_ENHANCEMENT("RememberMapToggleState"), 0)) {
-        R_MINIMAP_DISABLED = CVarGetInteger(CVAR_ENHANCEMENT("MinimalUI"), 0);
+    {
+        // THAI: with Minimal UI the minimap toggle also shows/hides the whole HUD. Keep the player's choice when
+        // changing areas instead of hiding the HUD again on every loading zone. The default is only applied
+        // the first time (or every time when neither Minimal UI nor "Remember Minimap State" is on).
+        static u8 sMinimapStateInit = false;
+        bool keepState = CVarGetInteger(CVAR_ENHANCEMENT("RememberMapToggleState"), 0) ||
+                         CVarGetInteger(CVAR_ENHANCEMENT("MinimalUI"), 0);
+        if (!sMinimapStateInit || !keepState) {
+            R_MINIMAP_DISABLED = CVarGetInteger(CVAR_ENHANCEMENT("MinimalUI"), 0);
+            sMinimapStateInit = true;
+        }
     }
     WREG(32) = 122;
     WREG(33) = 60;
