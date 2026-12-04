@@ -894,8 +894,12 @@ u16 Message_DrawItemIcon(PlayState* play, u16 itemId, Gfx** p, u16 i) {
                                 G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         }
     }
-    gSPTextureRectangle(gfx++, (msgCtx->textPosX + R_TEXTBOX_ICON_XPOS) << 2, R_TEXTBOX_ICON_YPOS << 2,
-                        (msgCtx->textPosX + R_TEXTBOX_ICON_XPOS + R_TEXTBOX_ICON_SIZE) << 2,
+    // THAI: anchor the icon to the left edge of the textbox so it stays inside the box and clear of the text.
+    s16 iconX = msgCtx->textPosX + R_TEXTBOX_ICON_XPOS;
+    if ((sDisplayNextMessageAsEnglish ? LANGUAGE_ENG : gSaveContext.language) == LANGUAGE_JPN) {
+        iconX = R_TEXTBOX_X + CVarGetInteger(CVAR_ENHANCEMENT("ThaiIconX"), 8) + ((32 - R_TEXTBOX_ICON_SIZE) / 2);
+    }
+    gSPTextureRectangle(gfx++, iconX << 2, R_TEXTBOX_ICON_YPOS << 2, (iconX + R_TEXTBOX_ICON_SIZE) << 2,
                         (R_TEXTBOX_ICON_YPOS + R_TEXTBOX_ICON_SIZE) << 2, G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
     gDPPipeSync(gfx++);
     gDPSetCombineLERP(gfx++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
@@ -1669,15 +1673,13 @@ void Message_LoadItemIcon(PlayState* play, u16 itemId, s16 y) {
     MessageContext* msgCtx = &play->msgCtx;
     InterfaceContext* interfaceCtx = &play->interfaceCtx;
     u8 language = sDisplayNextMessageAsEnglish ? LANGUAGE_ENG : gSaveContext.language;
-    // THAI: Thai lines start further right than the icon expects, so move the icon left (text stays put)
-    s16 thaiIconShift = (language == LANGUAGE_JPN) ? CVarGetInteger(CVAR_ENHANCEMENT("ThaiIconShift"), 33) : 0;
 
     if (itemId == ITEM_DUNGEON_MAP) {
         interfaceCtx->mapPalette[30] = 0xFF;
         interfaceCtx->mapPalette[31] = 0xFF;
     }
     if (itemId < ITEM_MEDALLION_FOREST) {
-        R_TEXTBOX_ICON_XPOS = R_TEXT_INIT_XPOS - sIconItem32XOffsets[language] - thaiIconShift;
+        R_TEXTBOX_ICON_XPOS = R_TEXT_INIT_XPOS - sIconItem32XOffsets[language];
         R_TEXTBOX_ICON_YPOS = y + 6;
         R_TEXTBOX_ICON_SIZE = 32;
         memcpy((u8*)msgCtx->textboxSegment + MESSAGE_STATIC_TEX_SIZE, gItemIcons[itemId],
@@ -1685,7 +1687,7 @@ void Message_LoadItemIcon(PlayState* play, u16 itemId, s16 y) {
         // "Item 32-0"
         osSyncPrintf("アイテム32-0\n");
     } else {
-        R_TEXTBOX_ICON_XPOS = R_TEXT_INIT_XPOS - sIconItem24XOffsets[language] - thaiIconShift;
+        R_TEXTBOX_ICON_XPOS = R_TEXT_INIT_XPOS - sIconItem24XOffsets[language];
         R_TEXTBOX_ICON_YPOS = y + 10;
         R_TEXTBOX_ICON_SIZE = 24;
         memcpy((u8*)msgCtx->textboxSegment + MESSAGE_STATIC_TEX_SIZE, gItemIcons[itemId],
