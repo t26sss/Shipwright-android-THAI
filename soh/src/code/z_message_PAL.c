@@ -16,6 +16,19 @@
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/Enhancements/savestate_serialize.h"
 
+// THAI: glyph codes 0x9440-0x9442 (กุ, ชั่, ชี่) sit in the 0x94xx range, which would advance 14px although the
+// glyphs are only about as wide as ก / ช. Use the high byte of a same-width glyph so the following letter is not pushed away.
+static u8 Thai_AdvanceHiByte(u16 code) {
+    if (code == 0x9440) {
+        return 0x8D;
+    }
+    if (code == 0x9441 || code == 0x9442) {
+        return 0x8F;
+    }
+    return code >> 8;
+}
+
+
 // #region SOH [NTSC] - Allows custom messages to work on japanese
 static bool sDisplayNextMessageAsEnglish = false;
 static u8 sLastLanguage = LANGUAGE_ENG;
@@ -1296,8 +1309,8 @@ void Message_DrawTextJPN(PlayState* play, Gfx** gfxP) {
                     default:
                         // THAI: for high bytes 0x88-0x94 the advance in pixels is (hi - 0x84) = 4..16.
                         // Any other code advances a full 16 pixels.
-                        if ((u8)((character >> 8) - 0x88) < 13) {
-                            msgCtx->textPosX += (character >> 8) - 0x84 - CVarGetInteger(CVAR_ENHANCEMENT("ThaiLetterTight"), 2); // THAI: tighter
+                        if ((u8)(Thai_AdvanceHiByte(character) - 0x88) < 13) {
+                            msgCtx->textPosX += Thai_AdvanceHiByte(character) - 0x84 - CVarGetInteger(CVAR_ENHANCEMENT("ThaiLetterTight"), 2); // THAI: tighter
                         } else {
                             msgCtx->textPosX += 16;
                         }
@@ -1711,7 +1724,7 @@ s16 Thai_NameCharAdvance(u8 nameChar, s16* isMark) {
         }
     } else {
         u16 g = Font_GetNameGlyphCodeNTSC(nameChar);
-        u8 hi = g >> 8;
+        u8 hi = Thai_AdvanceHiByte(g);
 
         if (hi == 0x96) {
             *isMark = 1;
@@ -1755,7 +1768,7 @@ static void Thai_AddNameGlyph(Font* font, MessageContext* msgCtx, u8 nameChar, s
     } else {
         u8* fontBuf = &font->fontBuf[(nameChar * 32) << 2];
         u16 g = Font_GetNameGlyphCodeNTSC(nameChar);
-        u8 hi = g >> 8;
+        u8 hi = Thai_AdvanceHiByte(g);
 
         for (j = 0; j < FONT_CHAR_TEX_SIZE; j += 4) {
             font->charTexBuf[*charTexIdxPtr + j + 0] = fontBuf[j + 0];
