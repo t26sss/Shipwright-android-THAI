@@ -1085,7 +1085,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsO
 
 // Option "item tap targets follow the HUD" (on by default).
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemFollowHud(JNIEnv*, jobject) {
-    return CVarGetInteger(CVAR_ENHANCEMENT("TouchItemFollowHud"), 1) ? JNI_TRUE : JNI_FALSE;
+    return (ContextReady() && CVarGetInteger(CVAR_ENHANCEMENT("TouchItemFollowHud"), 1)) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemSelectEnabled(JNIEnv*, jobject) {
