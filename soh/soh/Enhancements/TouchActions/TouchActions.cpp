@@ -85,6 +85,54 @@ static bool TapLockOnEnabled() {
 // ---------------------------------------------------------------------------------------------
 static std::atomic<int> sSelectedItem{ -1 };
 
+// THAI: single item slot mode. The HUD shows only one item icon (at the C-down spot); swiping on it cycles through the
+// items on C-left / C-down / C-right and the D-pad (empty slots are skipped). sBrowseSlot is the slot being shown.
+static std::atomic<int> sBrowseSlot{ -1 };
+
+static bool SingleItemEnabled() {
+    return ItemSelectEnabled() && CVarGetInteger(CVAR_ENHANCEMENT("TouchSingleItemSlot"), 0);
+}
+
+// slot 0-2 = C-left / C-down / C-right, 3-6 = D-pad up / down / left / right (only with "D-pad equips")
+static bool SingleSlotFilled(int slot) {
+    if (slot < 0 || slot > 6) {
+        return false;
+    }
+    if (slot >= 3 && !CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0)) {
+        return false;
+    }
+    return gSaveContext.equips.buttonItems[slot + 1] < 0xF0;
+}
+
+static int SingleSlotCurrent() {
+    const int sel = sSelectedItem.load();
+    if (SingleSlotFilled(sel)) {
+        sBrowseSlot.store(sel);
+        return sel;
+    }
+    const int b = sBrowseSlot.load();
+    if (SingleSlotFilled(b)) {
+        return b;
+    }
+    for (int i = 0; i < 7; i++) {
+        if (SingleSlotFilled(i)) {
+            sBrowseSlot.store(i);
+            return i;
+        }
+    }
+    sBrowseSlot.store(-1);
+    return -1;
+}
+
+// Used by the HUD (z_parameter.c): the slot whose item the single icon shows, or -1 for the normal HUD
+// (mode off, pause menu open, or no item equipped at all).
+extern "C" int TouchActions_SingleItemSlot(void) {
+    if (!SingleItemEnabled() || gPlayState == nullptr || gPlayState->pauseCtx.state != 0) {
+        return -1;
+    }
+    return SingleSlotCurrent();
+}
+
 // Called at the start of the player's update with the player's own copy of the input, so menus,
 // textboxes and everything else still see the real A button. While an item is selected, A is
 // turned into the matching C button (pressed / held / released all follow A).
@@ -1042,6 +1090,35 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsI
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemSelectEnabled(JNIEnv*, jobject) {
     return ItemSelectEnabled() ? JNI_TRUE : JNI_FALSE;
+}
+
+// THAI: single item slot mode
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsSingleItemMode(JNIEnv*, jobject) {
+    return SingleItemEnabled() ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeGetSingleItemSlot(JNIEnv*, jobject) {
+    return SingleItemEnabled() ? SingleSlotCurrent() : -1;
+}
+
+// dir > 0: next item, dir < 0: previous. Returns the new slot (0-6), or -1 when there is nothing to switch to.
+extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeCycleItem(JNIEnv*, jobject, jint dir) {
+    if (!SingleItemEnabled()) {
+        return -1;
+    }
+    const int cur = SingleSlotCurrent();
+    if (cur < 0) {
+        return -1;
+    }
+    const int step = dir < 0 ? -1 : 1;
+    for (int i = 1; i <= 7; i++) {
+        const int n = (((cur + step * i) % 7) + 7) % 7;
+        if (SingleSlotFilled(n)) {
+            sBrowseSlot.store(n);
+            return n;
+        }
+    }
+    return cur;
 }
 
 // True while the pause menu is open. There the right-side drag must act as the C buttons (to assign items).

@@ -905,6 +905,9 @@ public class MainActivity extends SDLActivity{
     // Tap an item icon to select it; A then uses it (see TouchActions.cpp). slot -1 = none.
     public native void nativeSetSelectedItem(int slot);
     public native boolean nativeIsItemSelectEnabled();
+    public native boolean nativeIsSingleItemMode();
+    public native int nativeGetSingleItemSlot();
+    public native int nativeCycleItem(int dir);
     public native boolean nativeIsDpadEquipsEnabled();
     public native boolean nativeIsOcarinaDpadMode();
     public native void nativeTouchCUp(boolean down);
@@ -2429,9 +2432,51 @@ public class MainActivity extends SDLActivity{
                     handleGameMenuTap(event);
                     return true;
                 }
+                // Single item slot: swipe left / right on the one visible icon to change the item, tap to select.
+                if (slot == 1 && singleItemUiActive()) {
+                    switch (event.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            singleSwipeDownX = event.getRawX();
+                            singleSwipeDownY = event.getRawY();
+                            singleSwiped = false;
+                            return true;
+                        case MotionEvent.ACTION_MOVE: {
+                            float dx = event.getRawX() - singleSwipeDownX;
+                            float dy = event.getRawY() - singleSwipeDownY;
+                            if (Math.abs(dx) > dpToPixels(32) && Math.abs(dx) > Math.abs(dy)) {
+                                cycleSingleItem(dx < 0 ? 1 : -1);
+                                // restart from here so one long drag can step through several items
+                                singleSwipeDownX = event.getRawX();
+                                singleSwipeDownY = event.getRawY();
+                                singleSwiped = true;
+                            }
+                            return true;
+                        }
+                        case MotionEvent.ACTION_UP:
+                            if (!singleSwiped && Math.hypot(event.getRawX() - singleSwipeDownX,
+                                    event.getRawY() - singleSwipeDownY) < dpToPixels(16)) {
+                                v.performClick();
+                            }
+                            return true;
+                        default:
+                            return true;
+                    }
+                }
                 return false;
             });
-            b.setOnClickListener(v -> selectItemSlot(selectedItemSlot == slot ? -1 : slot));
+            b.setOnClickListener(v -> {
+                if (slot != 7 && singleItemUiActive()) {
+                    int cur;
+                    try {
+                        cur = nativeGetSingleItemSlot();
+                    } catch (Throwable t) {
+                        return;
+                    }
+                    if (cur >= 0) selectItemSlot(selectedItemSlot == cur ? -1 : cur);
+                } else {
+                    selectItemSlot(selectedItemSlot == slot ? -1 : slot);
+                }
+            });
         }
     }
 
@@ -2441,6 +2486,34 @@ public class MainActivity extends SDLActivity{
         setItemButtonHeld(false);
         nativeSetSelectedItem(slot);
         refreshItemSlotVisuals();
+    }
+
+    private float singleSwipeDownX, singleSwipeDownY;
+    private boolean singleSwiped;
+
+    // True while the single item slot mode is on (and the pause menu is closed): only the C-down tap area is used.
+    private boolean singleItemUiActive() {
+        try {
+            return nativeIsSingleItemMode() && !nativeIsGamePaused();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    // Swipe on the single item icon: dir > 0 next item, dir < 0 previous. The new item is selected straight away.
+    private void cycleSingleItem(int dir) {
+        int n;
+        try {
+            n = nativeCycleItem(dir);
+        } catch (Throwable t) {
+            return;
+        }
+        if (n >= 0) {
+            selectItemSlot(n);
+            if (overlayView != null) {
+                overlayView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            }
+        }
     }
 
     // Transparent normally, a yellow ring on the selected icon, a dashed outline while editing the layout.
@@ -2453,7 +2526,8 @@ public class MainActivity extends SDLActivity{
                 ring = new android.graphics.drawable.GradientDrawable();
                 ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
                 ring.setStroke(dpToPixels(2), 0xCCFFFFFF, dpToPixels(6), dpToPixels(4));
-            } else if (i == selectedItemSlot) {
+            } else if (i == selectedItemSlot
+                    || (i == 1 && selectedItemSlot >= 0 && selectedItemSlot <= 6 && singleItemUiActive())) {
                 ring = new android.graphics.drawable.GradientDrawable();
                 ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
                 ring.setStroke(dpToPixels(3), 0xFFFFD84A);
@@ -2512,10 +2586,12 @@ public class MainActivity extends SDLActivity{
             selectItemSlot(-1);
         }
         boolean dpad = nativeIsDpadEquipsEnabled();
+        boolean single = singleItemUiActive();
         for (int i = 0; i < itemSlots.length; i++) {
             Button b = itemSlots[i];
             if (b != null) {
                 boolean show = (i < 3 || i == 7 || dpad) && enabled;
+                if (single && i != 1 && i != 7) show = false;
                 b.setVisibility(show || touchEditMode ? View.VISIBLE : View.GONE);
             }
         }

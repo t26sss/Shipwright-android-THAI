@@ -739,6 +739,13 @@ void SohMenu::AddMenuSettings() {
               "selected, A uses that item: hold to aim, drag the screen to look around, release to fire. Use "
               "'Edit Touch Button Positions' to line the tap areas up with the icons. Disabled during race "
               "lockout.")));
+    AddWidget(path, T("Single Item Slot (Swipe)"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchSingleItemSlot"))
+        .Options(CheckboxOptions().Tooltip(
+            T("Needs 'Tap Item Icons, A Uses Item'. The HUD shows one item icon (at the C-down spot). Swipe left / "
+              "right on it to switch between the items on C-left / C-down / C-right and the D-pad (empty slots are "
+              "skipped). Tap it to select / deselect; while selected, A uses the item. The normal HUD comes back in "
+              "the pause menu.")));
     AddWidget(path, T("Item Tap Areas Follow HUD"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchItemFollowHud"))
         .Options(CheckboxOptions().Tooltip(

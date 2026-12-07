@@ -26,6 +26,15 @@
 
 #include "message_data_static.h"
 #include <libultraship/bridge/consolevariablebridge.h>
+
+// THAI: single item slot mode (see TouchActions.cpp). -1 = normal HUD, 0-6 = the slot shown in the C-down spot.
+extern int TouchActions_SingleItemSlot(void);
+
+static s16 TouchSingleItemAlpha(InterfaceContext* ic, int slot) {
+    s16 a[7] = { ic->cLeftAlpha,  ic->cDownAlpha,   ic->cRightAlpha,  ic->dpadUpAlpha,
+                 ic->dpadDownAlpha, ic->dpadLeftAlpha, ic->dpadRightAlpha };
+    return a[slot];
+}
 extern MessageTableEntry* sNesMessageEntryTablePtr;
 extern MessageTableEntry* sGerMessageEntryTablePtr;
 extern MessageTableEntry* sFraMessageEntryTablePtr;
@@ -4142,6 +4151,9 @@ void Interface_DrawItemButtons(PlayState* play) {
         C_Down_BTN_Pos[0] = OTRGetRectDimensionFromRightEdge(C_Down_BTN_Pos_ori[0]);
     }
 
+    int touchSingleSlot = TouchActions_SingleItemSlot();
+    s16 touchSingleAlpha = (touchSingleSlot >= 0) ? TouchSingleItemAlpha(interfaceCtx, touchSingleSlot) : 0;
+
     OPEN_DISPS(play->state.gfxCtx);
 
     // B Button Color & Texture
@@ -4159,7 +4171,7 @@ void Interface_DrawItemButtons(PlayState* play) {
     // C-Left Button Color & Texture
     gDPPipeSync(OVERLAY_DISP++);
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cLeftButtonColor.r, cLeftButtonColor.g, cLeftButtonColor.b,
-                    interfaceCtx->cLeftAlpha);
+                    (touchSingleSlot >= 0) ? 0 : interfaceCtx->cLeftAlpha);
     // THAI: remember where the C-left button is so the pause menu can be tapped there
     TouchMenu_SetHudButton(3, C_Left_BTN_Pos[0] + R_ITEM_BTN_WIDTH(1) / 2.0f,
                            C_Left_BTN_Pos[1] + R_ITEM_BTN_WIDTH(1) / 2.0f, 255.0f);
@@ -4170,7 +4182,7 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     // C-Down Button Color & Texture
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cDownButtonColor.r, cDownButtonColor.g, cDownButtonColor.b,
-                    interfaceCtx->cDownAlpha);
+                    (touchSingleSlot >= 0) ? touchSingleAlpha : interfaceCtx->cDownAlpha);
     // THAI: remember where the C-down button is so the pause menu can be tapped there
     TouchMenu_SetHudButton(4, C_Down_BTN_Pos[0] + R_ITEM_BTN_WIDTH(2) / 2.0f,
                            C_Down_BTN_Pos[1] + R_ITEM_BTN_WIDTH(2) / 2.0f, 255.0f);
@@ -4181,7 +4193,7 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     // C-Right Button Color & Texture
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cRightButtonColor.r, cRightButtonColor.g, cRightButtonColor.b,
-                    interfaceCtx->cRightAlpha);
+                    (touchSingleSlot >= 0) ? 0 : interfaceCtx->cRightAlpha);
     // THAI: remember where the C-right button is so the pause menu can be tapped there
     TouchMenu_SetHudButton(5, C_Right_BTN_Pos[0] + R_ITEM_BTN_WIDTH(3) / 2.0f,
                            C_Right_BTN_Pos[1] + R_ITEM_BTN_WIDTH(3) / 2.0f, 255.0f);
@@ -5589,8 +5601,10 @@ void Interface_Draw(PlayState* play) {
 
         gDPPipeSync(OVERLAY_DISP++);
 
+        int touchSingle = TouchActions_SingleItemSlot();
+
         // C-Left Button Icon & Ammo Count
-        if (gSaveContext.equips.buttonItems[1] < 0xF0) {
+        if (gSaveContext.equips.buttonItems[1] < 0xF0 && touchSingle < 0) {
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, interfaceCtx->cLeftAlpha);
             gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATERGBA_PRIM, G_CC_MODULATERGBA_PRIM);
             Interface_DrawItemIconTexture(play, gItemIcons[gSaveContext.equips.buttonItems[1]], 1);
@@ -5603,20 +5617,28 @@ void Interface_Draw(PlayState* play) {
         gDPPipeSync(OVERLAY_DISP++);
 
         // C-Down Button Icon & Ammo Count
+        // THAI: single item slot - the C-down spot shows the item picked by swiping (swapped in only while drawing)
+        u8 touchSavedCDown = gSaveContext.equips.buttonItems[2];
+        s16 touchDownAlpha = interfaceCtx->cDownAlpha;
+        if (touchSingle >= 0) {
+            gSaveContext.equips.buttonItems[2] = gSaveContext.equips.buttonItems[touchSingle + 1];
+            touchDownAlpha = TouchSingleItemAlpha(interfaceCtx, touchSingle);
+        }
         if (gSaveContext.equips.buttonItems[2] < 0xF0) {
-            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, interfaceCtx->cDownAlpha);
+            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, touchDownAlpha);
             gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATERGBA_PRIM, G_CC_MODULATERGBA_PRIM);
             Interface_DrawItemIconTexture(play, gItemIcons[gSaveContext.equips.buttonItems[2]], 2);
             gDPPipeSync(OVERLAY_DISP++);
             gDPSetCombineLERP(OVERLAY_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
                               PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
-            Interface_DrawAmmoCount(play, 2, interfaceCtx->cDownAlpha);
+            Interface_DrawAmmoCount(play, 2, touchDownAlpha);
         }
+        gSaveContext.equips.buttonItems[2] = touchSavedCDown;
 
         gDPPipeSync(OVERLAY_DISP++);
 
         // C-Right Button Icon & Ammo Count
-        if (gSaveContext.equips.buttonItems[3] < 0xF0) {
+        if (gSaveContext.equips.buttonItems[3] < 0xF0 && touchSingle < 0) {
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, interfaceCtx->cRightAlpha);
             gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATERGBA_PRIM, G_CC_MODULATERGBA_PRIM);
             Interface_DrawItemIconTexture(play, gItemIcons[gSaveContext.equips.buttonItems[3]], 3);
@@ -5626,7 +5648,7 @@ void Interface_Draw(PlayState* play) {
             Interface_DrawAmmoCount(play, 3, interfaceCtx->cRightAlpha);
         }
 
-        if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+        if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0 && touchSingle < 0) {
             // DPad is only greyed-out when all 4 DPad directions are too
             uint16_t dpadAlpha =
                 MAX(MAX(MAX(interfaceCtx->dpadUpAlpha, interfaceCtx->dpadDownAlpha), interfaceCtx->dpadLeftAlpha),
