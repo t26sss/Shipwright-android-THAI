@@ -22,6 +22,23 @@ MapData* gMapData;
 static s16 sPlayerInitialPosX = 0;
 static s16 sPlayerInitialPosZ = 0;
 static s16 sPlayerInitialDirection = 0;
+
+// THAI: minimap markers. The player is a round dot (no facing arrow) and the entrance is a short bar across the
+// direction you came in, instead of the two compass arrows. Sizes are in tenths of a screen pixel (the marker
+// matrix is scaled by 0.1); the colour comes from the primitive colour, so the HUD colour options still work.
+static Vtx sMinimapDotVtx[] = {
+    VTX(0, 0, 0, 0, 0, 255, 255, 255, 255),     VTX(25, 0, 0, 0, 0, 255, 255, 255, 255),
+    VTX(18, 0, 18, 0, 0, 255, 255, 255, 255),   VTX(0, 0, 25, 0, 0, 255, 255, 255, 255),
+    VTX(-18, 0, 18, 0, 0, 255, 255, 255, 255),  VTX(-25, 0, 0, 0, 0, 255, 255, 255, 255),
+    VTX(-18, 0, -18, 0, 0, 255, 255, 255, 255), VTX(0, 0, -25, 0, 0, 255, 255, 255, 255),
+    VTX(18, 0, -18, 0, 0, 255, 255, 255, 255),
+};
+static Vtx sMinimapBarVtx[] = {
+    VTX(-35, 0, -8, 0, 0, 255, 255, 255, 255),
+    VTX(35, 0, -8, 0, 0, 255, 255, 255, 255),
+    VTX(35, 0, 8, 0, 0, 255, 255, 255, 255),
+    VTX(-35, 0, 8, 0, 0, 255, 255, 255, 255),
+};
 s16 sEntranceIconMapIndex = 0;
 
 #define MAP_EXP_SHIP_SAVESTATE_FIELDS(F) \
@@ -712,7 +729,7 @@ void Minimap_DrawCompassIcons(PlayState* play) {
             Matrix_Translate(OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX) / 10.0f),
                              (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ) / 10.0f, 0.0f, MTXMODE_NEW);
         }
-        Matrix_Scale(0.4f, 0.4f, 0.4f, MTXMODE_APPLY);
+        Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
         Matrix_RotateX(-1.6f, MTXMODE_APPLY);
         tempX = ((0x7FFF - player->actor.shape.rot.y) / 0x400) *
                 (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1);
@@ -721,7 +738,13 @@ void Minimap_DrawCompassIcons(PlayState* play) {
 
         gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, currentPositionColor.r, currentPositionColor.g, currentPositionColor.b,
                         255);
-        gSPDisplayList(OVERLAY_DISP++, gCompassArrowDL);
+        // THAI: a dot instead of the arrow
+        gSPClearGeometryMode(OVERLAY_DISP++, G_CULL_BOTH);
+        gSPVertex(OVERLAY_DISP++, sMinimapDotVtx, 9, 0);
+        gSP2Triangles(OVERLAY_DISP++, 0, 1, 2, 0, 0, 2, 3, 0);
+        gSP2Triangles(OVERLAY_DISP++, 0, 3, 4, 0, 0, 4, 5, 0);
+        gSP2Triangles(OVERLAY_DISP++, 0, 5, 6, 0, 0, 6, 7, 0);
+        gSP2Triangles(OVERLAY_DISP++, 0, 7, 8, 0, 0, 8, 1, 0);
 
         // Player map entry (red arrow)
         tempX = sPlayerInitialPosX;
@@ -764,7 +787,7 @@ void Minimap_DrawCompassIcons(PlayState* play) {
             Matrix_Translate(OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX) / 10.0f),
                              (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ) / 10.0f, 0.0f, MTXMODE_NEW);
         }
-        Matrix_Scale(VREG(9) / 100.0f, VREG(9) / 100.0f, VREG(9) / 100.0f, MTXMODE_APPLY);
+        Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
         Matrix_RotateX(VREG(52) / 10.0f, MTXMODE_APPLY);
         Matrix_RotateY((sPlayerInitialDirection * (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1)) /
                            10.0f,
@@ -772,7 +795,10 @@ void Minimap_DrawCompassIcons(PlayState* play) {
         gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
 
         gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, lastEntranceColor.r, lastEntranceColor.g, lastEntranceColor.b, 255);
-        gSPDisplayList(OVERLAY_DISP++, gCompassArrowDL);
+        // THAI: a short bar across the entrance direction instead of the arrow
+        gSPClearGeometryMode(OVERLAY_DISP++, G_CULL_BOTH);
+        gSPVertex(OVERLAY_DISP++, sMinimapBarVtx, 4, 0);
+        gSP2Triangles(OVERLAY_DISP++, 0, 1, 2, 0, 0, 2, 3, 0);
     }
 
     CLOSE_DISPS(play->state.gfxCtx);
