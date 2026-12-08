@@ -74,6 +74,14 @@ static bool ItemSelectEnabled() {
     return ChangesAllowed() && CVarGetInteger(CVAR_TOUCH_ITEM_SELECT, 0);
 }
 
+// Separate "Use Item" button: the selected item is used by that on-screen button and A always stays A.
+#define CVAR_TOUCH_USE_ITEM_BUTTON CVAR_ENHANCEMENT("TouchUseItemButton")
+static std::atomic<bool> sUseItemHeld{ false };
+
+static bool UseItemButtonEnabled() {
+    return ItemSelectEnabled() && CVarGetInteger(CVAR_TOUCH_USE_ITEM_BUTTON, 0);
+}
+
 static bool TapLockOnEnabled() {
     return ChangesAllowed() && CVarGetInteger(CVAR_TOUCH_TAP_LOCKON, 0);
 }
@@ -411,7 +419,28 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     }
     sCUpPrev = cUp;
 
-    if (ItemSelectEnabled()) {
+    static u16 sUseItemPrevButton = 0;
+    if (UseItemButtonEnabled()) {
+        // A stays A. The Use Item button presses the selected item's button instead (sword: B = attack);
+        // held / pressed / released follow the button, so aiming (hold) and firing (release) still work.
+        static const u16 useButtons[8] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
+                                           BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT, BTN_B };
+        const int slot = sSelectedItem.load();
+        const u16 btn = (sUseItemHeld.load() && slot >= 0 && slot <= 7) ? useButtons[slot] : 0;
+        if (btn != 0) {
+            input->cur.button |= btn;
+            if (sUseItemPrevButton == btn) {
+                input->prev.button |= btn;
+            } else {
+                input->press.button |= btn;
+            }
+        }
+        if (sUseItemPrevButton != 0 && sUseItemPrevButton != btn) {
+            input->rel.button |= sUseItemPrevButton;
+        }
+        sUseItemPrevButton = btn;
+    } else if (ItemSelectEnabled()) {
+        sUseItemPrevButton = 0;
         const int slot = sSelectedItem.load();
         // Slot 7 (the sword) only draws it: A stays A (roll), it must not become B (attack)
         if (slot >= 0 && slot <= 6 && !AHasContextAction()) {
@@ -1110,6 +1139,14 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsI
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemSelectEnabled(JNIEnv*, jobject) {
     return ItemSelectEnabled() ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsUseItemButtonEnabled(JNIEnv*, jobject) {
+    return UseItemButtonEnabled() ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetUseItemHeld(JNIEnv*, jobject, jboolean held) {
+    sUseItemHeld.store(held == JNI_TRUE);
 }
 
 // THAI: single item slot mode

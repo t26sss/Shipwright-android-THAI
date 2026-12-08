@@ -905,6 +905,9 @@ public class MainActivity extends SDLActivity{
     // Tap an item icon to select it; A then uses it (see TouchActions.cpp). slot -1 = none.
     public native void nativeSetSelectedItem(int slot);
     public native boolean nativeIsItemSelectEnabled();
+    // Separate "Use Item" button (see TouchActions.cpp): uses the selected item, A stays A.
+    public native boolean nativeIsUseItemButtonEnabled();
+    public native void nativeSetUseItemHeld(boolean held);
     public native boolean nativeIsSingleItemMode();
     public native int nativeGetSingleItemSlot();
     public native int nativeCycleItem(int dir);
@@ -968,6 +971,7 @@ public class MainActivity extends SDLActivity{
     private Button buttonDpadUp, buttonDpadDown, buttonDpadLeft, buttonDpadRight;
     private Button buttonLB, buttonRB, buttonZL, buttonZR, buttonStart, buttonBack;
     private Button buttonJump, buttonRoll, buttonRun, buttonNavi, buttonZHold;
+    private Button buttonUseItem;
     // "Z Hold" toggle: while on, Z (the ZL trigger) stays pressed until it is tapped again.
     private boolean zHoldOn = false;
     // Same for the ZR trigger (shield): hold it briefly, drag, and it stays pressed until pressed again.
@@ -1107,6 +1111,7 @@ public class MainActivity extends SDLActivity{
         buttonRun = overlayView.findViewById(R.id.buttonRun);
         buttonNavi = overlayView.findViewById(R.id.buttonNavi);
         buttonZHold = overlayView.findViewById(R.id.buttonZHold);
+        buttonUseItem = overlayView.findViewById(R.id.buttonUseItem);
         itemSlots[0] = overlayView.findViewById(R.id.buttonItemLeft);
         itemSlots[1] = overlayView.findViewById(R.id.buttonItemDown);
         itemSlots[2] = overlayView.findViewById(R.id.buttonItemRight);
@@ -1177,6 +1182,7 @@ public class MainActivity extends SDLActivity{
         addSprintTouchListener(buttonRun);
         addCUpTouchListener(buttonNavi);
         addZHoldToggleListener(buttonZHold);
+        addUseItemTouchListener(buttonUseItem);
         attachItemSlotListeners();
         // Order matters: index 0..3 = up, down, left, right (same order as ControllerButtons.BUTTON_DPAD_*).
         setupDpadButton(buttonDpadUp, 0);
@@ -1383,6 +1389,8 @@ public class MainActivity extends SDLActivity{
         addHideableGroup("run", buttonRun);
         addHideableGroup("navi", buttonNavi);
         addHideableGroup("zhold", buttonZHold);
+        // Shown by its own setting ("Separate Use Item Button"), so movable but not in the show/hide list.
+        moveGroups.add(new MoveGroup("useitem", new View[]{buttonUseItem}, new View[]{buttonUseItem}));
         // Tap areas over the HUD item icons (shown by their own setting, so not in the show/hide list).
         String[] slotNames = {"itemL", "itemD", "itemR", "itemDU", "itemDD", "itemDL", "itemDR", "itemB"};
         for (int i = 0; i < slotNames.length; i++) {
@@ -1694,7 +1702,7 @@ public class MainActivity extends SDLActivity{
         // The buttons that have no picture (X, Y, L, R, Back, Z Hold and the D-pad) were drawn almost see-through
         // next to the pictures. With pictures on they get a clear white ring / cross like the others, and the
         // opacity slider scales them the same way.
-        Button[] plain = {buttonX, buttonY, buttonLB, buttonRB, buttonBack, buttonZHold};
+        Button[] plain = {buttonX, buttonY, buttonLB, buttonRB, buttonBack, buttonZHold, buttonUseItem};
         for (Button b : plain) {
             if (b == null) continue;
             if (b == buttonBack) {
@@ -2575,6 +2583,7 @@ public class MainActivity extends SDLActivity{
 
     // Slots only exist while the "Tap item icons" option is on (or while editing the layout).
     private void syncItemSlotsWithSetting() {
+        syncUseItemButton();
         if (ocarinaEditMode || ocarinaDpadActive) {
             for (Button b : itemSlots) {
                 if (b != null) b.setVisibility(View.GONE);
@@ -2807,6 +2816,39 @@ public class MainActivity extends SDLActivity{
             lastTapX = x;
             lastTapY = y;
         }
+    }
+
+    // Use Item: press / hold / release the selected item's button (A keeps its own job).
+    private void addUseItemTouchListener(Button button) {
+        if (touchEditMode || button == null) {
+            return;
+        }
+        button.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    nativeSetUseItemHeld(true);
+                    v.setPressed(true);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    nativeSetUseItemHeld(false);
+                    v.setPressed(false);
+                    break;
+            }
+            return true;
+        });
+    }
+
+    private void syncUseItemButton() {
+        if (buttonUseItem == null) {
+            return;
+        }
+        boolean show = !ocarinaEditMode && !ocarinaDpadActive && nativeIsUseItemButtonEnabled();
+        if (!show && buttonUseItem.getVisibility() == View.VISIBLE) {
+            nativeSetUseItemHeld(false);
+            buttonUseItem.setPressed(false);
+        }
+        buttonUseItem.setVisibility(show || touchEditMode ? View.VISIBLE : View.GONE);
     }
 
     // Z Hold: tap once to keep Z pressed, tap again to let go.

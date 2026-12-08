@@ -330,6 +330,23 @@
         app:layout_constraintTop_toTopOf="parent"
         android:textColor="#60FFFFFF"/>
 
+    <!-- Use Item: uses the selected item while A keeps its own job (shown by "Separate Use Item Button"). -->
+    <Button
+        android:id="@+id/buttonUseItem"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_marginEnd="110dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/ic_button"
+        android:padding="0dp"
+        android:text="Use"
+        android:textAllCaps="false"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        android:textColor="#60FFFFFF"/>
+
     <!-- Invisible tap targets over the C-button item icons (position set in code, movable). -->
     <Button
         android:id="@+id/buttonItemLeft"

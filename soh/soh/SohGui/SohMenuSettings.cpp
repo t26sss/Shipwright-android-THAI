@@ -747,6 +747,12 @@ void SohMenu::AddMenuSettings() {
               "selected, A uses that item: hold to aim, drag the screen to look around, release to fire. Use "
               "'Edit Touch Button Positions' to line the tap areas up with the icons. Disabled during race "
               "lockout.")));
+    AddWidget(path, T("Separate Use Item Button"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchUseItemButton"))
+        .Options(CheckboxOptions().Tooltip(
+            T("Needs 'Tap Item Icons, A Uses Item'. Shows a Use Item button that uses the selected item, and A "
+              "always keeps its normal job (open, talk, roll...). Off: A uses the selected item, except when A "
+              "shows an action such as Open, Check or Speak.")));
     AddWidget(path, T("Single Item Slot (Swipe)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchSingleItemSlot"))
         .Options(CheckboxOptions().Tooltip(

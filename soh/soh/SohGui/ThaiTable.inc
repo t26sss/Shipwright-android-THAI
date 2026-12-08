@@ -2001,6 +2001,8 @@
 { "Stick axis threshold:", "เกณฑ์แกนสติ๊ก:" },
 { "Sticks and triggers: push all the way, then let go. Space skips, Escape cancels.", "สติ๊กและทริกเกอร์: กดสุดแล้วปล่อย Space เพื่อข้าม Escape เพื่อยกเลิก" },
 { "Tap Item Icons, A Uses Item", "แตะไอคอนไอเทม, A ใช้ไอเทม" },
+{ "Separate Use Item Button", "ปุ่มใช้ไอเทมแยก" },
+{ "Needs 'Tap Item Icons, A Uses Item'. Shows a Use Item button that uses the selected item, and A always keeps its normal job (open, talk, roll...). Off: A uses the selected item, except when A shows an action such as Open, Check or Speak.", "ต้องเปิด 'แตะไอคอนไอเทม, A ใช้ไอเทม' ก่อน จะมีปุ่ม Use สำหรับใช้ไอเทมที่เลือกไว้ และปุ่ม A จะทำหน้าที่ปกติเสมอ (เปิด, คุย, กลิ้ง...) ถ้าปิด: A ใช้ไอเทมที่เลือกไว้ ยกเว้นตอนที่ A ขึ้นคำสั่งอย่าง เปิด, ตรวจ หรือพูด" },
 { "Item Tap Areas Follow HUD", "จุดแตะไอเทมย้ายตาม HUD" },
 { "On (default): the tap areas over the sword, C and D-pad icons move to wherever the HUD draws them. Off: place them yourself with 'Edit Touch Button Positions'.", "เปิด (ค่าเริ่มต้น): จุดแตะบนไอคอนดาบ, C และ D-pad ย้ายตามตำแหน่งที่ HUD วาดไว้ ปิด: ย้ายเองด้วย 'แก้ไขตำแหน่งปุ่มสัมผัส'" },
 { "Text Color", "สีข้อความ" },
