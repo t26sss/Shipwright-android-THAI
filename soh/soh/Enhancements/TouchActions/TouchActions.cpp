@@ -368,6 +368,26 @@ static bool TryZReleaseTapLock(Input* input) {
 
 static void TapInteractInject(Input* input);
 
+// A keeps its own job while the game offers something to do with it (open a door, talk, check, climb, grab...),
+// so a selected item is not used instead (e.g. a lit Deku Stick being swung at a door and going out).
+static bool AHasContextAction() {
+    if (gPlayState == nullptr) {
+        return false;
+    }
+    switch (gPlayState->interfaceCtx.unk_1F0) {
+        case DO_ACTION_CHECK:
+        case DO_ACTION_ENTER:
+        case DO_ACTION_OPEN:
+        case DO_ACTION_CLIMB:
+        case DO_ACTION_DOWN:
+        case DO_ACTION_SPEAK:
+        case DO_ACTION_GRAB:
+            return true;
+        default:
+            return false;
+    }
+}
+
 extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     if (input == nullptr) {
         return;
@@ -394,7 +414,7 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     if (ItemSelectEnabled()) {
         const int slot = sSelectedItem.load();
         // Slot 7 (the sword) only draws it: A stays A (roll), it must not become B (attack)
-        if (slot >= 0 && slot <= 6) {
+        if (slot >= 0 && slot <= 6 && !AHasContextAction()) {
             static const u16 cButtons[8] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
                                              BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT, BTN_B };
             OSContPad* pads[] = { &input->cur, &input->prev, &input->press, &input->rel };
