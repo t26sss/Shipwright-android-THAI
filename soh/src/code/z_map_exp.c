@@ -33,6 +33,20 @@ static Vtx sMinimapDotVtx[] = {
     VTX(-18, 0, -18, 0, 0, 255, 255, 255, 255), VTX(0, 0, -25, 0, 0, 255, 255, 255, 255),
     VTX(18, 0, -18, 0, 0, 255, 255, 255, 255),
 };
+// THAI: each overworld map has its own N64 x position (OWMinimapPosX), made for the bottom-right corner. When the
+// minimap is anchored to the left those differences made some maps sit far right and others run off the left edge.
+// With the left anchor, every overworld map (and its icons) is shifted so its left edge lands at the same spot.
+#define MINIMAP_LEFT_ALIGN_X 238 // the default R_OW_MINIMAP_X, so an existing PosX keeps roughly the same place
+static s16 Minimap_LeftAnchorShiftX(PlayState* play) {
+    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ANCHOR_LEFT) {
+        return 0;
+    }
+    if (play->sceneNum < SCENE_HYRULE_FIELD || play->sceneNum > SCENE_OUTSIDE_GANONS_CASTLE) {
+        return 0; // dungeon maps already share one position
+    }
+    return MINIMAP_LEFT_ALIGN_X - R_OW_MINIMAP_X;
+}
+
 static Vtx sMinimapBarVtx[] = {
     VTX(-35, 0, -8, 0, 0, 255, 255, 255, 255),
     VTX(35, 0, -8, 0, 0, 255, 255, 255, 255),
@@ -698,7 +712,7 @@ void Minimap_DrawCompassIcons(PlayState* play) {
                     X_Margins_Minimap = Left_MM_Margin;
                 };
                 Matrix_Translate(
-                    OTRGetDimensionFromLeftEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX +
+                    OTRGetDimensionFromLeftEdge((tempXOffset + Minimap_LeftAnchorShiftX(play) * 10 + (X_Margins_Minimap * 10) + tempX +
                                                  (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
                                                 10.0f),
                     (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
@@ -757,7 +771,7 @@ void Minimap_DrawCompassIcons(PlayState* play) {
                     X_Margins_Minimap = Left_MM_Margin;
                 };
                 Matrix_Translate(
-                    OTRGetDimensionFromLeftEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX +
+                    OTRGetDimensionFromLeftEdge((tempXOffset + Minimap_LeftAnchorShiftX(play) * 10 + (X_Margins_Minimap * 10) + tempX +
                                                  (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
                                                 10.0f),
                     (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
@@ -999,7 +1013,7 @@ void Minimap_Draw(PlayState* play) {
                                 X_Margins_Minimap = Left_MM_Margin;
                             };
                             oWMiniMapX = OTRGetDimensionFromLeftEdge(
-                                R_OW_MINIMAP_X + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
+                                R_OW_MINIMAP_X + Minimap_LeftAnchorShiftX(play) + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
                                 X_Margins_Minimap);
                         } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
                             if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
@@ -1063,7 +1077,7 @@ void Minimap_Draw(PlayState* play) {
                                     X_Margins_Minimap = Left_MM_Margin;
                                 };
                                 entranceX = OTRGetRectDimensionFromLeftEdge(
-                                    newX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
+                                    newX + Minimap_LeftAnchorShiftX(play) + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
                             } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
                                 if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
                                     X_Margins_Minimap = Right_MM_Margin;
@@ -1111,7 +1125,7 @@ void Minimap_Draw(PlayState* play) {
                                 X_Margins_Minimap = Left_MM_Margin;
                             };
                             entranceX = OTRGetRectDimensionFromLeftEdge(
-                                origX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
+                                origX + Minimap_LeftAnchorShiftX(play) + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
                         } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
                             if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
                                 X_Margins_Minimap = Right_MM_Margin;
