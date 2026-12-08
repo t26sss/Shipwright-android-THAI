@@ -27,11 +27,11 @@ static s16 sPlayerInitialDirection = 0;
 // direction you came in, instead of the two compass arrows. Sizes are in tenths of a screen pixel (the marker
 // matrix is scaled by 0.1); the colour comes from the primitive colour, so the HUD colour options still work.
 static Vtx sMinimapDotVtx[] = {
-    VTX(0, 0, 0, 0, 0, 255, 255, 255, 255),     VTX(25, 0, 0, 0, 0, 255, 255, 255, 255),
-    VTX(18, 0, 18, 0, 0, 255, 255, 255, 255),   VTX(0, 0, 25, 0, 0, 255, 255, 255, 255),
-    VTX(-18, 0, 18, 0, 0, 255, 255, 255, 255),  VTX(-25, 0, 0, 0, 0, 255, 255, 255, 255),
-    VTX(-18, 0, -18, 0, 0, 255, 255, 255, 255), VTX(0, 0, -25, 0, 0, 255, 255, 255, 255),
-    VTX(18, 0, -18, 0, 0, 255, 255, 255, 255),
+    VTX(0, 0, 0, 0, 0, 255, 255, 255, 255),     VTX(20, 0, 0, 0, 0, 255, 255, 255, 255),
+    VTX(14, 0, 14, 0, 0, 255, 255, 255, 255),   VTX(0, 0, 20, 0, 0, 255, 255, 255, 255),
+    VTX(-14, 0, 14, 0, 0, 255, 255, 255, 255),  VTX(-20, 0, 0, 0, 0, 255, 255, 255, 255),
+    VTX(-14, 0, -14, 0, 0, 255, 255, 255, 255), VTX(0, 0, -20, 0, 0, 255, 255, 255, 255),
+    VTX(14, 0, -14, 0, 0, 255, 255, 255, 255),
 };
 // THAI: each overworld map has its own N64 x position (OWMinimapPosX), made for the bottom-right corner. When the
 // minimap is anchored to the left those differences made some maps sit far right and others run off the left edge.
