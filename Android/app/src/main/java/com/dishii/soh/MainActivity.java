@@ -932,6 +932,8 @@ public class MainActivity extends SDLActivity{
     public native void nativeTouchMenuTap(float nx, float ny, float aspect);
     public native float[] nativeGetItemSpots();
     public native boolean nativeIsItemFollowHud();
+    public native float[] nativeGetNaviPromptSpot();
+    private Button buttonNaviPrompt;
     private boolean itemSlotsWereFollowing = false;
 
     public void SetFirstPersonAimingActive(boolean active) {
@@ -1120,6 +1122,7 @@ public class MainActivity extends SDLActivity{
         itemSlots[5] = overlayView.findViewById(R.id.buttonItemDpadLeft);
         itemSlots[6] = overlayView.findViewById(R.id.buttonItemDpadRight);
         itemSlots[7] = overlayView.findViewById(R.id.buttonItemB);
+        buttonNaviPrompt = overlayView.findViewById(R.id.buttonNaviPrompt);
         buttonMinimapTap = overlayView.findViewById(R.id.buttonMinimapTap);
         if (buttonMinimapTap != null) {
             buttonMinimapTap.setOnClickListener(v -> nativeMinimapTap());
@@ -1181,6 +1184,7 @@ public class MainActivity extends SDLActivity{
         addRollTouchListener(buttonRoll);
         addSprintTouchListener(buttonRun);
         addCUpTouchListener(buttonNavi);
+        addCUpTouchListener(buttonNaviPrompt);
         addZHoldToggleListener(buttonZHold);
         addUseItemTouchListener(buttonUseItem);
         attachItemSlotListeners();
@@ -1749,6 +1753,9 @@ public class MainActivity extends SDLActivity{
         runOnUiThread(() -> {
             touchControlsMenuVisible = visible;
             applyTouchControlsVisibility();
+            // the item / Navi tap targets sit over the settings menu, so they go away while it is open
+            syncItemSlotsWithSetting();
+            syncNaviPromptTarget();
             updateMinimapTapArea(); // hide the minimap tap area at once while the settings menu is open
         });
     }
@@ -2324,6 +2331,7 @@ public class MainActivity extends SDLActivity{
                 }
                 syncItemSlotsWithSetting();
                 followHudItemSpots();
+                syncNaviPromptTarget();
                 updateMinimapTapArea();
                 staminaHandler.postDelayed(this, 200);
             }
@@ -2354,6 +2362,42 @@ public class MainActivity extends SDLActivity{
                 b.setLayoutParams(lp);
             }
         }
+    }
+
+    // Tap target on the HUD's "Navi" C-Up prompt (shown only while Navi is calling). Needs "Tap item icons".
+    private void syncNaviPromptTarget() {
+        if (buttonNaviPrompt == null || overlayView == null) return;
+        float[] s = null;
+        boolean want = !touchEditMode && !touchControlsMenuVisible && !ocarinaEditMode && !ocarinaDpadActive
+                && overlayView.getHeight() > 0;
+        if (want) {
+            try {
+                if (nativeIsItemSelectEnabled() && !isGameMenuTapActive()) {
+                    s = nativeGetNaviPromptSpot();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (s == null || s.length < 2 || Float.isNaN(s[0]) || Float.isNaN(s[1])) {
+            if (buttonNaviPrompt.getVisibility() != View.GONE) buttonNaviPrompt.setVisibility(View.GONE);
+            return;
+        }
+        float w = overlayView.getWidth();
+        float h = overlayView.getHeight();
+        int size = dpToPixels(64);
+        android.view.ViewGroup.LayoutParams raw = buttonNaviPrompt.getLayoutParams();
+        if (raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                    (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) raw;
+            int right = Math.max(0, Math.round(w - (w / 2f + s[0] * h) - size / 2f));
+            int top = Math.max(0, Math.round(s[1] * h - size / 2f));
+            if (lp.rightMargin != right || lp.topMargin != top) {
+                lp.rightMargin = right;
+                lp.topMargin = top;
+                buttonNaviPrompt.setLayoutParams(lp);
+            }
+        }
+        if (buttonNaviPrompt.getVisibility() != View.VISIBLE) buttonNaviPrompt.setVisibility(View.VISIBLE);
     }
 
     // Moves the item tap targets onto the icons where the game's HUD currently draws them (HUD position settings).
@@ -2595,6 +2639,13 @@ public class MainActivity extends SDLActivity{
     // Slots only exist while the "Tap item icons" option is on (or while editing the layout).
     private void syncItemSlotsWithSetting() {
         syncUseItemButton();
+        // While the settings menu is open the tap targets must not catch the taps meant for the menu
+        if (touchControlsMenuVisible && !touchEditMode) {
+            for (Button b : itemSlots) {
+                if (b != null) b.setVisibility(View.GONE);
+            }
+            return;
+        }
         if (ocarinaEditMode || ocarinaDpadActive) {
             for (Button b : itemSlots) {
                 if (b != null) b.setVisibility(View.GONE);

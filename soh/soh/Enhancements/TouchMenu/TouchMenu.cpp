@@ -39,6 +39,16 @@ extern "C" void TouchMenu_SetHudButton(int id, float centerX, float centerY, flo
     sHudSeen[id].store(true);
 }
 
+static std::atomic<float> sNaviX{ 0.0f };
+static std::atomic<float> sNaviY{ 0.0f };
+static std::atomic<int64_t> sNaviSeenMs{ 0 };
+
+extern "C" void TouchMenu_SetNaviPrompt(float centerX, float centerY) {
+    sNaviX.store(centerX);
+    sNaviY.store(centerY);
+    sNaviSeenMs.store(NowMs());
+}
+
 extern "C" bool TouchMenu_HudButtonAt(float px, float py, int* id) {
     const float kReach = 85.0f; // pixels; a HUD button is about 135 px wide
     float best = kReach * kReach;
@@ -126,6 +136,24 @@ extern "C" JNIEXPORT jfloatArray JNICALL Java_com_dishii_soh_MainActivity_native
     }
     jfloatArray arr = env->NewFloatArray(16);
     env->SetFloatArrayRegion(arr, 0, 16, v);
+    return arr;
+}
+
+// Where the Navi C-Up prompt is: {x offset from the screen centre, y from the top}, both in screen heights; NaN when
+// the prompt is not showing (or is hidden off screen).
+extern "C" JNIEXPORT jfloatArray JNICALL Java_com_dishii_soh_MainActivity_nativeGetNaviPromptSpot(JNIEnv* env,
+                                                                                                   jobject) {
+    float v[2] = { std::nanf(""), std::nanf("") };
+    if (NowMs() - sNaviSeenMs.load() < 300) {
+        float hx = (sNaviX.load() - 160.0f) / 240.0f;
+        float hy = sNaviY.load() / 240.0f;
+        if (hx >= -3.0f && hx <= 3.0f && hy >= -1.0f && hy <= 2.0f) {
+            v[0] = hx;
+            v[1] = hy;
+        }
+    }
+    jfloatArray arr = env->NewFloatArray(2);
+    env->SetFloatArrayRegion(arr, 0, 2, v);
     return arr;
 }
 

@@ -502,6 +502,17 @@ app:layout_constraintEnd_toEndOf="parent" />
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
 
+    <!-- Invisible tap target over the "Navi" C-Up prompt of the HUD (tap = C-Up). Placed in code. -->
+    <Button
+        android:id="@+id/buttonNaviPrompt"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:background="@android:color/transparent"
+        android:stateListAnimator="@null"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"/>
+
     <!-- Transparent tap area over the minimap (tap = hide / show it, like L). Moved and sized in code. -->
     <Button
         android:id="@+id/buttonMinimapTap"

@@ -28,6 +28,10 @@ bool TouchMenu_HudButtonAt(float px, float py, int* id);
 // Ids 3-5 = C-left / C-down / C-right, 6 = the D-pad. Centre of a button in the same reference pixels.
 bool TouchMenu_HudButtonPos(int id, float* px, float* py);
 
+// THAI: the "Navi" C-Up prompt. The HUD calls this every frame while the prompt is up (centre in 4:3 screen units), so
+// the touch layer can put a tap target on it. It counts as gone a moment after the calls stop.
+void TouchMenu_SetNaviPrompt(float centerX, float centerY);
+
 #ifdef __cplusplus
 }
 #endif

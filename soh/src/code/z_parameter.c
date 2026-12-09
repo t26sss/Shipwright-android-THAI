@@ -4245,6 +4245,8 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     if (interfaceCtx->naviCalling && (play->pauseCtx.state == 0) && (play->pauseCtx.debugState == 0) &&
         (play->csCtx.state == CS_STATE_IDLE)) {
+        // THAI: let the touch layer put a tap target on the Navi prompt (it blinks, the target stays)
+        TouchMenu_SetNaviPrompt(C_Up_BTN_Pos[0] + 8.0f, C_Up_BTN_Pos[1] + 8.0f);
         if (!sCUpInvisible) {
             // C-Up Button Texture, Color & Label (Navi Text)
             gDPPipeSync(OVERLAY_DISP++);
