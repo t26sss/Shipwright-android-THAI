@@ -4,6 +4,8 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/OTRGlobals.h"
 #include "soh/ShipInit.hpp"
+#include "soh/Enhancements/BunnyHood.h"
+#include "soh/Enhancements/enhancementTypes.h"
 #include <SDL.h>
 #include <atomic>
 #include <mutex>
@@ -951,6 +953,24 @@ static void OnPlayerUpdateTouchActions() {
     TickStamina();
 }
 
+// THAI: true while SpeedModifiers.cpp handles the run speed (Speed Modifier multiplier or Bunny Hood effect is on).
+static bool SpeedModifiersOwnRunSpeed() {
+    return CVarGetFloat(CVAR_CHEAT("SpeedModifier.Value"), 1.0f) != 1.0f || Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA;
+}
+
+// THAI: speed factor of the touch sprint (1.0 when it does not apply). Also used by SpeedModifiers.cpp.
+float TouchActions_GetSprintFactor(Player* player, float speedTarget) {
+    if (SprintEnabled() && player != nullptr && speedTarget > 0.0f && player->actionFunc == Player_Action_80842180) {
+        if (sTired) {
+            return TIRED_SPEED_MULT;
+        } else if ((sSprintHeld.load() || sHoldSprint.load()) && sStamina > 0.0f) {
+            sSprintedThisFrame = true;
+            return SPRINT_SPEED_MULT;
+        }
+    }
+    return 1.0f;
+}
+
 static void RegisterTouchActions() {
     sRollThisFrame = false;
     sSprintedThisFrame = false;
@@ -1008,18 +1028,14 @@ static void RegisterTouchActions() {
         }
     });
 
-    // Scale the run target speed while the sprint button is held.
+    // Scale the run target speed while the sprint button is held. When the Speed Modifier or the Bunny Hood effect is
+    // on, SpeedModifiers.cpp applies the run speed itself and asks TouchActions_GetSprintFactor for the sprint part, so
+    // this hook stays out of the way (otherwise the sprint would be lost or counted twice).
     COND_VB_SHOULD(VB_PLAYER_MODIFY_RUN_SPEED, CVarGetInteger(CVAR_TOUCH_SPRINT, 0), {
         Player* player = va_arg(args, Player*);
         f32* speedTarget = va_arg(args, f32*);
-        if (SprintEnabled() && player != nullptr && speedTarget != nullptr && *speedTarget > 0.0f &&
-            player->actionFunc == Player_Action_80842180) {
-            if (sTired) {
-                *speedTarget *= TIRED_SPEED_MULT;
-            } else if ((sSprintHeld.load() || sHoldSprint.load()) && sStamina > 0.0f) {
-                *speedTarget *= SPRINT_SPEED_MULT;
-                sSprintedThisFrame = true;
-            }
+        if (!SpeedModifiersOwnRunSpeed() && speedTarget != nullptr) {
+            *speedTarget *= TouchActions_GetSprintFactor(player, *speedTarget);
         }
     });
 }

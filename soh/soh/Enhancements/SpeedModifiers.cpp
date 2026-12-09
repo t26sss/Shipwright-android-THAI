@@ -15,6 +15,9 @@ extern void func_8083DF68(Player* player, f32 arg1, s16 arg2);
 extern void func_8083DDC8(Player* player, PlayState* play);
 }
 
+// THAI: touch sprint (TouchActions.cpp), so it also works together with the Speed Modifier / Bunny Hood
+float TouchActions_GetSprintFactor(Player* player, float speedTarget);
+
 #define CVAR_SPEED_MODIFIER_VALUE_NAME CVAR_CHEAT("SpeedModifier.Value")
 #define CVAR_SPEED_MODIFIER_JUMP_TOGGLE CVAR_CHEAT("SpeedModifier.DoesntChangeJump")
 
@@ -94,7 +97,8 @@ static void RegisterSpeedModifiers() {
         f32* speedTarget = va_arg(args, f32*);
         s16* yawTarget = va_arg(args, s16*);
 
-        *speedTarget *= Ship_GetBunnyHoodRunFactor(player) * GetSpeedModifierFactor(true);
+        *speedTarget *=
+            Ship_GetBunnyHoodRunFactor(player) * GetSpeedModifierFactor(true) * TouchActions_GetSprintFactor(player, *speedTarget);
 
         func_8083DF68(player, *speedTarget, *yawTarget);
         func_8083DDC8(player, gPlayState);
