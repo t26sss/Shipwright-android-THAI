@@ -20,6 +20,7 @@
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SaveManager.h"
 #include "soh/SohGui/ThaiText.h"
+#include "soh/SohGui/TouchScroll.h"
 
 extern "C" {
 #include <soh_assets.h>
@@ -967,6 +968,7 @@ void DrawGeneralTab() {
     UIWidgets::EndCard();
     UIWidgets::EndCardLayout();
 
+    SohGui::TouchDragScroll();
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
 }
@@ -1343,6 +1345,7 @@ void DrawInventoryTab() {
 
     UIWidgets::EndCardLayout();
 
+    SohGui::TouchDragScroll();
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
 }
@@ -1789,8 +1792,8 @@ void DrawFlagsTab() {
     PopStyleCombobox();
 
     // Don't show current scene button if there is no current scene
+    // THAI: on its own line; next to the combo it was pushed past the right edge of the card and cut off
     if (gPlayState != nullptr) {
-        ImGui::SameLine();
         if (Button("Current",
                    ButtonOptions().Size(ImVec2(0, 0)).Color(THEME_COLOR).Tooltip("Open flags for current scene"))) {
             if (gPlayState->sceneNum < SCENE_ID_MAX) {
@@ -1897,6 +1900,7 @@ void DrawFlagsTab() {
 
     UIWidgets::EndCardLayout();
 
+    SohGui::TouchDragScroll();
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
 }
@@ -2278,6 +2282,7 @@ void DrawEquipmentTab() {
 
     UIWidgets::EndCardLayout();
 
+    SohGui::TouchDragScroll();
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
 }
@@ -2439,6 +2444,7 @@ void DrawQuestStatusTab() {
 
     UIWidgets::EndCardLayout();
 
+    SohGui::TouchDragScroll();
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
 }
@@ -2542,6 +2548,7 @@ void DrawDungeonItemsTab() {
 
     UIWidgets::EndCardLayout();
 
+    SohGui::TouchDragScroll();
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
 }
@@ -2763,6 +2770,7 @@ void DrawPlayerTab() {
 
     UIWidgets::EndCardLayout();
 
+    SohGui::TouchDragScroll();
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
 }
