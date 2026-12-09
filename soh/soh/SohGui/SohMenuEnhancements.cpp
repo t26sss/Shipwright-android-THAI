@@ -2067,6 +2067,11 @@ void SohMenu::AddMenuEnhancements() {
 
     path.column = SECTION_COLUMN_3;
     AddWidget(path, T("Speed Modifier"), WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, T("Always on (no button needed)"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_CHEAT("SpeedModifier.AlwaysOn"))
+        .Options(CheckboxOptions().Tooltip(
+            T("Applies the multiplier to walking, running and swimming all the time, without holding or toggling a "
+              "button. Set the Multiplier above 100% to go faster.")));
     AddWidget(path, T("Toggle modifier instead of holding"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_CHEAT("SpeedModifier.SpeedToggle"));
     AddWidget(path, T("Don't affect jump distance/velocity"), WIDGET_CVAR_CHECKBOX)

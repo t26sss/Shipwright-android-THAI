@@ -24,6 +24,11 @@ static f32 GetSpeedModifierFactor(bool inputAvailable) {
         return 1.0f;
     }
 
+    // THAI: always on - no button needed (handy on a touch screen)
+    if (CVarGetInteger(CVAR_CHEAT("SpeedModifier.AlwaysOn"), 0)) {
+        return value;
+    }
+
     if (CVarGetInteger(CVAR_CHEAT("SpeedModifier.SpeedToggle"), 0)) {
         return gWalkSpeedToggle ? value : 1.0f;
     }

@@ -1013,6 +1013,8 @@
 { "Spawned Enemies Ignored Ingame", "ศัตรูที่เกิดถูกละเว้นในเกม" },
 { "Speak to Navi with L but enter First-Person Camera with C-Up.", "คุยกับนาวีด้วย L แต่เข้ากล้องมุมมองบุคคลที่หนึ่งด้วย C-Up" },
 { "Speed Modifier", "ตัวปรับความเร็ว" },
+{ "Always on (no button needed)", "เปิดตลอด (ไม่ต้องกดปุ่ม)" },
+{ "Applies the multiplier to walking, running and swimming all the time, without holding or toggling a button. Set the Multiplier above 100% to go faster.", "ใช้ตัวคูณกับการเดิน วิ่ง และว่ายน้ำตลอดเวลา โดยไม่ต้องกดค้างหรือกดสลับปุ่ม ตั้งตัวคูณให้เกิน 100% เพื่อให้เร็วขึ้น" },
 { "Speed Traps", "กับดักความเร็ว" },
 { "Speeds up animation of the pause menu, similar to Majora's Mask", "เร่งแอนิเมชันของเมนูหยุดเกม คล้ายกับ Majora's Mask" },
 { "Speeds up emptying animation when dumping out the contents of a bottle.", "เร่งแอนิเมชันการเทของออกจากขวด" },
