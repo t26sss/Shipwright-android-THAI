@@ -12,6 +12,7 @@
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
+#include <ship/window/Window.h>
 
 #include "DebugWarpThai.h"
 #include "soh/Enhancements/TouchMenu/TouchMenu.h"
