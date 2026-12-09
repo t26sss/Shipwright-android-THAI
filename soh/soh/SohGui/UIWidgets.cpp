@@ -1428,7 +1428,11 @@ void BeginCard(const char* id, int32_t forceColumn) {
 
     // Auto-push item width to fill card
     if (state->autoItemWidth) {
-        ImGui::PushItemWidth(-FLT_MIN);
+        // THAI: -FLT_MIN made every widget run to the very edge of the card, so anything drawn after it on the same
+        // line (the label of an input/combo, "Days", "Pieces of Heart", ...) was pushed out of the card and cut off.
+        // Keep room on the right for such a label (never more than 40% of the card).
+        float labelRoom = ImMin(ImGui::GetFontSize() * 8.0f, ImGui::GetContentRegionAvail().x * 0.4f);
+        ImGui::PushItemWidth(-labelRoom);
     }
 }
 

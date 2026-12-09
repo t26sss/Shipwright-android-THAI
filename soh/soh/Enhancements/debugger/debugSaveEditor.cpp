@@ -520,8 +520,9 @@ void DrawGeneralTab() {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 8.0f));
     ImGui::BeginChild("generalTab", ImVec2(0, 0), true);
 
-    UIWidgets::BeginCardLayout(
-        { .columnsPerRow = 2, .minColumnWidth = 350.0f, .fixedColumnWidths = { 450.0f, 450.0f } });
+    // THAI: cards were fixed at 450 px, so inputs, labels and button rows got cut off at the card edge. Cards now share the
+    // full width, and drop to one column when the screen is too narrow for two 700 px columns.
+    UIWidgets::BeginCardLayout({ .columnsPerRow = 2, .minColumnWidth = 700.0f });
 
     UIWidgets::BeginCard("identityCard");
 
@@ -998,8 +999,7 @@ void DrawInventoryTab() {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 8.0f));
     ImGui::BeginChild("inventoryTab", ImVec2(0, 0), true);
 
-    UIWidgets::BeginCardLayout(
-        { .columnsPerRow = 2, .minColumnWidth = 350.0f, .fixedColumnWidths = { 450.0f, 450.0f } });
+    UIWidgets::BeginCardLayout({ .columnsPerRow = 2, .minColumnWidth = 700.0f });
 
     // Items grid card (force to column 0)
     UIWidgets::BeginCard("inventoryGridCard", 0);
@@ -1691,8 +1691,7 @@ void DrawFlagsTab() {
     UIWidgets::EndCardLayout();
 
     // ========== OTHER CARDS LAST ==========
-    UIWidgets::BeginCardLayout(
-        { .columnsPerRow = 2, .minColumnWidth = 350.0f, .fixedColumnWidths = { 450.0f, 450.0f } });
+    UIWidgets::BeginCardLayout({ .columnsPerRow = 2, .minColumnWidth = 700.0f });
 
     // Current Scene Section
     UIWidgets::BeginCard("currentSceneCard");
@@ -1987,8 +1986,7 @@ void DrawEquipmentTab() {
 
     static const int8_t U8_ZERO = 0;
 
-    UIWidgets::BeginCardLayout(
-        { .columnsPerRow = 2, .minColumnWidth = 350.0f, .fixedColumnWidths = { 450.0f, 450.0f } });
+    UIWidgets::BeginCardLayout({ .columnsPerRow = 2, .minColumnWidth = 700.0f });
 
     UIWidgets::BeginCard("equipmentCard", 0); // Force to column 0
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Equipment"));
@@ -2335,8 +2333,7 @@ void DrawQuestStatusTab() {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 8.0f));
     ImGui::BeginChild("questStatusTab", ImVec2(0, 0), true);
 
-    UIWidgets::BeginCardLayout(
-        { .columnsPerRow = 2, .minColumnWidth = 350.0f, .fixedColumnWidths = { 450.0f, 450.0f } });
+    UIWidgets::BeginCardLayout({ .columnsPerRow = 2, .minColumnWidth = 700.0f });
 
     UIWidgets::BeginCard("medallionsStonesCard");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("Medallions & Stones"));
@@ -2455,8 +2452,7 @@ void DrawDungeonItemsTab() {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 8.0f));
     ImGui::BeginChild("dungeonItemsTab", ImVec2(0, 0), true);
 
-    UIWidgets::BeginCardLayout(
-        { .columnsPerRow = 2, .minColumnWidth = 250.0f, .fixedColumnWidths = { 280.0f, 280.0f } });
+    UIWidgets::BeginCardLayout({ .columnsPerRow = 2, .minColumnWidth = 250.0f });
 
     // All dungeons from Deku Tree to Ganon's Castle (skip boss scenes)
     for (int32_t dungeonIndex = SCENE_DEKU_TREE; dungeonIndex <= SCENE_INSIDE_GANONS_CASTLE; dungeonIndex++) {
@@ -2559,8 +2555,7 @@ void DrawPlayerTab() {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 8.0f));
     ImGui::BeginChild("playerTab", ImVec2(0, 0), true);
 
-    UIWidgets::BeginCardLayout(
-        { .columnsPerRow = 2, .minColumnWidth = 350.0f, .fixedColumnWidths = { 450.0f, 450.0f } });
+    UIWidgets::BeginCardLayout({ .columnsPerRow = 2, .minColumnWidth = 700.0f });
 
     if (gPlayState != nullptr) {
         Player* player = GET_PLAYER(gPlayState);
