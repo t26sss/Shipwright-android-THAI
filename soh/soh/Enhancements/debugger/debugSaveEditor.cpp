@@ -1590,8 +1590,9 @@ void DrawFlagsTab() {
     ImGui::BeginChild("flagsTab", ImVec2(0, 0), true);
 
     // ========== COLLAPSIBLE FLAG TABLES FIRST ==========
-    // Flag tables - use 2-column layout to leave space for other cards
-    UIWidgets::BeginCardLayout({ .columnsPerRow = 2, .minColumnWidth = 450.0f });
+    // THAI: one column. The tables were forced into column 0 of a 2-column layout, so each card was only half the
+    // width and the 16 flag columns were cut off at the card edge (the other half stayed empty).
+    UIWidgets::BeginCardLayout({ .columnsPerRow = 1 });
 
     // Render tables in reverse order - last 4 (Event Check Inf, Inf, Event Inf, Randomizer Inf) first
     for (int i = (int)flagTables.size() - 1; i >= 0; i--) {
