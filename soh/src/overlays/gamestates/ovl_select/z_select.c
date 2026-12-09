@@ -12,6 +12,7 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/randomizer/randomizer_entrance.h"
 #include "soh/Enhancements/randomizer/randomizer_grotto.h"
+#include "soh/Enhancements/debugger/TouchSceneSelect.h"
 #include "soh/OTRGlobals.h"
 #include "soh/ResourceManagerHelpers.h"
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -1254,6 +1255,101 @@ void Better_Select_UpdateMenu(SelectContext* this) {
     }
 }
 
+// THAI: requests coming from the touch / Thai warp screen (soh/Enhancements/debugger/TouchSceneSelect.cpp). They do
+// the same as the buttons of the text list: A = go, B = age, Z/R = time of day, L = MQ, up/down = scene, left/right =
+// entrance.
+static void Better_Select_TouchSelectScene(SelectContext* this, s32 scene) {
+    if (scene < 0 || scene >= this->count) {
+        return;
+    }
+    this->currentScene = scene;
+    this->pageDownIndex = 0;
+    this->verticalInput = 0;
+    this->verticalInputAccumulator = 0;
+    // keep the text list (if it is shown instead) in step
+    if (this->currentScene < this->topDisplayedScene || this->currentScene > this->topDisplayedScene + 18) {
+        this->topDisplayedScene = this->currentScene - 9;
+        if (this->topDisplayedScene < 0) {
+            this->topDisplayedScene = 0;
+        }
+    }
+    {
+        BetterSceneSelectEntrancePair entrancePair = this->betterScenes[this->currentScene].entrancePairs[0];
+        // Update the MQ status to match the new scene
+        if (entrancePair.canBeMQ && ResourceMgr_IsSceneMasterQuest(gEntranceTable[entrancePair.entranceIndex].scene)) {
+            this->opt = 1;
+        } else {
+            this->opt = 0;
+        }
+    }
+    Audio_PlaySfxGeneral(NA_SE_IT_SWORD_IMPACT, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                         &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+}
+
+static void Better_Select_TouchUpdate(SelectContext* this) {
+    TouchSceneSelectRequest req;
+
+    TouchSceneSelect_Publish(this);
+    if (!TouchSceneSelect_IsEnabled()) {
+        // drop whatever is left so it is not applied by surprise when the touch screen is switched on
+        while (TouchSceneSelect_PopRequest(&req)) {
+        }
+        return;
+    }
+
+    while (this->state.running && TouchSceneSelect_PopRequest(&req)) {
+        if (req.scene >= 0) {
+            Better_Select_TouchSelectScene(this, req.scene);
+        }
+        if (req.entrance >= 0 && req.entrance < this->betterScenes[this->currentScene].entranceCount) {
+            this->pageDownIndex = req.entrance;
+            Audio_PlaySfxGeneral(NA_SE_IT_SWORD_SWING, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                 &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+        }
+        if (req.toggleAge) {
+            if (LINK_AGE_IN_YEARS == YEARS_ADULT) {
+                gSaveContext.linkAge = 1;
+                Audio_PlaySfxGeneral(NA_SE_VO_LI_SWORD_N_KID, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+            } else {
+                gSaveContext.linkAge = 0;
+                Audio_PlaySfxGeneral(NA_SE_VO_LI_SWORD_N, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+            }
+        }
+        if (req.toggleTime) {
+            if (gSaveContext.dayTime > 0xC000 || gSaveContext.dayTime < 0x4555) {
+                gSaveContext.nightFlag = 0;
+                gSaveContext.dayTime = 0x8000;
+                Audio_PlaySfxGeneral(NA_SE_EV_CHICKEN_CRY_M, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+            } else {
+                gSaveContext.nightFlag = 1;
+                gSaveContext.dayTime = 0x0000;
+                Audio_PlaySfxGeneral(NA_SE_EV_DOG_CRY_EVENING, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+            }
+        }
+        if (req.toggleMQ) {
+            if (ResourceMgr_GameHasMasterQuest() && ResourceMgr_GameHasOriginal() &&
+                this->betterScenes[this->currentScene].entrancePairs[this->pageDownIndex].canBeMQ) {
+                this->opt = this->opt ? 0 : 1;
+                Audio_PlaySfxGeneral(this->opt ? NA_SE_IT_SWORD_PICKOUT : NA_SE_IT_SWORD_PUTAWAY, &gSfxDefaultPos, 4,
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+            }
+        }
+        if (req.go) {
+            BetterSceneSelectEntry* selectedScene = &this->betterScenes[this->currentScene];
+            if (selectedScene->loadFunc != NULL) {
+                selectedScene->loadFunc(this, selectedScene->entrancePairs[this->pageDownIndex].entranceIndex);
+            }
+        }
+    }
+
+    // show the result (age / time / scene) in this frame's snapshot already
+    TouchSceneSelect_Publish(this);
+}
+
 void Select_PrintMenu(SelectContext* this, GfxPrint* printer) {
     s32 scene;
     s32 i;
@@ -1737,10 +1833,13 @@ void Select_DrawMenu(SelectContext* this) {
     GfxPrint_Init(&printer);
     GfxPrint_Open(&printer, POLY_OPA_DISP);
     if (this->isBetterWarp) {
-        Better_Select_PrintTimeSetting(this, &printer);
-        Better_Select_PrintAgeSetting(this, &printer, ((void)0, gSaveContext.linkAge));
-        Better_Select_PrintMQSetting(this, &printer);
-        Better_Select_PrintMenu(this, &printer);
+        // THAI: the touch / Thai screen (ImGui) replaces the text list
+        if (!TouchSceneSelect_IsEnabled()) {
+            Better_Select_PrintTimeSetting(this, &printer);
+            Better_Select_PrintAgeSetting(this, &printer, ((void)0, gSaveContext.linkAge));
+            Better_Select_PrintMQSetting(this, &printer);
+            Better_Select_PrintMenu(this, &printer);
+        }
     } else {
         Select_PrintMenu(this, &printer);
         Select_PrintAgeSetting(this, &printer, ((void)0, gSaveContext.linkAge));
@@ -1801,6 +1900,7 @@ void Select_Main(GameState* thisx) {
     }
 
     if (this->isBetterWarp) {
+        Better_Select_TouchUpdate(this);
         Better_Select_UpdateMenu(this);
     } else {
         Select_UpdateMenu(this);
@@ -1809,6 +1909,7 @@ void Select_Main(GameState* thisx) {
 }
 
 void Select_Destroy(GameState* thisx) {
+    TouchSceneSelect_Clear();
     osSyncPrintf("%c", BEL);
     // "view_cleanup will hang, so it won't be called"
     osSyncPrintf("*** view_cleanupはハングアップするので、呼ばない ***\n");

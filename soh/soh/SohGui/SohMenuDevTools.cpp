@@ -140,6 +140,16 @@ void SohMenu::AddMenuDevTools() {
         .Options(CheckboxOptions()
                      .Tooltip(T("Translate the Debug Warp Screen based on the game language."))
                      .DefaultValue(true));
+    AddWidget(path, T("Touch Debug Warp Screen"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_DEVELOPER_TOOLS("TouchDebugWarpScreen"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_DEVELOPER_TOOLS("BetterDebugWarpScreen"), 1); })
+        .Options(CheckboxOptions()
+                     .Tooltip(T("Replaces the text-mode Better Debug Warp Screen with a large screen made for touch: tap a scene or an entrance, then GO. It shows Thai when Debug Warp Screen Translation is on and the game language is Thai."))
+#ifdef __ANDROID__
+                     .DefaultValue(true));
+#else
+                     .DefaultValue(false));
+#endif
     AddWidget(path, T("Warp Points"), WIDGET_CUSTOM).CustomFunction(WarpPointsWidget).HideInSearch(true);
 
     // Stats

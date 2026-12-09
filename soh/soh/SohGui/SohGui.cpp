@@ -33,6 +33,7 @@
 #include "soh/Enhancements/debugger/SohConsoleWindow.h"
 #include "soh/Enhancements/debugger/SohGfxDebuggerWindow.h"
 #include "soh/Enhancements/debugger/SohStatsWindow.h"
+#include "soh/Enhancements/debugger/TouchSceneSelect.h"
 #include "soh/Enhancements/debugger/valueViewer.h"
 #include "soh/Enhancements/gameplaystatswindow.h"
 #include "soh/Enhancements/randomizer/randomizer_check_tracker.h"
@@ -111,6 +112,7 @@ std::shared_ptr<SohModalWindow> mModalWindow;
 std::shared_ptr<Notification::Window> mNotificationWindow;
 std::shared_ptr<TimeDisplayWindow> mTimeDisplayWindow;
 std::shared_ptr<AnchorRoomWindow> mAnchorRoomWindow;
+std::shared_ptr<TouchSceneSelectWindow> mTouchSceneSelectWindow;
 
 UIWidgets::Colors GetMenuThemeColor() {
     return mSohMenu->GetMenuThemeColor();
@@ -153,6 +155,7 @@ std::vector<std::shared_ptr<Ship::GuiWindow>> GetAllGuiWindows() {
         mNotificationWindow,
         mTimeDisplayWindow,
         mAnchorRoomWindow,
+        mTouchSceneSelectWindow,
         // Registered outside SohGui.
         gui->GetGuiWindow("Configure Controller"),
         gui->GetGuiWindow("Console"),
@@ -270,6 +273,10 @@ void SetupGuiElements() {
     gui->AddGuiWindow(mTimeDisplayWindow);
     mAnchorRoomWindow = std::make_shared<AnchorRoomWindow>(CVAR_WINDOW("AnchorRoom"), "Anchor Room");
     gui->AddGuiWindow(mAnchorRoomWindow);
+    // THAI: tappable / Thai debug warp screen, only draws while the debug warp list is on screen
+    mTouchSceneSelectWindow = std::make_shared<TouchSceneSelectWindow>(CVAR_WINDOW("TouchSceneSelect"), "Touch Scene Select");
+    gui->AddGuiWindow(mTouchSceneSelectWindow);
+    mTouchSceneSelectWindow->Show();
 }
 
 void Destroy() {
@@ -307,6 +314,7 @@ void Destroy() {
     mPlandomizerWindow = nullptr;
     mTimeDisplayWindow = nullptr;
     mAnchorRoomWindow = nullptr;
+    mTouchSceneSelectWindow = nullptr;
 }
 
 void RegisterPopup(std::string title, std::string message, std::string button1, std::string button2,

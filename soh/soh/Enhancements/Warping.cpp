@@ -103,14 +103,52 @@ void Warp(WarpPoint& warpPoint) {
 }
 
 static std::string warpNameInput = "";
+static std::string warpPendingDelete = ""; // THAI: delete needs a second tap (a stray finger is easy on a phone)
 
+// THAI: name for "save here" without typing: the scene name (+ room), made unique with a number.
+static std::string AutoWarpName() {
+    std::string base = SohUtils::GetSceneName(gPlayState->sceneNum);
+    if (gPlayState->roomCtx.curRoom.num != 0) {
+        base += " (" + std::to_string(gPlayState->roomCtx.curRoom.num) + ")";
+    }
+    std::string name = base;
+    for (int n = 2; warpPoints.find(name) != warpPoints.end(); n++) {
+        name = base + " #" + std::to_string(n);
+    }
+    return name;
+}
+
+static void AddWarpPointHere(const std::string& name) {
+    Player* player = GET_PLAYER(gPlayState);
+    warpPoints[name] = WarpPoint{
+        .entranceId = gSaveContext.entranceIndex,
+        .roomNum = gPlayState->roomCtx.curRoom.num,
+        .pos = player->actor.world.pos,
+        .rotY = player->actor.shape.rot.y,
+    };
+    SaveConfig();
+}
+
+// THAI: made for a phone - big buttons with a text label (no icon-only buttons), a "save here" button that needs no
+// keyboard, and delete asks for a second tap.
 void WarpPointsWidget(WidgetInfo& info) {
     ImGui::SeparatorText(SohGui::T("Warp Points"));
+    const float btnH = ImGui::GetFrameHeight() * 1.7f;
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+
     if (gPlayState != NULL && GET_PLAYER(gPlayState) != NULL) {
+        // one tap: save this spot under the scene name
+        if (UIWidgets::Button(
+                (std::string(ICON_FA_PLUS " ") + SohGui::T("Save Here (Auto Name)")).c_str(),
+                { .size = ImVec2(ImGui::GetContentRegionAvail().x, btnH), .color = UIWidgets::Colors::Green })) {
+            AddWarpPointHere(AutoWarpName());
+        }
+
+        // or type a name
         UIWidgets::InputString("##WarpPointNameInput", &warpNameInput,
                                {
-                                   .size = ImVec2(ImGui::GetContentRegionAvail().x - 50.0f, 0.0f),
-                                   .placeholder = "Enter warp point name...",
+                                   .size = ImVec2(ImGui::GetContentRegionAvail().x - btnH - gap, 0.0f),
+                                   .placeholder = SohGui::T("Enter warp point name..."),
                                });
 
         ImGui::SameLine();
@@ -118,63 +156,68 @@ void WarpPointsWidget(WidgetInfo& info) {
         if (isEmpty) {
             ImGui::BeginDisabled();
         }
-
-        if (UIWidgets::Button(ICON_FA_PLUS)) {
-            Player* player = GET_PLAYER(gPlayState);
-
-            std::string warpName = SohUtils::GetSceneName(gPlayState->sceneNum);
-            if (gPlayState->roomCtx.curRoom.num != 0) {
-                warpName += " (" + std::to_string(gPlayState->roomCtx.curRoom.num) + ")";
-            }
-
-            warpPoints[warpNameInput] = WarpPoint{
-                .entranceId = gSaveContext.entranceIndex,
-                .roomNum = gPlayState->roomCtx.curRoom.num,
-                .pos = player->actor.world.pos,
-                .rotY = player->actor.shape.rot.y,
-            };
-            SaveConfig();
+        if (UIWidgets::Button(ICON_FA_PLUS, { .size = ImVec2(btnH, 0.0f) })) {
+            AddWarpPointHere(warpNameInput);
             warpNameInput = "";
         }
         if (isEmpty) {
             ImGui::EndDisabled();
         }
     }
-    // List of warp points, showing just their name, a button to warp and a button to delete
+
+    // List of warp points: the name, then Warp / Boot / Delete as three wide buttons
     for (auto it = warpPoints.begin(); it != warpPoints.end();) {
         ImGui::PushID(it->first.c_str());
+        ImGui::Spacing();
 
         ImGui::AlignTextToFramePadding();
-        ImGui::Text("%s", it->first.c_str());
+        ImGui::TextWrapped("%s", it->first.c_str());
         if (it->second.bootToPoint) {
             ImGui::SameLine();
             ImGui::TextColored(ImVec4(0.85f, 0.55f, 0.0f, 1.0f), "%s", SohGui::T("[Boot]"));
         }
-        ImGui::SameLine(ImGui::GetContentRegionAvail().x - 115.0f);
-        if (gPlayState == NULL)
+
+        const float w = (ImGui::GetContentRegionAvail().x - gap * 2.0f) / 3.0f;
+
+        if (gPlayState == NULL) {
             ImGui::BeginDisabled();
-        if (UIWidgets::Button(ICON_FA_PLANE, { .size = UIWidgets::Sizes::Inline })) {
+        }
+        if (UIWidgets::Button((std::string(ICON_FA_PLANE " ") + SohGui::T("Warp")).c_str(),
+                              { .size = ImVec2(w, btnH) })) {
             // Warp to this point
+            warpPendingDelete = "";
             Warp(it->second);
         }
-        if (gPlayState == NULL)
+        if (gPlayState == NULL) {
             ImGui::EndDisabled();
+        }
+
         ImGui::SameLine();
-        if (UIWidgets::Button(ICON_FA_REFRESH,
-                              { .size = UIWidgets::Sizes::Inline, .color = UIWidgets::Colors::Orange })) {
+        if (UIWidgets::Button((std::string(ICON_FA_REFRESH " ") + SohGui::T("Boot")).c_str(),
+                              { .size = ImVec2(w, btnH),
+                                .color = it->second.bootToPoint ? UIWidgets::Colors::Green : UIWidgets::Colors::Orange })) {
+            // tap again on the active boot point to clear it
+            bool wasBoot = it->second.bootToPoint;
             for (auto& wp : warpPoints) {
                 wp.second.bootToPoint = false;
             }
-            it->second.bootToPoint = true;
+            it->second.bootToPoint = !wasBoot;
+            warpPendingDelete = "";
             SaveConfig();
         }
+
         ImGui::SameLine();
-        if (UIWidgets::Button(ICON_FA_TRASH, { .size = UIWidgets::Sizes::Inline, .color = UIWidgets::Colors::Red })) {
-            it = warpPoints.erase(it);
-            SaveConfig();
-            ImGui::PopID();
-            continue;
-            ;
+        bool confirming = warpPendingDelete == it->first;
+        std::string delLabel = std::string(ICON_FA_TRASH " ") + SohGui::T(confirming ? "Tap again to delete" : "Delete");
+        if (UIWidgets::Button(delLabel.c_str(), { .size = ImVec2(w, btnH), .color = UIWidgets::Colors::Red })) {
+            if (confirming) {
+                warpPendingDelete = "";
+                it = warpPoints.erase(it);
+                SaveConfig();
+                ImGui::PopID();
+                continue;
+            }
+            warpPendingDelete = it->first;
         }
         ImGui::PopID();
 
