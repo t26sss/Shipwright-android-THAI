@@ -87,6 +87,9 @@ void MapMark_ClearPointers(PlayState* play) {
     sLoadedMarkDataTable = NULL;
 }
 
+// THAI: defined in z_map_exp.c
+void Minimap_GetCircleIconRect(f32 tx, f32 ty, s32* left4, s32* top4);
+
 void MapMark_DrawForDungeon(PlayState* play) {
     InterfaceContext* interfaceCtx;
     MapMarkIconData* mapMarkIconData;
@@ -94,8 +97,6 @@ void MapMark_DrawForDungeon(PlayState* play) {
     MapMarkInfo* markInfo;
     u16 dungeon = gSaveContext.mapIndex;
     s32 i;
-    s32 rectLeft;
-    s32 rectTop;
 
     interfaceCtx = &play->interfaceCtx;
 
@@ -120,23 +121,6 @@ void MapMark_DrawForDungeon(PlayState* play) {
         gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, interfaceCtx->minimapAlpha);
         gDPSetEnvColor(OVERLAY_DISP++, 0, 0, 0, interfaceCtx->minimapAlpha);
 
-        s32 Top_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.T"), 0);
-        s32 Left_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.L"), 0);
-        s32 Right_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.R"), 0);
-        s32 Bottom_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.B"), 0);
-
-        s32 X_Margins_Minimap_ic;
-        s32 Y_Margins_Minimap_ic;
-        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
-            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ORIGINAL_LOCATION) {
-                X_Margins_Minimap_ic = Right_MC_Margin;
-            };
-            Y_Margins_Minimap_ic = Bottom_MC_Margin;
-        } else {
-            X_Margins_Minimap_ic = 0;
-            Y_Margins_Minimap_ic = 0;
-        }
-
         markPoint = &mapMarkIconData->points[0];
         // Place each chest / boss room icon
         for (i = 0; i < mapMarkIconData->count; i++) {
@@ -147,62 +131,20 @@ void MapMark_DrawForDungeon(PlayState* play) {
                 int height_factor = (1 << 10) * markInfo->textureHeight / height;
                 int width_factor = (1 << 10) * markInfo->textureWidth / width;
 
-                // The original mark point X originates from the left edge of the map
-                // For mirror mode, we compute the new mark point X by subtracting it from the right side of the
-                // dungeon map and the textures width
-                s16 markPointX =
-                    CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? 96 - markPoint->x - width : markPoint->x;
+                // THAI: the minimap is a circle that scrolls with the player. The mark point is the top-left of the
+                // 8x8 icon on the 96x85 dungeon map texture; icons outside the circle are pinned to its edge.
+                s32 left4;
+                s32 top4;
 
-                // Minimap chest / boss icon
-                const s32 PosX_Minimap_ori =
-                    GREG(94) + OTRGetRectDimensionFromRightEdge(markPointX + X_Margins_Minimap_ic) + 204;
-                const s32 PosY_Minimap_ori = GREG(95) + markPoint->y + Y_Margins_Minimap_ic + 140;
-                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
-                    rectTop = (markPoint->y + Y_Margins_Minimap_ic + 140 +
-                               CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0));
-                    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
-                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
-                            X_Margins_Minimap_ic = Left_MC_Margin;
-                        };
-                        if (play->sceneNum == SCENE_DEKU_TREE || play->sceneNum == SCENE_DODONGOS_CAVERN ||
-                            play->sceneNum == SCENE_JABU_JABU || play->sceneNum == SCENE_FOREST_TEMPLE ||
-                            play->sceneNum == SCENE_FIRE_TEMPLE || play->sceneNum == SCENE_WATER_TEMPLE ||
-                            play->sceneNum == SCENE_SPIRIT_TEMPLE || play->sceneNum == SCENE_SHADOW_TEMPLE ||
-                            play->sceneNum == SCENE_BOTTOM_OF_THE_WELL || play->sceneNum == SCENE_ICE_CAVERN) {
-                            rectLeft = OTRGetRectDimensionFromLeftEdge(
-                                markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
-                                X_Margins_Minimap_ic);
-                        } else {
-                            rectLeft = OTRGetRectDimensionFromLeftEdge(
-                                markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
-                                X_Margins_Minimap_ic);
-                        }
-                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
-                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
-                            X_Margins_Minimap_ic = Right_MC_Margin;
-                        };
-                        rectLeft = OTRGetRectDimensionFromRightEdge(
-                            markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
-                            X_Margins_Minimap_ic);
-                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
-                        rectLeft = markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
-                                   X_Margins_Minimap_ic;
-                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == HIDDEN) {
-                        rectLeft = -9999;
-                    }
-                } else {
-                    rectLeft = PosX_Minimap_ori;
-                    rectTop = PosY_Minimap_ori;
-                }
+                Minimap_GetCircleIconRect(markPoint->x + width / 2.0f, markPoint->y + height / 2.0f, &left4, &top4);
 
                 gDPPipeSync(OVERLAY_DISP++);
 
                 gDPLoadTextureBlock(OVERLAY_DISP++, markInfo->texture, markInfo->imageFormat, G_IM_SIZ_MARK,
                                     markInfo->textureWidth, markInfo->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP,
                                     G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
-                // Changed to a Wide texture to support Left anchor.
-                gSPWideTextureRectangle(OVERLAY_DISP++, rectLeft << 2, rectTop << 2, rectLeft + width << 2,
-                                        rectTop + height << 2, G_TX_RENDERTILE, 0, 0, width_factor, height_factor);
+                gSPWideTextureRectangle(OVERLAY_DISP++, left4, top4, left4 + (width << 2), top4 + (height << 2),
+                                        G_TX_RENDERTILE, 0, 0, width_factor, height_factor);
             }
 
             markPoint++;

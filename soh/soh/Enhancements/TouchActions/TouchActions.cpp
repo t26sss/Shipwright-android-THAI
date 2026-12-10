@@ -461,9 +461,9 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tap the minimap to hide / show it (the same as pressing L). The game reports where the minimap is drawn
-// (it follows the Minimap Position cosmetics), as fractions of the screen, and the Java UI puts a
-// transparent tap area there.
+// Tap the minimap to open the full map (the pause menu on its map page, see z_kaleido_setup.c). The game reports
+// where the round minimap is drawn (it follows the Minimap Position cosmetics), as fractions of the screen, and the
+// Java UI puts a transparent tap area there.
 // ---------------------------------------------------------------------------------------------
 static std::atomic<float> sMapFracX{ 0.0f };
 static std::atomic<float> sMapFracY{ 0.0f };
@@ -490,8 +490,7 @@ extern "C" void TouchActions_SetMinimapRect(float x, float y, float w, float h) 
     sMapHaveRect.store(true);
 }
 
-// Called every frame by the minimap code while this scene has a minimap that is allowed to show,
-// whether it is currently hidden by L or not (so a tap can bring it back).
+// Called every frame by the minimap code while the minimap is actually drawn (not hidden by L).
 extern "C" void TouchActions_MinimapShown(void) {
     sMapShownTime.store(SDL_GetTicks());
 }

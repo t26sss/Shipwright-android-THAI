@@ -919,7 +919,7 @@ public class MainActivity extends SDLActivity{
     // Finger-drag camera: how far the finger moved since the last event (see TouchActions.cpp).
     public native void nativeAddCameraDelta(float dx, float dy);
     public native boolean nativeIsGamePaused();
-    // Tap the minimap to hide / show it (see TouchActions.cpp): {active, left, top, width, height} as screen fractions.
+    // Tap the minimap to open the full map (see TouchActions.cpp): {active, left, top, width, height} as screen fractions.
     public native float[] nativeGetMinimapRect();
     public native void nativeMinimapTap();
     // Quick tap on the game screen: lock on to the target under the finger (see TouchActions.cpp).

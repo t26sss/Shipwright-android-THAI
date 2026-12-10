@@ -1,5 +1,8 @@
 #include "global.h"
 
+// THAI (Android touch): tapping the minimap opens the pause menu on the map page (see TouchActions.cpp)
+int TouchActions_ConsumeMinimapTap(void);
+
 s16 sKaleidoSetupKscpPos0[] = { PAUSE_QUEST, PAUSE_EQUIP, PAUSE_ITEM, PAUSE_MAP };
 f32 sKaleidoSetupEyeX0[] = { 0.0f, 64.0f, 0.0f, -64.0f };
 f32 sKaleidoSetupEyeZ0[] = { -64.0f, 0.0f, 64.0f, 0.0f };
@@ -7,6 +10,24 @@ f32 sKaleidoSetupEyeZ0[] = { -64.0f, 0.0f, 64.0f, 0.0f };
 s16 sKaleidoSetupKscpPos1[] = { PAUSE_MAP, PAUSE_QUEST, PAUSE_EQUIP, PAUSE_ITEM };
 f32 sKaleidoSetupEyeX1[] = { -64.0f, 0.0f, 64.0f, 0.0f };
 f32 sKaleidoSetupEyeZ1[] = { 0.0f, -64.0f, 0.0f, 64.0f };
+
+// THAI: which page the opening animation ends on, for each mode (same table the pause menu uses to turn pages)
+static const s16 sKaleidoSetupModeToPage[] = {
+    PAUSE_MAP, PAUSE_EQUIP, PAUSE_QUEST, PAUSE_ITEM, PAUSE_EQUIP, PAUSE_MAP, PAUSE_ITEM, PAUSE_QUEST,
+};
+
+// The value pageIndex has to hold when the start button is handled so that the pause menu ends up on `page`.
+static s16 KaleidoSetup_PageIndexToEndOn(s16 page) {
+    const s16* kscpPos = (ZREG(48) == 0) ? sKaleidoSetupKscpPos0 : sKaleidoSetupKscpPos1;
+    s16 old;
+
+    for (old = 0; old < 4; old++) {
+        if (sKaleidoSetupModeToPage[kscpPos[old] * 2 + 1] == page) {
+            return old;
+        }
+    }
+    return page;
+}
 
 void KaleidoSetup_Update(PlayState* play) {
     PauseContext* pauseCtx = &play->pauseCtx;
@@ -19,11 +40,18 @@ void KaleidoSetup_Update(PlayState* play) {
         gSaveContext.magicState != MAGIC_STATE_FILL &&
         (play->sceneNum != SCENE_BOMBCHU_BOWLING_ALLEY || !Flags_GetSwitch(play, 0x38))) {
 
+        // Tapping the minimap opens the pause menu straight on the map page: the page it ends on is worked out
+        // from pageIndex by the usual start-button set up below, so pageIndex is chosen to end on the map.
+        int openMapFromTap = TouchActions_ConsumeMinimapTap();
+
         if (CHECK_BTN_ALL(input->cur.button, BTN_L) && CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
             if (BREG(0)) {
                 pauseCtx->debugState = 3;
             }
-        } else if (CHECK_BTN_ALL(input->press.button, BTN_START)) {
+        } else if (CHECK_BTN_ALL(input->press.button, BTN_START) || openMapFromTap) {
+            if (openMapFromTap && !CHECK_BTN_ALL(input->press.button, BTN_START)) {
+                pauseCtx->pageIndex = KaleidoSetup_PageIndexToEndOn(PAUSE_MAP);
+            }
 
             gSaveContext.prevHudVisibilityMode = gSaveContext.hudVisibilityMode;
 

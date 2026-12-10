@@ -513,7 +513,7 @@ app:layout_constraintEnd_toEndOf="parent" />
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
 
-    <!-- Transparent tap area over the minimap (tap = hide / show it, like L). Moved and sized in code. -->
+    <!-- Transparent tap area over the minimap (tap = open the full map in the pause menu). Moved and sized in code. -->
     <Button
         android:id="@+id/buttonMinimapTap"
         android:layout_width="96dp"
