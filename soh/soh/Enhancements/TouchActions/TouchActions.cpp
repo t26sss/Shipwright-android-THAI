@@ -290,8 +290,7 @@ static bool IsTakeOutItem(s32 item) {
         case ITEM_HOOKSHOT:
         case ITEM_LONGSHOT:
         case ITEM_HAMMER:
-        case ITEM_BOMB:
-        case ITEM_BOMBCHU:
+        // THAI: ระเบิด/บอมบ์ชูไม่อยู่ในรายการนี้ เพราะหยิบออกมาแล้วจุดทันที ต้องกด A ก่อนถึงจะใช้
         case ITEM_BOTTLE:  // empty bottle: held like any other tool (A swings it / scoops)
         case ITEM_BEAN:    // magic bean: held, A plants it
         case ITEM_SWORD_KOKIRI:
@@ -491,21 +490,88 @@ static bool TryZReleaseTapLock(Input* input) {
 
 static void TapInteractInject(Input* input);
 
-// A keeps its own job while the game offers something to do with it (open a door, talk, check, climb, grab...),
-// so a selected item is not used instead (e.g. a lit Deku Stick being swung at a door and going out).
-static bool AHasContextAction() {
+// THAI: items that are offered to an NPC / object (trade items, masks, letters, filled bottles). Near a person or a
+// sign these must be used with A, otherwise A would only talk / check and the item could never be given.
+static bool IsExchangeItem(s32 item) {
+    switch (item) {
+        case ITEM_MASK_KEATON:
+        case ITEM_MASK_SKULL:
+        case ITEM_MASK_SPOOKY:
+        case ITEM_MASK_BUNNY:
+        case ITEM_MASK_GORON:
+        case ITEM_MASK_ZORA:
+        case ITEM_MASK_GERUDO:
+        case ITEM_MASK_TRUTH:
+        case ITEM_LETTER_ZELDA:
+        case ITEM_WEIRD_EGG:
+        case ITEM_CHICKEN:
+        case ITEM_POCKET_EGG:
+        case ITEM_POCKET_CUCCO:
+        case ITEM_COJIRO:
+        case ITEM_ODD_MUSHROOM:
+        case ITEM_ODD_POTION:
+        case ITEM_SAW:
+        case ITEM_SWORD_BROKEN:
+        case ITEM_PRESCRIPTION:
+        case ITEM_FROG:
+        case ITEM_EYEDROPS:
+        case ITEM_CLAIM_CHECK:
+        case ITEM_POTION_RED:
+        case ITEM_POTION_GREEN:
+        case ITEM_POTION_BLUE:
+        case ITEM_FAIRY:
+        case ITEM_FISH:
+        case ITEM_MILK_BOTTLE:
+        case ITEM_MILK_HALF:
+        case ITEM_LETTER_RUTO:
+        case ITEM_BLUE_FIRE:
+        case ITEM_BUG:
+        case ITEM_POE:
+        case ITEM_BIG_POE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// A keeps its own job while the game offers something to do with it, so a selected item is not used instead
+// (e.g. a lit Deku Stick being swung at a door and going out).
+//  - door / climb / grab etc.: A always does the game's action.
+//  - talk / check (NPCs, signs): the selected item wins when it is something you hand over (IsExchangeItem) or a tool
+//    that is already out in Link's hand (bow, slingshot, a lit bomb...), so it can be used near people.
+//    The Deku Stick and the sword still let A talk. Tap the item box to deselect when you just want to talk.
+static bool AHasContextAction(int slot) {
     if (gPlayState == nullptr) {
         return false;
     }
     switch (gPlayState->interfaceCtx.unk_1F0) {
-        case DO_ACTION_CHECK:
-        case DO_ACTION_ENTER:
         case DO_ACTION_OPEN:
+        case DO_ACTION_ENTER:
         case DO_ACTION_CLIMB:
         case DO_ACTION_DOWN:
-        case DO_ACTION_SPEAK:
         case DO_ACTION_GRAB:
             return true;
+        case DO_ACTION_CHECK:
+        case DO_ACTION_SPEAK: {
+            Player* player = GET_PLAYER(gPlayState);
+            if (player == nullptr || slot < 0 || slot > 6) {
+                return true;
+            }
+            const s32 item = Player_GetItemOnButton(gPlayState, SlotToButtonIndex(slot));
+            if (item >= ITEM_NONE_FE) {
+                return true;
+            }
+            if (IsExchangeItem(item)) {
+                return false;
+            }
+            if (item != ITEM_STICK && IsTakeOutItem(item) && Player_ItemIsInUse(player, item)) {
+                return false;
+            }
+            if (item == ITEM_BOMB || item == ITEM_BOMBCHU) {
+                return !Player_ItemIsInUse(player, item); // bomb already in hand: A throws it
+            }
+            return true;
+        }
         default:
             return false;
     }
@@ -558,7 +624,7 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
         sUseItemPrevButton = 0;
         const int slot = sSelectedItem.load();
         // Slot 7 (the sword) only draws it: A stays A (roll), it must not become B (attack)
-        if (slot >= 0 && slot <= 6 && !AHasContextAction()) {
+        if (slot >= 0 && slot <= 6 && !AHasContextAction(slot)) {
             static const u16 cButtons[8] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
                                              BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT, BTN_B };
             OSContPad* pads[] = { &input->cur, &input->prev, &input->press, &input->rel };
