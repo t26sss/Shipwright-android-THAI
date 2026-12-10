@@ -244,7 +244,7 @@ extern "C" int TouchActions_ItemBoxRect(float* cx, float* cy, float* size) {
 
 // True while the item box mode is on (used to hide the C button circles even before the box rect arrives).
 extern "C" int TouchActions_ItemBoxMode(void) {
-    return (GameInteractor::IsSaveLoaded() && gPlayState != nullptr && ItemBoxEnabled() && SingleItemEnabled()) ? 1 : 0;
+    return (GameInteractor::IsSaveLoaded() && gPlayState != nullptr && gPlayState->pauseCtx.state == 0 && ItemBoxEnabled() && SingleItemEnabled()) ? 1 : 0;
 }
 
 // Used by the HUD (z_parameter.c): the slot whose item the single icon shows, or -1 for the normal HUD
