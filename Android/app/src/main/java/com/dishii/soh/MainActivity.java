@@ -2536,12 +2536,26 @@ public class MainActivity extends SDLActivity{
                                     float fx = v.getWidth() > 0 ? event.getX() / v.getWidth() : 0.5f;
                                     float fy = v.getHeight() > 0 ? event.getY() / v.getHeight() : 0.5f;
                                     if (fy > 0.70f) {
+                                        // bottom strip: toggle - select the shown item, or deselect if already selected
+                                        boolean changed = false;
                                         if (selectedItemSlot >= 0) {
                                             selectItemSlot(-1);
-                                            if (overlayView != null) {
-                                                overlayView.performHapticFeedback(
-                                                        android.view.HapticFeedbackConstants.CLOCK_TICK);
+                                            changed = true;
+                                        } else {
+                                            int shown = -1;
+                                            try {
+                                                shown = nativeGetSingleItemSlot();
+                                            } catch (Throwable t) {
+                                                shown = -1;
                                             }
+                                            if (shown >= 0) {
+                                                selectItemSlot(shown);
+                                                changed = true;
+                                            }
+                                        }
+                                        if (changed && overlayView != null) {
+                                            overlayView.performHapticFeedback(
+                                                    android.view.HapticFeedbackConstants.CLOCK_TICK);
                                         }
                                     } else if (fx < 0.34f) {
                                         cycleSingleItem(-1);
