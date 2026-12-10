@@ -1,4 +1,9 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include <climits>
+#include <cstring>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <fast/interpreter.h>
 #include <fast/resource/ResourceType.h>
 #include <fast/resource/type/DisplayList.h>
@@ -689,4 +694,96 @@ extern "C" void ResourceMgr_ClearSkeletons() {
 
 extern "C" s32* ResourceMgr_LoadCSByName(const char* path) {
     return (s32*)ResourceMgr_GetResourceDataByNameHandlingMQ(path);
+}
+
+// ---- room overlay: hide original room pieces listed in <room>_overlay_hide (added by room_overlay_patch.py) ----
+// The hide file is a display list that is never drawn. It only carries data, encoded as G_NOOP (0xC0) commands:
+//   kind 1: start of an original display list name (low 16 bits of w0 = name length), followed by
+//   kind 2: name characters, 4 per command in w1 (big endian)
+//   kind 3: w1 = command index of a triangle command, the next command is a copy of that triangle command
+//   kind 9: end
+extern "C" void ResourceMgr_ApplyRoomHide(const char* hidePath) {
+    static std::unordered_set<std::string> sApplied;
+    if (hidePath == nullptr || !sApplied.insert(hidePath).second) {
+        return;
+    }
+
+    auto hide = std::static_pointer_cast<Fast::DisplayList>(
+        Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(hidePath));
+    if (hide == nullptr) {
+        return;
+    }
+
+    std::string dir(hidePath);
+    dir.resize(dir.find_last_of('/') + 1);
+
+    Gfx nop;
+    memset(&nop, 0, sizeof(nop));
+    nop.words.w0 = 0xE7000000; // gsDPPipeSync: harmless, replaces the triangle command
+
+    std::string target;
+    std::unordered_map<std::string, int> delta;
+    const size_t n = hide->Instructions.size();
+    for (size_t i = 0; i < n; i++) {
+        const Gfx* g = (const Gfx*)&hide->Instructions[i];
+        const uint32_t w0 = (uint32_t)g->words.w0;
+        const uint32_t w1 = (uint32_t)g->words.w1;
+        if ((w0 >> 24) != 0xC0) {
+            continue;
+        }
+        const uint32_t kind = (w0 >> 16) & 0xFF;
+        const uint32_t count = w0 & 0xFFFF;
+        if (kind == 1) {
+            target.clear();
+            const size_t units = (count + 3) / 4;
+            for (size_t j = 0; j < units && i + 1 + j < n; j++) {
+                const uint32_t v = (uint32_t)((const Gfx*)&hide->Instructions[i + 1 + j])->words.w1;
+                for (int k = 0; k < 4; k++) {
+                    const char c = (char)((v >> (24 - 8 * k)) & 0xFF);
+                    if (c != 0 && target.size() < count) {
+                        target += c;
+                    }
+                }
+            }
+            i += units;
+        } else if (kind == 3 && i + 1 < n && !target.empty()) {
+            const uint32_t idx = w1;
+            const Gfx* t = (const Gfx*)&hide->Instructions[i + 1];
+            const uint32_t tw0 = (uint32_t)t->words.w0;
+            const uint32_t tw1 = (uint32_t)t->words.w1;
+            i++;
+
+            const std::string path = dir + target;
+            auto it = delta.find(path);
+            if (it == delta.end()) {
+                // the index of the first command can differ by a few entries between the file and the loaded list,
+                // so find the offset by matching the copied command
+                int found = INT_MIN;
+                auto dl = std::static_pointer_cast<Fast::DisplayList>(
+                    Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(path.c_str()));
+                if (dl != nullptr) {
+                    static const int candidates[] = { 0, -1, 1, -2, 2, -3, 3 };
+                    for (int c : candidates) {
+                        const long long k = (long long)idx + c;
+                        if (k < 0 || (size_t)k >= dl->Instructions.size()) {
+                            continue;
+                        }
+                        const Gfx* o = (const Gfx*)&dl->Instructions[(size_t)k];
+                        if ((uint32_t)o->words.w0 == tw0 && (uint32_t)o->words.w1 == tw1) {
+                            found = c;
+                            break;
+                        }
+                    }
+                }
+                it = delta.emplace(path, found).first;
+            }
+            if (it->second == INT_MIN) {
+                continue;
+            }
+            const std::string patchName = "RoomHide_" + path + "_" + std::to_string(idx);
+            ResourceMgr_PatchGfxByName(path.c_str(), patchName.c_str(), (int)idx + it->second, nop);
+        } else if (kind == 9) {
+            break;
+        }
+    }
 }

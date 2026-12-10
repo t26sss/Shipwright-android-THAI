@@ -6,6 +6,7 @@
 #include "vt.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <string.h>
+#include <stdio.h>
 #include <assert.h>
 
 #include <libultraship/bridge/gfxbridge.h>
@@ -631,11 +632,45 @@ s32 func_800973FC(PlayState* play, RoomContext* roomCtx) {
     return 1;
 }
 
+
+// room overlay (added by room_overlay_patch.py): draw "<room file>_overlay" from mods after the room itself
+static void Room_DrawOverlay(PlayState* play, Room* room, u32 flags) {
+    char overlayPath[320];
+    char hidePath[340];
+    const char* name;
+    const char* prefix;
+    Gfx* overlay;
+
+    if ((flags & 1) == 0 || room->num < 0) {
+        return;
+    }
+    name = play->roomList[room->num].fileName;
+    if (name == NULL) {
+        return;
+    }
+    prefix = (strncmp(name, "__OTR__", 7) == 0) ? "" : "__OTR__";
+    snprintf(overlayPath, sizeof(overlayPath), "%s%s_overlay", prefix, name);
+    if (!ResourceMgr_FileExists(overlayPath)) {
+        return;
+    }
+    snprintf(hidePath, sizeof(hidePath), "%s_hide", overlayPath);
+    if (ResourceMgr_FileExists(hidePath)) {
+        ResourceMgr_ApplyRoomHide(hidePath);
+    }
+    overlay = ResourceMgr_LoadGfxByName(overlayPath);
+    if (overlay != NULL) {
+        OPEN_DISPS(play->state.gfxCtx);
+        gSPDisplayList(POLY_OPA_DISP++, overlay);
+        CLOSE_DISPS(play->state.gfxCtx);
+    }
+}
+
 void Room_Draw(PlayState* play, Room* room, u32 flags) {
     if (room->segment != NULL) {
         gSegments[3] = VIRTUAL_TO_PHYSICAL(room->segment);
         assert(room->meshHeader->base.type < ARRAY_COUNTU(sRoomDrawHandlers));
         sRoomDrawHandlers[room->meshHeader->base.type](play, room, flags);
+        Room_DrawOverlay(play, room, flags);
     }
 }
 
