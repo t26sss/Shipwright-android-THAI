@@ -14403,7 +14403,7 @@ s32 Player_TouchHeldModelGid(Player* this) {
     }
 
     // a selected bomb / bombchu: hands free -> show it in the hand without lighting it
-    if (!(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR) && this->heldItemAction == PLAYER_IA_NONE) {
+    if (!(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR) && this->heldItemAction <= PLAYER_IA_NONE) {
         s32 explosiveGid = TouchActions_SelectedExplosiveGid();
         if (explosiveGid >= 0) {
             return explosiveGid;
