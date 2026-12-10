@@ -244,7 +244,7 @@ extern "C" int TouchActions_ItemBoxRect(float* cx, float* cy, float* size) {
 
 // True while the item box mode is on (used to hide the C button circles even before the box rect arrives).
 extern "C" int TouchActions_ItemBoxMode(void) {
-    return (gPlayState != nullptr && ItemBoxEnabled() && SingleItemEnabled()) ? 1 : 0;
+    return (GameInteractor::IsSaveLoaded() && gPlayState != nullptr && ItemBoxEnabled() && SingleItemEnabled()) ? 1 : 0;
 }
 
 // Used by the HUD (z_parameter.c): the slot whose item the single icon shows, or -1 for the normal HUD
@@ -1279,7 +1279,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetUseI
 
 // THAI: item box (see TouchActions_ItemPage* above)
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemBoxMode(JNIEnv*, jobject) {
-    return (gPlayState != nullptr && ItemBoxEnabled() && SingleItemEnabled()) ? JNI_TRUE : JNI_FALSE;
+    return (GameInteractor::IsSaveLoaded() && gPlayState != nullptr && ItemBoxEnabled() && SingleItemEnabled()) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeOpenItemPage(JNIEnv*, jobject) {
