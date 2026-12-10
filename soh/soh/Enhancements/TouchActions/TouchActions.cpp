@@ -23,6 +23,7 @@ extern PlayState* gPlayState;
 
 float OTRGetDimensionFromLeftEdge(float v);
 float OTRGetDimensionFromRightEdge(float v);
+bool TouchMenu_ConsumeTap(float* hx, float* hy);
 
 void Player_Action_80842180(Player* player, PlayState* play); // untargeted walking/running
 void Player_Action_Roll(Player* player, PlayState* play);
@@ -72,8 +73,14 @@ static bool TouchRecenterEnabled() {
     return ChangesAllowed() && !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0);
 }
 
+// THAI: item box. One big item icon: tap its left / right side to switch item, tap the middle to open the item list
+// page (the game pauses). It uses the single item slot HUD, and turns "Tap Item Icons, A Uses Item" on by itself.
+static bool ItemBoxEnabled() {
+    return ChangesAllowed() && CVarGetInteger(CVAR_ENHANCEMENT("TouchItemBox"), 0);
+}
+
 static bool ItemSelectEnabled() {
-    return ChangesAllowed() && CVarGetInteger(CVAR_TOUCH_ITEM_SELECT, 0);
+    return ChangesAllowed() && (CVarGetInteger(CVAR_TOUCH_ITEM_SELECT, 0) || ItemBoxEnabled());
 }
 
 // Separate "Use Item" button: the selected item is used by that on-screen button and A always stays A.
@@ -100,7 +107,7 @@ static std::atomic<int> sSelectedItem{ -1 };
 static std::atomic<int> sBrowseSlot{ -1 };
 
 static bool SingleItemEnabled() {
-    return ItemSelectEnabled() && CVarGetInteger(CVAR_ENHANCEMENT("TouchSingleItemSlot"), 0);
+    return ItemSelectEnabled() && (CVarGetInteger(CVAR_ENHANCEMENT("TouchSingleItemSlot"), 0) || ItemBoxEnabled());
 }
 
 // slot 0-2 = C-left / C-down / C-right, 3-6 = D-pad up / down / left / right (only with "D-pad equips")
@@ -132,6 +139,81 @@ static int SingleSlotCurrent() {
     }
     sBrowseSlot.store(-1);
     return -1;
+}
+
+// ---------------------------------------------------------------------------------------------
+// THAI: item box list page. Tapping the middle of the item box opens a page (drawn by the game in z_parameter.c) with
+// one slot for every item that is equipped, and the game pauses (z_play.c) until a slot or the outside is tapped.
+// The choice goes to the Java UI (nativeConsumeItemPageChoice) so its selection ring follows.
+// ---------------------------------------------------------------------------------------------
+static std::atomic<bool> sItemPageOpen{ false };
+static std::atomic<int> sItemPageChoice{ -2 }; // -2 nothing new, -1 deselect, 0-6 the slot that was picked
+
+static int ItemPageFilledCount() {
+    int n = 0;
+    for (int i = 0; i < 7; i++) {
+        if (SingleSlotFilled(i)) {
+            n++;
+        }
+    }
+    return n;
+}
+
+static bool ItemPageSituationOk(PlayState* play) {
+    return play != nullptr && play->pauseCtx.state == 0 && play->pauseCtx.debugState == 0 &&
+           play->msgCtx.msgMode == MSGMODE_NONE && play->gameOverCtx.state == GAMEOVER_INACTIVE &&
+           gSaveContext.gameMode == GAMEMODE_NORMAL && play->transitionTrigger == TRANS_TRIGGER_OFF &&
+           !Play_InCsMode(play);
+}
+
+extern "C" int TouchActions_ItemPageOpen(void) {
+    if (!sItemPageOpen.load()) {
+        return 0;
+    }
+    PlayState* play = gPlayState;
+    // closes by itself if something else takes over the screen (pause menu, a cutscene, the option turned off)
+    if (!ItemBoxEnabled() || play == nullptr || play->pauseCtx.state != 0 || play->pauseCtx.debugState != 0 ||
+        play->gameOverCtx.state != GAMEOVER_INACTIVE || play->transitionTrigger != TRANS_TRIGGER_OFF ||
+        Play_InCsMode(play)) {
+        sItemPageOpen.store(false);
+        return 0;
+    }
+    return 1;
+}
+
+// Fills out[] with the equipped slots (0-6) in order and returns how many there are.
+extern "C" int TouchActions_ItemPageSlots(int* out) {
+    int n = 0;
+    for (int i = 0; i < 7; i++) {
+        if (SingleSlotFilled(i)) {
+            out[n++] = i;
+        }
+    }
+    return n;
+}
+
+// The slot the item box shows right now (-1: none).
+extern "C" int TouchActions_ItemPageCurrent(void) {
+    return SingleSlotCurrent();
+}
+
+// The slot A uses right now (-1: none selected).
+extern "C" int TouchActions_ItemPageSelected(void) {
+    const int sel = sSelectedItem.load();
+    return SingleSlotFilled(sel) ? sel : -1;
+}
+
+// choice 0-6: use that item, -1: deselect, -3: just close.
+extern "C" void TouchActions_ItemPageFinish(int choice) {
+    if (choice >= 0 && choice <= 6) {
+        sSelectedItem.store(choice);
+        sBrowseSlot.store(choice);
+        sItemPageChoice.store(choice);
+    } else if (choice == -1) {
+        sSelectedItem.store(-1);
+        sItemPageChoice.store(-1);
+    }
+    sItemPageOpen.store(false);
 }
 
 // Used by the HUD (z_parameter.c): the slot whose item the single icon shows, or -1 for the normal HUD
@@ -1162,6 +1244,31 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsU
 
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetUseItemHeld(JNIEnv*, jobject, jboolean held) {
     sUseItemHeld.store(held == JNI_TRUE);
+}
+
+// THAI: item box (see TouchActions_ItemPage* above)
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemBoxMode(JNIEnv*, jobject) {
+    return (ItemBoxEnabled() && SingleItemEnabled()) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeOpenItemPage(JNIEnv*, jobject) {
+    if (sItemPageOpen.load()) {
+        return JNI_TRUE;
+    }
+    if (!ItemBoxEnabled() || !SingleItemEnabled() || !ItemPageSituationOk(gPlayState) || ItemPageFilledCount() <= 0) {
+        return JNI_FALSE;
+    }
+    float ignoredX, ignoredY;
+    while (TouchMenu_ConsumeTap(&ignoredX, &ignoredY)) {
+        // drop taps left over from before the page opened
+    }
+    sItemPageChoice.store(-2);
+    sItemPageOpen.store(true);
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeConsumeItemPageChoice(JNIEnv*, jobject) {
+    return sItemPageChoice.exchange(-2);
 }
 
 // THAI: single item slot mode

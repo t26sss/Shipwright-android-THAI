@@ -911,6 +911,11 @@ public class MainActivity extends SDLActivity{
     public native boolean nativeIsSingleItemMode();
     public native int nativeGetSingleItemSlot();
     public native int nativeCycleItem(int dir);
+    // Item box (see TouchActions.cpp): tap the sides of the item to switch, tap the middle to open the list page.
+    public native boolean nativeIsItemBoxMode();
+    public native boolean nativeOpenItemPage();
+    // -2: nothing new, -1: the item was deselected, 0-6: the slot that was picked on the list page
+    public native int nativeConsumeItemPageChoice();
     public native boolean nativeIsDpadEquipsEnabled();
     public native boolean nativeIsOcarinaDpadMode();
     public native void nativeTouchCUp(boolean down);
@@ -2333,6 +2338,7 @@ public class MainActivity extends SDLActivity{
                 followHudItemSpots();
                 syncNaviPromptTarget();
                 updateMinimapTapArea();
+                pollItemPageChoice();
                 staminaHandler.postDelayed(this, 200);
             }
         });
@@ -2356,7 +2362,11 @@ public class MainActivity extends SDLActivity{
             if (raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
                 androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
                         (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) raw;
-                int size = (i < 3 || i == 7) ? dpToPixels(56) : dpToPixels(48);
+                int size = itemSlotSizePx(i);
+                if (i == 1) {
+                    lp.width = size;
+                    lp.height = size;
+                }
                 lp.rightMargin = Math.max(0, Math.round(spots[i][0] * h - size / 2f));
                 lp.topMargin = Math.max(0, Math.round(spots[i][1] * h - size / 2f));
                 b.setLayoutParams(lp);
@@ -2437,13 +2447,18 @@ public class MainActivity extends SDLActivity{
             if (!(raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)) continue;
             androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
                     (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) raw;
-            int size = (i < 3 || i == 7) ? dpToPixels(56) : dpToPixels(48);
+            int size = itemSlotSizePx(i);
             float cx = w / 2f + hx * h;
             float cy = hy * h;
             int right = Math.max(0, Math.round(w - cx - size / 2f));
             int top = Math.max(0, Math.round(cy - size / 2f));
-            if (lp.rightMargin != right || lp.topMargin != top || b.getTranslationX() != 0f
-                    || b.getTranslationY() != 0f) {
+            boolean resize = i == 1 && (lp.width != size || lp.height != size);
+            if (lp.rightMargin != right || lp.topMargin != top || resize
+                    || b.getTranslationX() != 0f || b.getTranslationY() != 0f) {
+                if (i == 1) {
+                    lp.width = size;
+                    lp.height = size;
+                }
                 lp.rightMargin = right;
                 lp.topMargin = top;
                 b.setTranslationX(0f);
@@ -2507,7 +2522,19 @@ public class MainActivity extends SDLActivity{
                         case MotionEvent.ACTION_UP:
                             if (!singleSwiped && Math.hypot(event.getRawX() - singleSwipeDownX,
                                     event.getRawY() - singleSwipeDownY) < dpToPixels(16)) {
-                                v.performClick();
+                                if (itemBoxUiActive()) {
+                                    // Item box: left side = previous item, right side = next item, middle = list page
+                                    float fx = v.getWidth() > 0 ? event.getX() / v.getWidth() : 0.5f;
+                                    if (fx < 0.34f) {
+                                        cycleSingleItem(-1);
+                                    } else if (fx > 0.66f) {
+                                        cycleSingleItem(1);
+                                    } else {
+                                        openItemPage();
+                                    }
+                                } else {
+                                    v.performClick();
+                                }
                             }
                             return true;
                         default:
@@ -2552,6 +2579,45 @@ public class MainActivity extends SDLActivity{
         }
     }
 
+    // True while the item box mode is on (and the pause menu is closed).
+    private boolean itemBoxUiActive() {
+        try {
+            return nativeIsItemBoxMode() && !nativeIsGamePaused();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private boolean itemBoxWasActive = false;
+
+    // Item box: the middle tap opens the list page (the game pauses itself).
+    private void openItemPage() {
+        try {
+            if (nativeOpenItemPage() && overlayView != null) {
+                overlayView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // What was picked on the list page: select that item (or deselect), so the ring and A follow.
+    private void pollItemPageChoice() {
+        int c;
+        try {
+            c = nativeConsumeItemPageChoice();
+        } catch (Throwable ignored) {
+            return;
+        }
+        if (c == -2) return;
+        selectItemSlot(c >= 0 && c <= 6 ? c : -1);
+    }
+
+    // Item box tap area is bigger than the normal item tap areas.
+    private int itemSlotSizePx(int i) {
+        if (i == 1 && itemBoxWasActive) return dpToPixels(76);
+        return (i < 3 || i == 7) ? dpToPixels(56) : dpToPixels(48);
+    }
+
     // Swipe on the single item icon: dir > 0 next item, dir < 0 previous. The new item is selected straight away.
     private void cycleSingleItem(int dir) {
         int n;
@@ -2578,6 +2644,14 @@ public class MainActivity extends SDLActivity{
                 ring = new android.graphics.drawable.GradientDrawable();
                 ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
                 ring.setStroke(dpToPixels(2), 0xCCFFFFFF, dpToPixels(6), dpToPixels(4));
+            } else if (i == 1 && itemBoxUiActive()) {
+                // Item box: a rounded square frame (yellow while an item is selected)
+                boolean sel = selectedItemSlot >= 0 && selectedItemSlot <= 6;
+                ring = new android.graphics.drawable.GradientDrawable();
+                ring.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                ring.setCornerRadius(dpToPixels(14));
+                ring.setColor(0x33000000);
+                ring.setStroke(dpToPixels(sel ? 3 : 2), sel ? 0xFFFFD84A : 0xAAFFFFFF);
             } else if (i == selectedItemSlot
                     || (i == 1 && selectedItemSlot >= 0 && selectedItemSlot <= 6 && singleItemUiActive())) {
                 ring = new android.graphics.drawable.GradientDrawable();
@@ -2655,6 +2729,14 @@ public class MainActivity extends SDLActivity{
         boolean enabled = nativeIsItemSelectEnabled();
         if (!enabled && selectedItemSlot >= 0) {
             selectItemSlot(-1);
+        }
+        boolean boxNow = itemBoxUiActive();
+        if (boxNow != itemBoxWasActive) {
+            // item box turned on / off: resize the tap area and redraw its frame
+            itemBoxWasActive = boxNow;
+            positionItemSlots();
+            applySavedButtonPositions();
+            refreshItemSlotVisuals();
         }
         boolean dpad = nativeIsDpadEquipsEnabled();
         boolean single = singleItemUiActive();

@@ -1,4 +1,7 @@
 #include "global.h"
+
+// THAI: the item box list page pauses the game while it is open (see TouchActions.cpp)
+extern int TouchActions_ItemPageOpen(void);
 #include "vt.h"
 
 #include <string.h>
@@ -1110,7 +1113,7 @@ void Play_Update(PlayState* play) {
             }
 
             PLAY_LOG(3551);
-            isPaused = (play->pauseCtx.state != 0) || (play->pauseCtx.debugState != 0);
+            isPaused = (play->pauseCtx.state != 0) || (play->pauseCtx.debugState != 0) || TouchActions_ItemPageOpen();
 
             PLAY_LOG(3555);
             AnimationContext_Reset(&play->animationCtx);
@@ -1235,7 +1238,9 @@ void Play_Update(PlayState* play) {
             PLAY_LOG(3737);
 
             PLAY_LOG(3742);
-            Interface_Update(play);
+            if (!TouchActions_ItemPageOpen()) {
+                Interface_Update(play);
+            }
 
             PLAY_LOG(3765);
             AnimationContext_Update(play, &play->animationCtx);

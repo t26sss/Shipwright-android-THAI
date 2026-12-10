@@ -760,6 +760,24 @@ void SohMenu::AddMenuSettings() {
               "right on it to switch between the items on C-left / C-down / C-right and the D-pad (empty slots are "
               "skipped). Tap it to select / deselect; while selected, A uses the item. The normal HUD comes back in "
               "the pause menu.")));
+    AddWidget(path, T("Item Box (Tap Sides / Middle)"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchItemBox"))
+        .Options(CheckboxOptions().Tooltip(
+            T("Turns on 'Tap Item Icons, A Uses Item' and the single item icon. Tap the left / right side of the item "
+              "box to switch to the previous / next item (the new item is selected). Tap the middle to open a page "
+              "with one slot for each equipped item: the game pauses, tap a slot to use that item (tap the item in "
+              "use to deselect it) or tap outside the page to close it. Off: the normal item icons.")));
+    AddWidget(path, T("Circular Minimap"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapCircle"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions()
+                     .Tooltip(T("On (default): the round minimap with the magic and life arcs. Off: the original "
+                                "square minimap."))
+                     .DefaultValue(true));
+    AddWidget(path, T("Circular Minimap Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapSize"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions().Min(50).Max(200).DefaultValue(100).ShowButtons(true).Format(""));
     AddWidget(path, T("Item Tap Areas Follow HUD"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchItemFollowHud"))
         .Options(CheckboxOptions().Tooltip(

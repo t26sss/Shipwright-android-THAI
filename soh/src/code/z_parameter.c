@@ -30,6 +30,13 @@
 // THAI: single item slot mode (see TouchActions.cpp). -1 = normal HUD, 0-6 = the slot shown in the C-down spot.
 extern int TouchActions_SingleItemSlot(void);
 
+// THAI: item box list page (see TouchActions.cpp)
+extern int TouchActions_ItemPageOpen(void);
+extern int TouchActions_ItemPageSlots(int* out);
+extern int TouchActions_ItemPageCurrent(void);
+extern int TouchActions_ItemPageSelected(void);
+extern void TouchActions_ItemPageFinish(int choice);
+
 static s16 TouchSingleItemAlpha(InterfaceContext* ic, int slot) {
     s16 a[7] = { ic->cLeftAlpha,  ic->cDownAlpha,   ic->cRightAlpha,  ic->dpadUpAlpha,
                  ic->dpadDownAlpha, ic->dpadLeftAlpha, ic->dpadRightAlpha };
@@ -5159,6 +5166,172 @@ const char* digitTextures[] = { gCounterDigit0Tex, gCounterDigit1Tex, gCounterDi
                                 gCounterDigit2Tex, gCounterDigit3Tex, gCounterDigit4Tex, gCounterDigit5Tex,
                                 gCounterDigit6Tex, gCounterDigit7Tex, gCounterDigit8Tex };
 
+// ---------------------------------------------------------------------------------------------------------------
+// THAI: item box list page. One rounded slot per equipped item in a row, over a dimmed screen, while the game is
+// paused (z_play.c). Tap a slot to use that item (tap the one in use to deselect), tap outside the panel to close.
+// Everything is in 320x240 screen units measured from the middle of the screen (y down).
+// ---------------------------------------------------------------------------------------------------------------
+#define TIP_SLOT 34.0f  // size of one slot
+#define TIP_GAP 8.0f    // gap between slots
+#define TIP_PAD 12.0f   // padding between the slots and the edge of the panel
+#define TIP_ICON 28     // item icon size
+#define TIP_PI 3.14159265f
+#define TIP_S16(v) ((s16)(((v) >= 0.0f) ? ((v) + 0.5f) : ((v)-0.5f)))
+
+static void TouchItemPage_Poly(PlayState* play, const f32* x, const f32* y, s32 n, u8 r, u8 g, u8 b, u8 a) {
+    Vtx* vtx;
+    s32 i;
+
+    OPEN_DISPS(play->state.gfxCtx);
+
+    vtx = Graph_Alloc(play->state.gfxCtx, n * sizeof(Vtx));
+    for (i = 0; i < n; i++) {
+        vtx[i].v.ob[0] = TIP_S16(x[i] * 10.0f);
+        vtx[i].v.ob[1] = TIP_S16(-y[i] * 10.0f);
+        vtx[i].v.ob[2] = 0;
+        vtx[i].v.flag = 0;
+        vtx[i].v.tc[0] = 0;
+        vtx[i].v.tc[1] = 0;
+        vtx[i].v.cn[0] = 255;
+        vtx[i].v.cn[1] = 255;
+        vtx[i].v.cn[2] = 255;
+        vtx[i].v.cn[3] = 255;
+    }
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, r, g, b, a);
+    gSPVertex(OVERLAY_DISP++, vtx, n, 0);
+    for (i = 1; i < n - 1; i++) {
+        gSP1Triangle(OVERLAY_DISP++, 0, i, i + 1, 0);
+    }
+
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
+static void TouchItemPage_RoundRect(PlayState* play, f32 cx, f32 cy, f32 w, f32 h, f32 radius, u8 r, u8 g, u8 b,
+                                    u8 a) {
+    f32 x[16];
+    f32 y[16];
+    s32 n = 0;
+    s32 k;
+    s32 j;
+
+    for (k = 0; k < 4; k++) { // top left, top right, bottom right, bottom left (clockwise)
+        f32 ccx = cx + ((k == 0 || k == 3) ? -(w / 2.0f - radius) : (w / 2.0f - radius));
+        f32 ccy = cy + ((k < 2) ? -(h / 2.0f - radius) : (h / 2.0f - radius));
+
+        for (j = 0; j <= 3; j++) {
+            f32 ang = (180.0f + 90.0f * k + 30.0f * j) * (TIP_PI / 180.0f);
+
+            x[n] = ccx + radius * cosf(ang);
+            y[n] = ccy + radius * sinf(ang);
+            n++;
+        }
+    }
+    TouchItemPage_Poly(play, x, y, n, r, g, b, a);
+}
+
+static void TouchItemPage_Draw(PlayState* play) {
+    int slots[7];
+    int n;
+    int i;
+    int cur;
+    int sel;
+    f32 totalW;
+    f32 panelW;
+    f32 panelH;
+    f32 firstX;
+    f32 hx;
+    f32 hy;
+
+    if (!TouchActions_ItemPageOpen()) {
+        return;
+    }
+    TouchMenu_MarkActive(); // tells the touch layer to send taps to the game
+
+    n = TouchActions_ItemPageSlots(slots);
+    if (n <= 0) {
+        TouchActions_ItemPageFinish(-3);
+        return;
+    }
+    cur = TouchActions_ItemPageCurrent();
+    sel = TouchActions_ItemPageSelected();
+    totalW = n * TIP_SLOT + (n - 1) * TIP_GAP;
+    panelW = totalW + 2.0f * TIP_PAD;
+    panelH = TIP_SLOT + 2.0f * TIP_PAD;
+    firstX = -totalW / 2.0f + TIP_SLOT / 2.0f;
+
+    if (TouchMenu_ConsumeTap(&hx, &hy)) {
+        f32 lx = hx * 240.0f;
+        f32 ly = hy * 240.0f - 120.0f;
+
+        if (fabsf(lx) <= panelW / 2.0f && fabsf(ly) <= panelH / 2.0f) {
+            for (i = 0; i < n; i++) {
+                if (fabsf(lx - (firstX + i * (TIP_SLOT + TIP_GAP))) <= (TIP_SLOT + TIP_GAP) / 2.0f) {
+                    TouchActions_ItemPageFinish((slots[i] == sel) ? -1 : slots[i]);
+                    Audio_PlaySfxGeneral(NA_SE_SY_DECIDE, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                         &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+                    return;
+                }
+            }
+        } else {
+            TouchActions_ItemPageFinish(-3);
+            return;
+        }
+    }
+
+    OPEN_DISPS(play->state.gfxCtx);
+
+    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+    gDPPipeSync(OVERLAY_DISP++);
+    gDPSetCombineMode(OVERLAY_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+    gSPClearGeometryMode(OVERLAY_DISP++, G_CULL_BOTH);
+    Matrix_Translate(0.0f, 0.0f, 0.0f, MTXMODE_NEW);
+    Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
+    gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+
+    {
+        // dim the whole screen (wide enough for any widescreen shape)
+        f32 dx[4] = { -480.0f, 480.0f, 480.0f, -480.0f };
+        f32 dy[4] = { -130.0f, -130.0f, 130.0f, 130.0f };
+
+        TouchItemPage_Poly(play, dx, dy, 4, 0, 0, 0, 150);
+    }
+    TouchItemPage_RoundRect(play, 0.0f, 0.0f, panelW, panelH, 10.0f, 20, 20, 28, 235);
+    for (i = 0; i < n; i++) {
+        f32 sx = firstX + i * (TIP_SLOT + TIP_GAP);
+
+        if (slots[i] == sel) {
+            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 4.0f, TIP_SLOT + 4.0f, 7.0f, 255, 216, 74, 255);
+        } else if (slots[i] == cur) {
+            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 3.0f, TIP_SLOT + 3.0f, 7.0f, 235, 235, 235, 255);
+        } else {
+            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 2.0f, TIP_SLOT + 2.0f, 7.0f, 120, 120, 130, 255);
+        }
+        TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT, TIP_SLOT, 6.0f, 45, 45, 58, 255);
+    }
+
+    // the item icons
+    gDPPipeSync(OVERLAY_DISP++);
+    gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATERGBA_PRIM, G_CC_MODULATERGBA_PRIM);
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, 255);
+    for (i = 0; i < n; i++) {
+        u8 item = gSaveContext.equips.buttonItems[slots[i] + 1];
+        s32 left = 160 + (s32)(firstX + i * (TIP_SLOT + TIP_GAP)) - TIP_ICON / 2;
+        s32 top = 120 - TIP_ICON / 2;
+        s32 step = (32 << 10) / TIP_ICON;
+
+        if (item >= 0xF0) {
+            continue;
+        }
+        gDPLoadTextureBlock(OVERLAY_DISP++, gItemIcons[item], G_IM_FMT_RGBA, G_IM_SIZ_32b, 32, 32, 0,
+                            G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
+                            G_TX_NOLOD, G_TX_NOLOD);
+        gSPWideTextureRectangle(OVERLAY_DISP++, left << 2, top << 2, (left + TIP_ICON) << 2, (top + TIP_ICON) << 2,
+                                G_TX_RENDERTILE, 0, 0, step, step);
+    }
+
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
 void Interface_Draw(PlayState* play) {
     static s16 magicArrowEffectsR[] = { 255, 100, 255 };
     static s16 magicArrowEffectsG[] = { 0, 100, 255 };
@@ -6470,6 +6643,8 @@ void Interface_Draw(PlayState* play) {
         gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 0, 0, 0, interfaceCtx->unk_244);
         gDPFillRectangle(OVERLAY_DISP++, 0, 0, gScreenWidth - 1, gScreenHeight - 1);
     }
+
+    TouchItemPage_Draw(play); // THAI: item box list page
 
     CLOSE_DISPS(play->state.gfxCtx);
 }
