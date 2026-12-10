@@ -37,6 +37,19 @@ extern int TouchActions_ItemPageCurrent(void);
 extern int TouchActions_ItemPageSelected(void);
 extern void TouchActions_ItemPageFinish(int choice);
 
+// THAI: item box rect (see TouchActions.cpp). While it is set, the item icon (and ammo) is drawn inside the box,
+// sized to it, and the round C button background is not drawn.
+extern int TouchActions_ItemBoxRect(float* cx, float* cy, float* size);
+extern int TouchActions_ItemBoxMode(void);
+static struct {
+    s32 active;
+    f32 left, top, size;
+} sTouchBoxIcon = { 0 };
+static struct {
+    s32 active;
+    f32 left, top, digit;
+} sTouchBoxAmmo = { 0 };
+
 static s16 TouchSingleItemAlpha(InterfaceContext* ic, int slot) {
     s16 a[7] = { ic->cLeftAlpha,  ic->cDownAlpha,   ic->cRightAlpha,  ic->dpadUpAlpha,
                  ic->dpadDownAlpha, ic->dpadLeftAlpha, ic->dpadRightAlpha };
@@ -4160,6 +4173,9 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     int touchSingleSlot = TouchActions_SingleItemSlot();
     s16 touchSingleAlpha = (touchSingleSlot >= 0) ? TouchSingleItemAlpha(interfaceCtx, touchSingleSlot) : 0;
+    if (touchSingleSlot >= 0 && TouchActions_ItemBoxMode()) {
+        touchSingleAlpha = 0; // THAI: item box - only the item picture, no round button behind it
+    }
 
     OPEN_DISPS(play->state.gfxCtx);
 
@@ -4299,7 +4315,7 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     // Empty C Button Arrows
     for (temp = 1; temp < 4; temp++) {
-        if (gSaveContext.equips.buttonItems[temp] > 0xF0) {
+        if (gSaveContext.equips.buttonItems[temp] > 0xF0 && touchSingleSlot < 0) {
             s16 X_Margins_CL;
             s16 X_Margins_CR;
             s16 X_Margins_CD;
@@ -4683,6 +4699,35 @@ void Interface_DrawItemIconTexture(PlayState* play, void* texture, s16 button) {
         texture = (void*)gItemIcons[ITEM_BOW];
     }
 
+    if (sTouchBoxIcon.active && button == 2) {
+        // THAI: item box - the icon fills the box (any size), drawn where the box is
+        s32 l4 = (s32)(sTouchBoxIcon.left * 4.0f);
+        s32 t4 = (s32)(sTouchBoxIcon.top * 4.0f);
+        s32 s4 = MAX(4, (s32)(sTouchBoxIcon.size * 4.0f));
+        s32 step = (s32)((32.0f * 1024.0f) / MAX(1.0f, sTouchBoxIcon.size));
+
+        gDPLoadTextureBlock(OVERLAY_DISP++, texture, G_IM_FMT_RGBA, G_IM_SIZ_32b, 32, 32, 0,
+                            G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
+                            G_TX_NOLOD, G_TX_NOLOD);
+        gSPWideTextureRectangle(OVERLAY_DISP++, l4, t4, l4 + s4, t4 + s4, G_TX_RENDERTILE, 0, 0, step, step);
+        if (isBombArrow) {
+            f32 os = sTouchBoxIcon.size * 0.5f;
+            s32 ol4 = (s32)((sTouchBoxIcon.left + (sTouchBoxIcon.size - os) / 2.0f + os / 6.0f) * 4.0f);
+            s32 ot4 = (s32)((sTouchBoxIcon.top + (sTouchBoxIcon.size - os) / 2.0f - os / 6.0f) * 4.0f);
+            s32 os4 = MAX(4, (s32)(os * 4.0f));
+            s32 ostep = (s32)((32.0f * 1024.0f) / MAX(1.0f, os));
+
+            gDPPipeSync(OVERLAY_DISP++);
+            gDPLoadTextureBlock(OVERLAY_DISP++, gItemIcons[ITEM_BOMB], G_IM_FMT_RGBA, G_IM_SIZ_32b, 32, 32, 0,
+                                G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
+                                G_TX_NOLOD, G_TX_NOLOD);
+            gSPWideTextureRectangle(OVERLAY_DISP++, ol4, ot4, ol4 + os4, ot4 + os4, G_TX_RENDERTILE, 0, 0, ostep,
+                                    ostep);
+        }
+        CLOSE_DISPS(play->state.gfxCtx);
+        return;
+    }
+
     gDPLoadTextureBlock(OVERLAY_DISP++, texture, G_IM_FMT_RGBA, G_IM_SIZ_32b, 32, 32, 0, G_TX_NOMIRROR | G_TX_WRAP,
                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
 
@@ -4968,13 +5013,27 @@ void Interface_DrawAmmoCount(PlayState* play, s16 button, s16 alpha) {
             ammo -= 10;
         }
 
-        if (i != 0) {
-            OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[i], 8, 8, ItemIconPos[button][0],
-                                          ItemIconPos[button][1], 8, 8, 1 << 10, 1 << 10);
-        }
+        if (sTouchBoxAmmo.active && button == 2) {
+            // THAI: item box - the ammo count sits in the box's bottom-left corner, scaled with the box
+            s16 d = (s16)MAX(6.0f, sTouchBoxAmmo.digit);
+            s16 dd = (s16)((8 << 10) / d);
+            s16 ax = (s16)sTouchBoxAmmo.left;
+            s16 ay = (s16)sTouchBoxAmmo.top;
 
-        OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[ammo], 8, 8, ItemIconPos[button][0] + 6,
-                                      ItemIconPos[button][1], 8, 8, 1 << 10, 1 << 10);
+            if (i != 0) {
+                OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[i], 8, 8, ax, ay, d, d, dd, dd);
+            }
+            OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[ammo], 8, 8, ax + (d * 3) / 4, ay, d,
+                                          d, dd, dd);
+        } else {
+            if (i != 0) {
+                OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[i], 8, 8, ItemIconPos[button][0],
+                                              ItemIconPos[button][1], 8, 8, 1 << 10, 1 << 10);
+            }
+
+            OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[ammo], 8, 8,
+                                          ItemIconPos[button][0] + 6, ItemIconPos[button][1], 8, 8, 1 << 10, 1 << 10);
+        }
     } else if (GameInteractor_Should(VB_DRAW_AMMO_COUNT,
                                      ((i == ITEM_STICK) || (i == ITEM_NUT) || (i == ITEM_BOMB) || (i == ITEM_BOW) ||
                                       ((i >= ITEM_BOW_ARROW_FIRE) && (i <= ITEM_BOW_ARROW_LIGHT)) ||
@@ -5014,13 +5073,27 @@ void Interface_DrawAmmoCount(PlayState* play, s16 button, s16 alpha) {
             ammo -= 10;
         }
 
-        if (i != 0) {
-            OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[i], 8, 8, ItemIconPos[button][0],
-                                          ItemIconPos[button][1], 8, 8, 1 << 10, 1 << 10);
-        }
+        if (sTouchBoxAmmo.active && button == 2) {
+            // THAI: item box - the ammo count sits in the box's bottom-left corner, scaled with the box
+            s16 d = (s16)MAX(6.0f, sTouchBoxAmmo.digit);
+            s16 dd = (s16)((8 << 10) / d);
+            s16 ax = (s16)sTouchBoxAmmo.left;
+            s16 ay = (s16)sTouchBoxAmmo.top;
 
-        OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[ammo], 8, 8, ItemIconPos[button][0] + 6,
-                                      ItemIconPos[button][1], 8, 8, 1 << 10, 1 << 10);
+            if (i != 0) {
+                OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[i], 8, 8, ax, ay, d, d, dd, dd);
+            }
+            OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[ammo], 8, 8, ax + (d * 3) / 4, ay, d,
+                                          d, dd, dd);
+        } else {
+            if (i != 0) {
+                OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[i], 8, 8, ItemIconPos[button][0],
+                                              ItemIconPos[button][1], 8, 8, 1 << 10, 1 << 10);
+            }
+
+            OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)_gAmmoDigit0Tex[ammo], 8, 8,
+                                          ItemIconPos[button][0] + 6, ItemIconPos[button][1], 8, 8, 1 << 10, 1 << 10);
+        }
     }
 
     CLOSE_DISPS(play->state.gfxCtx);
@@ -5229,6 +5302,56 @@ static void TouchItemPage_RoundRect(PlayState* play, f32 cx, f32 cy, f32 w, f32 
     TouchItemPage_Poly(play, x, y, n, r, g, b, a);
 }
 
+// A rounded square outline (a ring of thickness th, drawn outside the w x h square) so the inside stays see-through.
+static void TouchItemPage_RoundRectOutline(PlayState* play, f32 cx, f32 cy, f32 w, f32 h, f32 radius, f32 th, u8 r,
+                                           u8 g, u8 b, u8 a) {
+    Vtx* vtx;
+    s32 n = 0;
+    s32 k;
+    s32 j;
+    s32 i;
+
+    OPEN_DISPS(play->state.gfxCtx);
+
+    vtx = Graph_Alloc(play->state.gfxCtx, 32 * sizeof(Vtx));
+    for (k = 0; k < 4; k++) { // top left, top right, bottom right, bottom left (clockwise)
+        f32 ccx = cx + ((k == 0 || k == 3) ? -(w / 2.0f - radius) : (w / 2.0f - radius));
+        f32 ccy = cy + ((k < 2) ? -(h / 2.0f - radius) : (h / 2.0f - radius));
+
+        for (j = 0; j <= 3; j++) {
+            f32 ang = (180.0f + 90.0f * k + 30.0f * j) * (TIP_PI / 180.0f);
+            s32 ring;
+
+            for (ring = 0; ring < 2; ring++) { // even: inner edge, odd: outer edge
+                f32 rr = radius + (ring ? th : 0.0f);
+                Vtx* v = &vtx[n * 2 + ring];
+
+                v->v.ob[0] = TIP_S16((ccx + rr * cosf(ang)) * 10.0f);
+                v->v.ob[1] = TIP_S16(-(ccy + rr * sinf(ang)) * 10.0f);
+                v->v.ob[2] = 0;
+                v->v.flag = 0;
+                v->v.tc[0] = 0;
+                v->v.tc[1] = 0;
+                v->v.cn[0] = 255;
+                v->v.cn[1] = 255;
+                v->v.cn[2] = 255;
+                v->v.cn[3] = 255;
+            }
+            n++;
+        }
+    }
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, r, g, b, a);
+    gSPVertex(OVERLAY_DISP++, vtx, 32, 0);
+    for (i = 0; i < 16; i++) {
+        s32 a0 = i * 2;
+        s32 b0 = ((i + 1) % 16) * 2;
+
+        gSP2Triangles(OVERLAY_DISP++, a0, a0 + 1, b0 + 1, 0, a0, b0 + 1, b0, 0);
+    }
+
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
 static void TouchItemPage_Draw(PlayState* play) {
     int slots[7];
     int n;
@@ -5288,25 +5411,19 @@ static void TouchItemPage_Draw(PlayState* play) {
     Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
     gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
 
-    {
-        // dim the whole screen (wide enough for any widescreen shape)
-        f32 dx[4] = { -480.0f, 480.0f, 480.0f, -480.0f };
-        f32 dy[4] = { -130.0f, -130.0f, 130.0f, 130.0f };
-
-        TouchItemPage_Poly(play, dx, dy, 4, 0, 0, 0, 150);
-    }
-    TouchItemPage_RoundRect(play, 0.0f, 0.0f, panelW, panelH, 10.0f, 20, 20, 28, 235);
+    // THAI: no dimmed screen and no dark panel behind the slots - the game stays visible around them
     for (i = 0; i < n; i++) {
         f32 sx = firstX + i * (TIP_SLOT + TIP_GAP);
 
+        // a faint see-through fill so the icon still reads on bright ground, then just the outline
+        TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT, TIP_SLOT, 6.0f, 0, 0, 0, 70);
         if (slots[i] == sel) {
-            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 4.0f, TIP_SLOT + 4.0f, 7.0f, 255, 216, 74, 255);
+            TouchItemPage_RoundRectOutline(play, sx, 0.0f, TIP_SLOT, TIP_SLOT, 6.0f, 2.0f, 255, 216, 74, 255);
         } else if (slots[i] == cur) {
-            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 3.0f, TIP_SLOT + 3.0f, 7.0f, 235, 235, 235, 255);
+            TouchItemPage_RoundRectOutline(play, sx, 0.0f, TIP_SLOT, TIP_SLOT, 6.0f, 1.5f, 235, 235, 235, 255);
         } else {
-            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 2.0f, TIP_SLOT + 2.0f, 7.0f, 120, 120, 130, 255);
+            TouchItemPage_RoundRectOutline(play, sx, 0.0f, TIP_SLOT, TIP_SLOT, 6.0f, 1.0f, 200, 200, 210, 220);
         }
-        TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT, TIP_SLOT, 6.0f, 45, 45, 58, 255);
     }
 
     // the item icons
@@ -5798,6 +5915,21 @@ void Interface_Draw(PlayState* play) {
         if (touchSingle >= 0) {
             gSaveContext.equips.buttonItems[2] = gSaveContext.equips.buttonItems[touchSingle + 1];
             touchDownAlpha = TouchSingleItemAlpha(interfaceCtx, touchSingle);
+            f32 boxX, boxY, boxS;
+            if (TouchActions_ItemBoxRect(&boxX, &boxY, &boxS)) {
+                // THAI: item box - icon 78% of the box, ammo digits about a fifth of the box, in its corner
+                f32 icon = boxS * 0.78f;
+                f32 digit = boxS * 0.2f;
+
+                sTouchBoxIcon.active = 1;
+                sTouchBoxIcon.left = boxX - icon / 2.0f;
+                sTouchBoxIcon.top = boxY - icon / 2.0f;
+                sTouchBoxIcon.size = icon;
+                sTouchBoxAmmo.active = 1;
+                sTouchBoxAmmo.left = boxX - boxS / 2.0f + boxS * 0.1f;
+                sTouchBoxAmmo.top = boxY + boxS / 2.0f - digit - boxS * 0.08f;
+                sTouchBoxAmmo.digit = digit;
+            }
         }
         if (gSaveContext.equips.buttonItems[2] < 0xF0) {
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, touchDownAlpha);
@@ -5809,6 +5941,8 @@ void Interface_Draw(PlayState* play) {
             Interface_DrawAmmoCount(play, 2, touchDownAlpha);
         }
         gSaveContext.equips.buttonItems[2] = touchSavedCDown;
+        sTouchBoxIcon.active = 0;
+        sTouchBoxAmmo.active = 0;
 
         gDPPipeSync(OVERLAY_DISP++);
 

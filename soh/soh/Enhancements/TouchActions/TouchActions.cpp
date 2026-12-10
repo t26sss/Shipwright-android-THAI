@@ -216,6 +216,37 @@ extern "C" void TouchActions_ItemPageFinish(int choice) {
     sItemPageOpen.store(false);
 }
 
+// ---------------------------------------------------------------------------------------------
+// THAI: item box rect. The box is the Java tap area (moved / resized in the touch layout editor); Java sends where
+// it is on screen and the HUD draws the item icon inside it, sized to the box. Stored in 320x240 game units.
+// ---------------------------------------------------------------------------------------------
+static std::atomic<float> sItemBoxCx{ 0.0f };
+static std::atomic<float> sItemBoxCy{ 0.0f };
+static std::atomic<float> sItemBoxSize{ 0.0f };
+static std::atomic<bool> sItemBoxRectSet{ false };
+
+// For the HUD: 1 and the box (centre x, centre y, side length, in 320x240 units) while the item box is shown,
+// 0 otherwise (mode off, pause menu open, no item, or Java has not sent the box yet).
+extern "C" int TouchActions_ItemBoxRect(float* cx, float* cy, float* size) {
+    if (!ItemBoxEnabled() || !SingleItemEnabled() || !sItemBoxRectSet.load() || gPlayState == nullptr ||
+        gPlayState->pauseCtx.state != 0) {
+        return 0;
+    }
+    float s = sItemBoxSize.load();
+    if (s < 4.0f) {
+        return 0;
+    }
+    *cx = sItemBoxCx.load();
+    *cy = sItemBoxCy.load();
+    *size = s;
+    return 1;
+}
+
+// True while the item box mode is on (used to hide the C button circles even before the box rect arrives).
+extern "C" int TouchActions_ItemBoxMode(void) {
+    return (ItemBoxEnabled() && SingleItemEnabled()) ? 1 : 0;
+}
+
 // Used by the HUD (z_parameter.c): the slot whose item the single icon shows, or -1 for the normal HUD
 // (mode off, pause menu open, or no item equipped at all).
 extern "C" int TouchActions_SingleItemSlot(void) {
@@ -1269,6 +1300,19 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeOpe
 
 extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeConsumeItemPageChoice(JNIEnv*, jobject) {
     return sItemPageChoice.exchange(-2);
+}
+
+// hx: box centre x offset from the screen centre, hy: centre y from the top, hs: side length; all in screen heights.
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetItemBoxRect(JNIEnv*, jobject, jfloat hx,
+                                                                                       jfloat hy, jfloat hs) {
+    if (!std::isfinite(hx) || !std::isfinite(hy) || !std::isfinite(hs) || hs <= 0.0f) {
+        sItemBoxRectSet.store(false);
+        return;
+    }
+    sItemBoxCx.store(160.0f + hx * 240.0f);
+    sItemBoxCy.store(hy * 240.0f);
+    sItemBoxSize.store(hs * 240.0f);
+    sItemBoxRectSet.store(true);
 }
 
 // THAI: single item slot mode

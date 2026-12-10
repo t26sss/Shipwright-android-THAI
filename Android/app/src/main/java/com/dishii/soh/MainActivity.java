@@ -916,6 +916,9 @@ public class MainActivity extends SDLActivity{
     public native boolean nativeOpenItemPage();
     // -2: nothing new, -1: the item was deselected, 0-6: the slot that was picked on the list page
     public native int nativeConsumeItemPageChoice();
+    // Item box: where the box is on screen (centre x from the screen centre, centre y from the top, side length; all
+    // in screen heights). The game draws the item inside it, sized to it.
+    public native void nativeSetItemBoxRect(float hx, float hy, float hs);
     public native boolean nativeIsDpadEquipsEnabled();
     public native boolean nativeIsOcarinaDpadMode();
     public native void nativeTouchCUp(boolean down);
@@ -1063,7 +1066,7 @@ public class MainActivity extends SDLActivity{
             case "navi": return "ปุ่ม Navi (C-ขึ้น)";
             case "zhold": return "ปุ่มล็อก Z (แตะสลับ)";
             case "itemL": return "จุดแตะไอเทม C ซ้าย";
-            case "itemD": return "จุดแตะไอเทม C ล่าง";
+            case "itemD": return "กล่องไอเทม / จุดแตะไอเทม C ล่าง";
             case "itemR": return "จุดแตะไอเทม C ขวา";
             case "itemDU": return "จุดแตะไอเทม D-pad บน";
             case "itemDD": return "จุดแตะไอเทม D-pad ล่าง";
@@ -1259,6 +1262,7 @@ public class MainActivity extends SDLActivity{
             v.setScaleY(sc);
             baseScale.put(v, sc);
         }
+        if (g.moved.length > 0 && g.moved[0] == itemSlots[1]) pushItemBoxRect();
     }
 
     private void applyAllScales() {
@@ -1541,6 +1545,7 @@ public class MainActivity extends SDLActivity{
                                 m.setTranslationX(tx);
                                 m.setTranslationY(ty);
                             }
+                            if (g.moved[0] == itemSlots[1]) pushItemBoxRect(); // the game icon follows the box
                             return true;
                         }
                         case MotionEvent.ACTION_UP:
@@ -2339,6 +2344,7 @@ public class MainActivity extends SDLActivity{
                 syncNaviPromptTarget();
                 updateMinimapTapArea();
                 pollItemPageChoice();
+                pushItemBoxRect();
                 staminaHandler.postDelayed(this, 200);
             }
         });
@@ -2443,6 +2449,8 @@ public class MainActivity extends SDLActivity{
             float hx = s[i * 2];
             float hy = s[i * 2 + 1];
             if (b == null || Float.isNaN(hx) || Float.isNaN(hy)) continue;
+            // Item box: the box stays where the user put it and the game draws the item there instead
+            if (i == 1 && itemBoxWasActive) continue;
             android.view.ViewGroup.LayoutParams raw = b.getLayoutParams();
             if (!(raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)) continue;
             androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
@@ -2523,9 +2531,19 @@ public class MainActivity extends SDLActivity{
                             if (!singleSwiped && Math.hypot(event.getRawX() - singleSwipeDownX,
                                     event.getRawY() - singleSwipeDownY) < dpToPixels(16)) {
                                 if (itemBoxUiActive()) {
-                                    // Item box: left side = previous item, right side = next item, middle = list page
+                                    // Item box: bottom strip = deselect, left side = previous item, right side = next
+                                    // item, middle = list page
                                     float fx = v.getWidth() > 0 ? event.getX() / v.getWidth() : 0.5f;
-                                    if (fx < 0.34f) {
+                                    float fy = v.getHeight() > 0 ? event.getY() / v.getHeight() : 0.5f;
+                                    if (fy > 0.70f) {
+                                        if (selectedItemSlot >= 0) {
+                                            selectItemSlot(-1);
+                                            if (overlayView != null) {
+                                                overlayView.performHapticFeedback(
+                                                        android.view.HapticFeedbackConstants.CLOCK_TICK);
+                                            }
+                                        }
+                                    } else if (fx < 0.34f) {
                                         cycleSingleItem(-1);
                                     } else if (fx > 0.66f) {
                                         cycleSingleItem(1);
@@ -2612,6 +2630,35 @@ public class MainActivity extends SDLActivity{
         selectItemSlot(c >= 0 && c <= 6 ? c : -1);
     }
 
+    // Tells the game where the item box is drawn on screen (position + size from the layout editor), so the item icon
+    // is drawn inside it at the box's size. Uses the view's real on-screen rect (translation and scale included).
+    private float lastBoxHx = Float.NaN, lastBoxHy = Float.NaN, lastBoxHs = Float.NaN;
+
+    private void pushItemBoxRect() {
+        Button b = itemSlots[1];
+        if (b == null || overlayView == null || !itemBoxWasActive) return;
+        float h = overlayView.getHeight();
+        float w = overlayView.getWidth();
+        if (h <= 0 || w <= 0 || b.getWidth() <= 0) return;
+        // the box grows / shrinks around its own centre (its size can change after the pivot was set)
+        if (b.getPivotX() != b.getWidth() / 2f) b.setPivotX(b.getWidth() / 2f);
+        if (b.getPivotY() != b.getHeight() / 2f) b.setPivotY(b.getHeight() / 2f);
+        float cx = b.getX() + b.getWidth() / 2f;
+        float cy = b.getY() + b.getHeight() / 2f;
+        float side = Math.min(b.getWidth() * b.getScaleX(), b.getHeight() * b.getScaleY());
+        float hx = (cx - w / 2f) / h;
+        float hy = cy / h;
+        float hs = side / h;
+        if (hx == lastBoxHx && hy == lastBoxHy && hs == lastBoxHs) return;
+        lastBoxHx = hx;
+        lastBoxHy = hy;
+        lastBoxHs = hs;
+        try {
+            nativeSetItemBoxRect(hx, hy, hs);
+        } catch (Throwable ignored) {
+        }
+    }
+
     // Item box tap area is bigger than the normal item tap areas.
     private int itemSlotSizePx(int i) {
         if (i == 1 && itemBoxWasActive) return dpToPixels(76);
@@ -2640,18 +2687,22 @@ public class MainActivity extends SDLActivity{
             Button b = itemSlots[i];
             if (b == null) continue;
             android.graphics.drawable.GradientDrawable ring = null;
-            if (touchEditMode) {
-                ring = new android.graphics.drawable.GradientDrawable();
-                ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                ring.setStroke(dpToPixels(2), 0xCCFFFFFF, dpToPixels(6), dpToPixels(4));
-            } else if (i == 1 && itemBoxUiActive()) {
-                // Item box: a rounded square frame (yellow while an item is selected)
+            if (i == 1 && itemBoxWasActive) {
+                // Item box: a rounded square frame (yellow while an item is selected, dashed while editing the layout)
                 boolean sel = selectedItemSlot >= 0 && selectedItemSlot <= 6;
                 ring = new android.graphics.drawable.GradientDrawable();
                 ring.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
                 ring.setCornerRadius(dpToPixels(14));
                 ring.setColor(0x33000000);
-                ring.setStroke(dpToPixels(sel ? 3 : 2), sel ? 0xFFFFD84A : 0xAAFFFFFF);
+                if (touchEditMode) {
+                    ring.setStroke(dpToPixels(2), 0xCCFFFFFF, dpToPixels(6), dpToPixels(4));
+                } else {
+                    ring.setStroke(dpToPixels(sel ? 3 : 2), sel ? 0xFFFFD84A : 0xAAFFFFFF);
+                }
+            } else if (touchEditMode) {
+                ring = new android.graphics.drawable.GradientDrawable();
+                ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                ring.setStroke(dpToPixels(2), 0xCCFFFFFF, dpToPixels(6), dpToPixels(4));
             } else if (i == selectedItemSlot
                     || (i == 1 && selectedItemSlot >= 0 && selectedItemSlot <= 6 && singleItemUiActive())) {
                 ring = new android.graphics.drawable.GradientDrawable();
@@ -2737,6 +2788,10 @@ public class MainActivity extends SDLActivity{
             positionItemSlots();
             applySavedButtonPositions();
             refreshItemSlotVisuals();
+            if (boxNow && itemSlots[1] != null) {
+                lastBoxHx = Float.NaN; // force a resend after the new size is laid out
+                itemSlots[1].post(this::pushItemBoxRect);
+            }
         }
         boolean dpad = nativeIsDpadEquipsEnabled();
         boolean single = singleItemUiActive();

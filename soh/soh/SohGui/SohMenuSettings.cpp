@@ -766,7 +766,9 @@ void SohMenu::AddMenuSettings() {
             T("Turns on 'Tap Item Icons, A Uses Item' and the single item icon. Tap the left / right side of the item "
               "box to switch to the previous / next item (the new item is selected). Tap the middle to open a page "
               "with one slot for each equipped item: the game pauses, tap a slot to use that item (tap the item in "
-              "use to deselect it) or tap outside the page to close it. Off: the normal item icons.")));
+              "use to deselect it) or tap outside the page to close it. Move / resize the box in the touch layout editor "
+              "(C-down item tap area): the item picture follows the box and grows / shrinks with it. Off: the normal "
+              "item icons.")));
     AddWidget(path, T("Circular Minimap"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchMinimapCircle"))
         .RaceDisable(false)
