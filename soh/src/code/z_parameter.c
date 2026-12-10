@@ -4173,7 +4173,8 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     int touchSingleSlot = TouchActions_SingleItemSlot();
     s16 touchSingleAlpha = (touchSingleSlot >= 0) ? TouchSingleItemAlpha(interfaceCtx, touchSingleSlot) : 0;
-    if (touchSingleSlot >= 0 && TouchActions_ItemBoxMode()) {
+    const int boxHide = TouchActions_ItemBoxMode();
+    if (touchSingleSlot >= 0 && boxHide) {
         touchSingleAlpha = 0; // THAI: item box - only the item picture, no round button behind it
     }
 
@@ -4194,7 +4195,7 @@ void Interface_DrawItemButtons(PlayState* play) {
     // C-Left Button Color & Texture
     gDPPipeSync(OVERLAY_DISP++);
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cLeftButtonColor.r, cLeftButtonColor.g, cLeftButtonColor.b,
-                    (touchSingleSlot >= 0) ? 0 : interfaceCtx->cLeftAlpha);
+                    (touchSingleSlot >= 0 || boxHide) ? 0 : interfaceCtx->cLeftAlpha);
     // THAI: remember where the C-left button is so the pause menu can be tapped there
     TouchMenu_SetHudButton(3, C_Left_BTN_Pos[0] + R_ITEM_BTN_WIDTH(1) / 2.0f,
                            C_Left_BTN_Pos[1] + R_ITEM_BTN_WIDTH(1) / 2.0f, 255.0f);
@@ -4205,7 +4206,7 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     // C-Down Button Color & Texture
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cDownButtonColor.r, cDownButtonColor.g, cDownButtonColor.b,
-                    (touchSingleSlot >= 0) ? touchSingleAlpha : interfaceCtx->cDownAlpha);
+                    (touchSingleSlot >= 0) ? touchSingleAlpha : (boxHide ? 0 : interfaceCtx->cDownAlpha));
     // THAI: remember where the C-down button is so the pause menu can be tapped there
     TouchMenu_SetHudButton(4, C_Down_BTN_Pos[0] + R_ITEM_BTN_WIDTH(2) / 2.0f,
                            C_Down_BTN_Pos[1] + R_ITEM_BTN_WIDTH(2) / 2.0f, 255.0f);
@@ -4216,7 +4217,7 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     // C-Right Button Color & Texture
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cRightButtonColor.r, cRightButtonColor.g, cRightButtonColor.b,
-                    (touchSingleSlot >= 0) ? 0 : interfaceCtx->cRightAlpha);
+                    (touchSingleSlot >= 0 || boxHide) ? 0 : interfaceCtx->cRightAlpha);
     // THAI: remember where the C-right button is so the pause menu can be tapped there
     TouchMenu_SetHudButton(5, C_Right_BTN_Pos[0] + R_ITEM_BTN_WIDTH(3) / 2.0f,
                            C_Right_BTN_Pos[1] + R_ITEM_BTN_WIDTH(3) / 2.0f, 255.0f);
@@ -4315,7 +4316,7 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     // Empty C Button Arrows
     for (temp = 1; temp < 4; temp++) {
-        if (gSaveContext.equips.buttonItems[temp] > 0xF0 && touchSingleSlot < 0) {
+        if (gSaveContext.equips.buttonItems[temp] > 0xF0 && touchSingleSlot < 0 && !boxHide) {
             s16 X_Margins_CL;
             s16 X_Margins_CR;
             s16 X_Margins_CD;
@@ -6004,7 +6005,7 @@ void Interface_Draw(PlayState* play) {
 
             // THAI: remember where the D-pad is so the pause menu can be tapped there
             TouchMenu_SetHudButton(6, DpadPosX + 16.0f, DpadPosY + 16.0f, 255.0f);
-            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, dPadColor.r, dPadColor.g, dPadColor.b, dpadAlpha);
+            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, dPadColor.r, dPadColor.g, dPadColor.b, TouchActions_ItemBoxMode() ? 0 : dpadAlpha);
             if (fullUi) {
                 gDPLoadTextureBlock(OVERLAY_DISP++, gDPadTex, G_IM_FMT_IA, G_IM_SIZ_16b, 32, 32, 0,
                                     G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
