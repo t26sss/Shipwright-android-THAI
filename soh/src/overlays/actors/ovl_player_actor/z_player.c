@@ -48,6 +48,7 @@ static s32 sTouchHoldItemId = -1;
 // Item with no held model in vanilla (nut, lens, spells, masks, trade items) taken out by tapping its icon:
 // z_player_lib.c draws this get-item model (GID_*) in the hand, or nothing when it returns -1
 s32 Player_TouchHeldModelGid(Player* this);
+extern int TouchActions_SelectedExplosiveGid(void);
 void Player_TouchHoldItem(PlayState* play, Player* this, s32 item);
 void Player_DestroyHookshot(Player* this);
 extern bool Ship_Mobile_IsTouchItemButtonPulse(void);
@@ -14401,7 +14402,17 @@ s32 Player_TouchHeldModelGid(Player* this) {
         return -1;
     }
 
+    // a selected bomb / bombchu: hands free -> show it in the hand without lighting it
+    if (!(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR) && this->heldItemAction == PLAYER_IA_NONE) {
+        s32 explosiveGid = TouchActions_SelectedExplosiveGid();
+        if (explosiveGid >= 0) {
+            return explosiveGid;
+        }
+    }
+
     switch (this->heldItemAction) {
+        case PLAYER_IA_MAGIC_BEAN:
+            return AMMO(ITEM_BEAN) > 0 ? GID_BEAN : -1;
         case PLAYER_IA_DEKU_NUT:
             if (AMMO(ITEM_NUT) == 0) {
                 return -1;

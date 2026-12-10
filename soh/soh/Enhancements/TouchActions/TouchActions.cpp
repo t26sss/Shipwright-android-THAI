@@ -292,7 +292,6 @@ static bool IsTakeOutItem(s32 item) {
         case ITEM_HAMMER:
         // THAI: ระเบิด/บอมบ์ชูไม่อยู่ในรายการนี้ เพราะหยิบออกมาแล้วจุดทันที ต้องกด A ก่อนถึงจะใช้
         case ITEM_BOTTLE:  // empty bottle: held like any other tool (A swings it / scoops)
-        case ITEM_BEAN:    // magic bean: held, A plants it
         case ITEM_SWORD_KOKIRI:
         case ITEM_SWORD_MASTER:
         case ITEM_SWORD_BGS:
@@ -309,6 +308,7 @@ static bool IsTakeOutItem(s32 item) {
 static bool IsHoldOnlyItem(s32 item) {
     switch (item) {
         // No held model in vanilla: Link takes a pose and z_player_lib.c draws the item's model in his hand
+        case ITEM_BEAN: // magic bean: only held when selected, A plants it
         case ITEM_NUT:
         case ITEM_LENS:
         case ITEM_DINS_FIRE:
@@ -359,6 +359,27 @@ static bool IsHoldOnlyItem(s32 item) {
 // Slots 0-6 are C-left, C-down, C-right, D-pad up/down/left/right (item button 1-7); slot 7 is B (button 0).
 static s32 SlotToButtonIndex(int slot) {
     return slot == 7 ? 0 : slot + 1;
+}
+
+// THAI: a bomb / bombchu cannot be "held" without lighting it (taking one out spawns a lit bomb), so while one is
+// selected and Link's hands are free, z_player.c just draws the bomb model in his hand. A spawns the real bomb.
+// Returns the GID_* to draw, or -1.
+extern "C" int TouchActions_SelectedExplosiveGid(void) {
+    if (!ItemSelectEnabled() || gPlayState == nullptr) {
+        return -1;
+    }
+    const int slot = sSelectedItem.load();
+    if (slot < 0 || slot > 6) {
+        return -1;
+    }
+    const s32 item = Player_GetItemOnButton(gPlayState, SlotToButtonIndex(slot));
+    if (item == ITEM_BOMB && AMMO(ITEM_BOMB) > 0) {
+        return GID_BOMB;
+    }
+    if (item == ITEM_BOMBCHU && AMMO(ITEM_BOMBCHU) > 0) {
+        return GID_BOMBCHU;
+    }
+    return -1;
 }
 
 // Slot whose item we have taken out because it was selected (-1 = none)
@@ -494,6 +515,7 @@ static void TapInteractInject(Input* input);
 // sign these must be used with A, otherwise A would only talk / check and the item could never be given.
 static bool IsExchangeItem(s32 item) {
     switch (item) {
+        case ITEM_BEAN:
         case ITEM_MASK_KEATON:
         case ITEM_MASK_SKULL:
         case ITEM_MASK_SPOOKY:
