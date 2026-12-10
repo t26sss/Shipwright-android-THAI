@@ -4724,7 +4724,6 @@ void Interface_DrawItemIconTexture(PlayState* play, void* texture, s16 button) {
             gSPWideTextureRectangle(OVERLAY_DISP++, ol4, ot4, ol4 + os4, ot4 + os4, G_TX_RENDERTILE, 0, 0, ostep,
                                     ostep);
         }
-        CLOSE_DISPS(play->state.gfxCtx);
         return;
     }
 

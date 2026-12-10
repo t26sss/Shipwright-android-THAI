@@ -1,0 +1,1383 @@
+diff -ruN a/Android/app/src/main/java/com/dishii/soh/MainActivity.java b/Android/app/src/main/java/com/dishii/soh/MainActivity.java
+--- a/Android/app/src/main/java/com/dishii/soh/MainActivity.java	2026-12-09 11:08:30.000000000 +0000
++++ b/Android/app/src/main/java/com/dishii/soh/MainActivity.java	2026-12-10 07:55:03.433615735 +0000
+@@ -919,7 +919,7 @@
+     // Finger-drag camera: how far the finger moved since the last event (see TouchActions.cpp).
+     public native void nativeAddCameraDelta(float dx, float dy);
+     public native boolean nativeIsGamePaused();
+-    // Tap the minimap to hide / show it (see TouchActions.cpp): {active, left, top, width, height} as screen fractions.
++    // Tap the minimap to open the full map (see TouchActions.cpp): {active, left, top, width, height} as screen fractions.
+     public native float[] nativeGetMinimapRect();
+     public native void nativeMinimapTap();
+     // Quick tap on the game screen: lock on to the target under the finger (see TouchActions.cpp).
+diff -ruN a/Android/app/src/main/res/layout/touchcontrol_overlay.xml b/Android/app/src/main/res/layout/touchcontrol_overlay.xml
+--- a/Android/app/src/main/res/layout/touchcontrol_overlay.xml	2026-12-09 11:08:30.000000000 +0000
++++ b/Android/app/src/main/res/layout/touchcontrol_overlay.xml	2026-12-10 07:55:03.434035064 +0000
+@@ -513,7 +513,7 @@
+         app:layout_constraintTop_toTopOf="parent"
+         app:layout_constraintEnd_toEndOf="parent"/>
+ 
+-    <!-- Transparent tap area over the minimap (tap = hide / show it, like L). Moved and sized in code. -->
++    <!-- Transparent tap area over the minimap (tap = open the full map in the pause menu). Moved and sized in code. -->
+     <Button
+         android:id="@+id/buttonMinimapTap"
+         android:layout_width="96dp"
+diff -ruN a/soh/soh/Enhancements/TouchActions/TouchActions.cpp b/soh/soh/Enhancements/TouchActions/TouchActions.cpp
+--- a/soh/soh/Enhancements/TouchActions/TouchActions.cpp	2026-12-09 11:08:30.000000000 +0000
++++ b/soh/soh/Enhancements/TouchActions/TouchActions.cpp	2026-12-10 07:55:03.434310468 +0000
+@@ -461,9 +461,9 @@
+ }
+ 
+ // ---------------------------------------------------------------------------------------------
+-// Tap the minimap to hide / show it (the same as pressing L). The game reports where the minimap is drawn
+-// (it follows the Minimap Position cosmetics), as fractions of the screen, and the Java UI puts a
+-// transparent tap area there.
++// Tap the minimap to open the full map (the pause menu on its map page, see z_kaleido_setup.c). The game reports
++// where the round minimap is drawn (it follows the Minimap Position cosmetics), as fractions of the screen, and the
++// Java UI puts a transparent tap area there.
+ // ---------------------------------------------------------------------------------------------
+ static std::atomic<float> sMapFracX{ 0.0f };
+ static std::atomic<float> sMapFracY{ 0.0f };
+@@ -490,8 +490,7 @@
+     sMapHaveRect.store(true);
+ }
+ 
+-// Called every frame by the minimap code while this scene has a minimap that is allowed to show,
+-// whether it is currently hidden by L or not (so a tap can bring it back).
++// Called every frame by the minimap code while the minimap is actually drawn (not hidden by L).
+ extern "C" void TouchActions_MinimapShown(void) {
+     sMapShownTime.store(SDL_GetTicks());
+ }
+diff -ruN a/soh/src/code/z_kaleido_setup.c b/soh/src/code/z_kaleido_setup.c
+--- a/soh/src/code/z_kaleido_setup.c	2026-12-09 11:08:30.000000000 +0000
++++ b/soh/src/code/z_kaleido_setup.c	2026-12-10 07:54:32.421306225 +0000
+@@ -1,5 +1,8 @@
+ #include "global.h"
+ 
++// THAI (Android touch): tapping the minimap opens the pause menu on the map page (see TouchActions.cpp)
++int TouchActions_ConsumeMinimapTap(void);
++
+ s16 sKaleidoSetupKscpPos0[] = { PAUSE_QUEST, PAUSE_EQUIP, PAUSE_ITEM, PAUSE_MAP };
+ f32 sKaleidoSetupEyeX0[] = { 0.0f, 64.0f, 0.0f, -64.0f };
+ f32 sKaleidoSetupEyeZ0[] = { -64.0f, 0.0f, 64.0f, 0.0f };
+@@ -8,6 +11,24 @@
+ f32 sKaleidoSetupEyeX1[] = { -64.0f, 0.0f, 64.0f, 0.0f };
+ f32 sKaleidoSetupEyeZ1[] = { 0.0f, -64.0f, 0.0f, 64.0f };
+ 
++// THAI: which page the opening animation ends on, for each mode (same table the pause menu uses to turn pages)
++static const s16 sKaleidoSetupModeToPage[] = {
++    PAUSE_MAP, PAUSE_EQUIP, PAUSE_QUEST, PAUSE_ITEM, PAUSE_EQUIP, PAUSE_MAP, PAUSE_ITEM, PAUSE_QUEST,
++};
++
++// The value pageIndex has to hold when the start button is handled so that the pause menu ends up on `page`.
++static s16 KaleidoSetup_PageIndexToEndOn(s16 page) {
++    const s16* kscpPos = (ZREG(48) == 0) ? sKaleidoSetupKscpPos0 : sKaleidoSetupKscpPos1;
++    s16 old;
++
++    for (old = 0; old < 4; old++) {
++        if (sKaleidoSetupModeToPage[kscpPos[old] * 2 + 1] == page) {
++            return old;
++        }
++    }
++    return page;
++}
++
+ void KaleidoSetup_Update(PlayState* play) {
+     PauseContext* pauseCtx = &play->pauseCtx;
+     Input* input = &play->state.input[0];
+@@ -19,11 +40,18 @@
+         gSaveContext.magicState != MAGIC_STATE_FILL &&
+         (play->sceneNum != SCENE_BOMBCHU_BOWLING_ALLEY || !Flags_GetSwitch(play, 0x38))) {
+ 
++        // Tapping the minimap opens the pause menu straight on the map page: the page it ends on is worked out
++        // from pageIndex by the usual start-button set up below, so pageIndex is chosen to end on the map.
++        int openMapFromTap = TouchActions_ConsumeMinimapTap();
++
+         if (CHECK_BTN_ALL(input->cur.button, BTN_L) && CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
+             if (BREG(0)) {
+                 pauseCtx->debugState = 3;
+             }
+-        } else if (CHECK_BTN_ALL(input->press.button, BTN_START)) {
++        } else if (CHECK_BTN_ALL(input->press.button, BTN_START) || openMapFromTap) {
++            if (openMapFromTap && !CHECK_BTN_ALL(input->press.button, BTN_START)) {
++                pauseCtx->pageIndex = KaleidoSetup_PageIndexToEndOn(PAUSE_MAP);
++            }
+ 
+             gSaveContext.prevHudVisibilityMode = gSaveContext.hudVisibilityMode;
+ 
+diff -ruN a/soh/src/code/z_map_exp.c b/soh/src/code/z_map_exp.c
+--- a/soh/src/code/z_map_exp.c	2026-12-09 11:08:30.000000000 +0000
++++ b/soh/src/code/z_map_exp.c	2026-12-10 07:55:23.881360102 +0000
+@@ -12,10 +12,9 @@
+ #include "soh/Enhancements/savestate_serialize.h"
+ #include <libultraship/bridge/consolevariablebridge.h>
+ 
+-// Android touch: tap the minimap to hide / show it (see TouchActions.cpp)
++// Android touch: tap the minimap to open the full map (see TouchActions.cpp / z_kaleido_setup.c)
+ void TouchActions_SetMinimapRect(float x, float y, float w, float h);
+ void TouchActions_MinimapShown(void);
+-int TouchActions_ConsumeMinimapTap(void);
+ 
+ MapData* gMapData;
+ 
+@@ -23,36 +22,6 @@
+ static s16 sPlayerInitialPosZ = 0;
+ static s16 sPlayerInitialDirection = 0;
+ 
+-// THAI: minimap markers. The player is a round dot (no facing arrow) and the entrance is a short bar across the
+-// direction you came in, instead of the two compass arrows. Sizes are in tenths of a screen pixel (the marker
+-// matrix is scaled by 0.1); the colour comes from the primitive colour, so the HUD colour options still work.
+-static Vtx sMinimapDotVtx[] = {
+-    VTX(0, 0, 0, 0, 0, 255, 255, 255, 255),     VTX(20, 0, 0, 0, 0, 255, 255, 255, 255),
+-    VTX(14, 0, 14, 0, 0, 255, 255, 255, 255),   VTX(0, 0, 20, 0, 0, 255, 255, 255, 255),
+-    VTX(-14, 0, 14, 0, 0, 255, 255, 255, 255),  VTX(-20, 0, 0, 0, 0, 255, 255, 255, 255),
+-    VTX(-14, 0, -14, 0, 0, 255, 255, 255, 255), VTX(0, 0, -20, 0, 0, 255, 255, 255, 255),
+-    VTX(14, 0, -14, 0, 0, 255, 255, 255, 255),
+-};
+-// THAI: each overworld map has its own N64 x position (OWMinimapPosX), made for the bottom-right corner. When the
+-// minimap is anchored to the left those differences made some maps sit far right and others run off the left edge.
+-// With the left anchor, every overworld map (and its icons) is shifted so its left edge lands at the same spot.
+-#define MINIMAP_LEFT_ALIGN_X 238 // the default R_OW_MINIMAP_X, so an existing PosX keeps roughly the same place
+-static s16 Minimap_LeftAnchorShiftX(PlayState* play) {
+-    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ANCHOR_LEFT) {
+-        return 0;
+-    }
+-    if (play->sceneNum < SCENE_HYRULE_FIELD || play->sceneNum > SCENE_OUTSIDE_GANONS_CASTLE) {
+-        return 0; // dungeon maps already share one position
+-    }
+-    return MINIMAP_LEFT_ALIGN_X - R_OW_MINIMAP_X;
+-}
+-
+-static Vtx sMinimapBarVtx[] = {
+-    VTX(-35, 0, -8, 0, 0, 255, 255, 255, 255),
+-    VTX(35, 0, -8, 0, 0, 255, 255, 255, 255),
+-    VTX(35, 0, 8, 0, 0, 255, 255, 255, 255),
+-    VTX(-35, 0, 8, 0, 0, 255, 255, 255, 255),
+-};
+ s16 sEntranceIconMapIndex = 0;
+ 
+ #define MAP_EXP_SHIP_SAVESTATE_FIELDS(F) \
+@@ -648,534 +617,622 @@
+     }
+ }
+ 
+-void Minimap_DrawCompassIcons(PlayState* play) {
+-    s32 pad;
+-    Player* player = GET_PLAYER(play);
+-    s16 tempX, tempZ;
+-    Color_RGB8 lastEntranceColor = { 200, 0, 0 };
+-    if (CVarGetInteger(CVAR_COSMETIC("HUD.MinimapEntrance.Changed"), 0)) {
+-        lastEntranceColor = CVarGetColor24(CVAR_COSMETIC("HUD.MinimapEntrance.Value"), lastEntranceColor);
++// ---------------------------------------------------------------------------------------------------------------
++// THAI: circular minimap.
++// The map is drawn inside a circle that scrolls so the player is always in the middle. Icons that fall outside the
++// circle (dungeon entrances, chests, boss room, the spot you came in from) are pinned to the edge of the circle.
++// A magic arc (12 o'clock to 3 o'clock) and a life arc (starts just after 3 o'clock, grows with every heart
++// container) are drawn around it. Everything is built from textured / flat triangles in 1/10 pixel units.
++// ---------------------------------------------------------------------------------------------------------------
++#define MM_RADIUS 33.0f   // radius of the map circle, in 320x240 screen units
++#define MM_ZOOM 1.5f      // screen units per map texel (bigger = the map scrolls more)
++#define MM_RING_GAP 2.5f  // gap between the map circle and the magic / life arcs
++#define MM_RING_WIDTH 4.0f
++#define MM_OUTER (MM_RADIUS + MM_RING_GAP + MM_RING_WIDTH + 1.0f) // whole widget, used for the tap area
++#define MM_SEGS 28                                                // sides of the circle polygon (+4 from clipping <= 32)
++#define MM_DEG_PER_HEART 12.0f                                    // arc length of one heart container
++#define MM_LIFE_START_DEG 96.0f                                   // degrees clockwise from 12 o'clock
++#define MM_LIFE_MAX_DEG 248.0f                                    // the life arc never gets longer than this
++#define MM_MAGIC_DEG 90.0f                                        // magic arc: 12 o'clock -> 3 o'clock
++#define MM_PI 3.14159265f
++#define MM_S16(v) ((s16)(((v) >= 0.0f) ? ((v) + 0.5f) : ((v)-0.5f)))
++#define MM_ALPHA(x) ((u8)(((x) * sMM.alpha) / 255))
++
++typedef struct {
++    f32 cx, cy;       // centre of the circle on screen (320x240 rect coordinates, y down)
++    f32 pTx, pTy;     // the texel of the map that sits in the middle of the circle
++    s32 mapStartX;    // where the map texture is drawn on the original N64 screen
++    s32 mapStartY;
++    s32 mapW, mapH;   // map texture size in texels
++    s32 mirror;       // mirrored world
++    s32 alpha;        // minimap alpha 0..255
++} MinimapCircle;
++
++static MinimapCircle sMM;
++
++static void Minimap_CalcCenter(f32* outX, f32* outY) {
++    s32 posType = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0);
++    s32 useMargins = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0;
++    f32 posX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
++    f32 posY = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0);
++    f32 edge = MM_OUTER + 4.0f;
++    f32 x;
++    f32 y = SCREEN_HEIGHT - edge + (useMargins ? Bottom_MM_Margin : 0);
++
++    if (posType == ANCHOR_LEFT) {
++        x = OTRGetDimensionFromLeftEdge(edge + posX + (useMargins ? Left_MM_Margin : 0));
++        y += posY;
++    } else if (posType == ANCHOR_RIGHT) {
++        x = OTRGetDimensionFromRightEdge(SCREEN_WIDTH - edge + posX + (useMargins ? Right_MM_Margin : 0));
++        y += posY;
++    } else if (posType == ANCHOR_NONE) {
++        x = posX + edge;
++        y += posY;
++    } else {
++        x = OTRGetDimensionFromRightEdge(SCREEN_WIDTH - edge + (useMargins ? Right_MM_Margin : 0));
+     }
+-    Color_RGB8 currentPositionColor = { 200, 255, 0 };
+-    if (CVarGetInteger(CVAR_COSMETIC("HUD.MinimapPosition.Changed"), 0)) {
+-        currentPositionColor = CVarGetColor24(CVAR_COSMETIC("HUD.MinimapPosition.Value"), currentPositionColor);
++    *outX = x;
++    *outY = y;
++}
++
++// World position -> texel of the minimap texture (same maths the old minimap used for its arrow).
++static void Minimap_WorldToTexel(f32 wx, f32 wz, f32* tx, f32* ty) {
++    f32 scaleX = (R_COMPASS_SCALE_X != 0) ? (f32)R_COMPASS_SCALE_X : 1.0f;
++    f32 scaleY = (R_COMPASS_SCALE_Y != 0) ? (f32)R_COMPASS_SCALE_Y : 1.0f;
++    f32 offX = R_COMPASS_OFFSET_X / 10.0f - (sMM.mapStartX - SCREEN_WIDTH / 2);
++
++    *tx = offX + wx / (scaleX * 10.0f);
++    *ty = SCREEN_HEIGHT / 2 - R_COMPASS_OFFSET_Y / 10.0f + wz / (scaleY * 10.0f) - sMM.mapStartY;
++}
++
++// Texel -> offset from the middle of the circle, in screen units (y down).
++static void Minimap_TexelToOffset(f32 tx, f32 ty, f32* ox, f32* oy) {
++    *ox = (sMM.mirror ? -1.0f : 1.0f) * (tx - sMM.pTx) * MM_ZOOM;
++    *oy = (ty - sMM.pTy) * MM_ZOOM;
++}
++
++// Pulls a point that is outside the circle back onto the edge.
++static void Minimap_ClampOffset(f32* ox, f32* oy, f32 limit) {
++    f32 d2 = (*ox) * (*ox) + (*oy) * (*oy);
++
++    if (d2 > limit * limit) {
++        f32 k = limit / sqrtf(d2);
++        *ox *= k;
++        *oy *= k;
+     }
+-    s16 X_Margins_Minimap;
+-    s16 Y_Margins_Minimap;
+-    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ORIGINAL_LOCATION) {
+-            X_Margins_Minimap = Right_MM_Margin;
+-        };
+-        Y_Margins_Minimap = Bottom_MM_Margin;
+-    } else {
+-        X_Margins_Minimap = 0;
+-        Y_Margins_Minimap = 0;
++}
++
++// Where an 8x8 icon standing on texel (tx, ty) goes, as the top-left corner in quarter pixels (the unit
++// gSPWideTextureRectangle takes). Icons outside the circle sit on its edge.
++void Minimap_GetCircleIconRect(f32 tx, f32 ty, s32* left4, s32* top4) {
++    f32 ox, oy;
++
++    Minimap_TexelToOffset(tx, ty, &ox, &oy);
++    Minimap_ClampOffset(&ox, &oy, MM_RADIUS - 4.5f);
++    *left4 = (s32)((sMM.cx + ox - 4.0f) * 4.0f);
++    *top4 = (s32)((sMM.cy + oy - 4.0f) * 4.0f);
++}
++
++static void Minimap_SetMatrix(PlayState* play) {
++    OPEN_DISPS(play->state.gfxCtx);
++
++    Matrix_Translate(sMM.cx - SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT / 2.0f - sMM.cy, 0.0f, MTXMODE_NEW);
++    Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
++    gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++static void Minimap_SetFlatMode(PlayState* play) {
++    OPEN_DISPS(play->state.gfxCtx);
++
++    gDPPipeSync(OVERLAY_DISP++);
++    gDPSetCombineMode(OVERLAY_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++static void Minimap_SetColor(PlayState* play, u8 r, u8 g, u8 b, u8 a) {
++    OPEN_DISPS(play->state.gfxCtx);
++
++    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, r, g, b, a);
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++// Draws a convex polygon as a triangle fan. Points are offsets from the centre of the circle (screen units,
++// y down). tu / tv are texel coordinates, or NULL for a flat colour.
++static void Minimap_EmitFan(PlayState* play, const f32* ox, const f32* oy, const f32* tu, const f32* tv, s32 n) {
++    Vtx* vtx;
++    s32 i;
++
++    if (n < 3 || n > 32) {
++        return;
+     }
+ 
+     OPEN_DISPS(play->state.gfxCtx);
+ 
+-    if (play->interfaceCtx.minimapAlpha >= 0xAA) {
+-        Gfx_SetupDL_42Overlay(play->state.gfxCtx);
++    vtx = Graph_Alloc(play->state.gfxCtx, n * sizeof(Vtx));
++    for (i = 0; i < n; i++) {
++        f32 px = ox[i] * 10.0f;
++        f32 py = -oy[i] * 10.0f;
++
++        vtx[i].v.ob[0] = MM_S16(px);
++        vtx[i].v.ob[1] = MM_S16(py);
++        vtx[i].v.ob[2] = 0;
++        vtx[i].v.flag = 0;
++        vtx[i].v.tc[0] = (tu != NULL) ? MM_S16(tu[i] * 32.0f) : 0;
++        vtx[i].v.tc[1] = (tv != NULL) ? MM_S16(tv[i] * 32.0f) : 0;
++        vtx[i].v.cn[0] = 255;
++        vtx[i].v.cn[1] = 255;
++        vtx[i].v.cn[2] = 255;
++        vtx[i].v.cn[3] = 255;
++    }
++    gSPVertex(OVERLAY_DISP++, vtx, n, 0);
++    for (i = 1; i < n - 1; i++) {
++        gSP1Triangle(OVERLAY_DISP++, 0, i, i + 1, 0);
++    }
+ 
+-        // Player current position (yellow arrow)
+-        gSPMatrix(OVERLAY_DISP++, &gMtxClear, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+-        gDPSetCombineLERP(OVERLAY_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
+-                          PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+-        gDPSetEnvColor(OVERLAY_DISP++, 0, 0, 0, 255);
+-        gDPSetCombineMode(OVERLAY_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+-
+-        s16 mapWidth = 0;
+-        s16 mapStartPosX = 0;
+-        if (play->sceneNum >= SCENE_HYRULE_FIELD && play->sceneNum <= SCENE_OUTSIDE_GANONS_CASTLE) { // Overworld
+-            mapStartPosX = R_OW_MINIMAP_X;
+-            mapWidth = gMapData->owMinimapWidth[R_MAP_INDEX];
+-        } else if (play->sceneNum >= SCENE_DEKU_TREE && play->sceneNum <= SCENE_ICE_CAVERN) { // Dungeons
+-            mapStartPosX = R_DGN_MINIMAP_X;
+-            mapWidth = 96;
+-        }
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++static void Minimap_DrawDisc(PlayState* play, f32 cx, f32 cy, f32 r, s32 segs, u8 cr, u8 cg, u8 cb, u8 ca) {
++    f32 x[32];
++    f32 y[32];
++    s32 i;
++
++    if (segs > 32) {
++        segs = 32;
++    }
++    for (i = 0; i < segs; i++) {
++        f32 a = (2.0f * MM_PI * i) / segs;
++
++        x[i] = cx + r * sinf(a);
++        y[i] = cy - r * cosf(a);
++    }
++    Minimap_SetColor(play, cr, cg, cb, ca);
++    Minimap_EmitFan(play, x, y, NULL, NULL, segs);
++}
+ 
+-        // The compass offset value is a factor of 10 compared to N64 screen pixels and originates in the center of the
+-        // screen Compute the additional mirror offset value by normalizing the original offset position and taking it's
+-        // distance to the center of the map, duplicating that result and casting back to a factor of 10
+-        s16 mirrorOffset = ((mapWidth / 2) - ((R_COMPASS_OFFSET_X / 10) - (mapStartPosX - SCREEN_WIDTH / 2))) * 2 * 10;
+-
+-        tempX = player->actor.world.pos.x;
+-        tempZ = player->actor.world.pos.z;
+-        tempX /= R_COMPASS_SCALE_X * (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1);
+-        tempZ /= R_COMPASS_SCALE_Y;
+-
+-        s16 tempXOffset =
+-            R_COMPASS_OFFSET_X + (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? mirrorOffset : 0);
+-        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
+-            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
+-                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                    X_Margins_Minimap = Left_MM_Margin;
+-                };
+-                Matrix_Translate(
+-                    OTRGetDimensionFromLeftEdge((tempXOffset + Minimap_LeftAnchorShiftX(play) * 10 + (X_Margins_Minimap * 10) + tempX +
+-                                                 (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
+-                                                10.0f),
+-                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
+-                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
+-                        10.0f,
+-                    0.0f, MTXMODE_NEW);
+-            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
+-                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                    X_Margins_Minimap = Right_MM_Margin;
+-                };
+-                Matrix_Translate(
+-                    OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX +
+-                                                  (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
+-                                                 10.0f),
+-                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
+-                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
+-                        10.0f,
+-                    0.0f, MTXMODE_NEW);
+-            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
+-                Matrix_Translate(
+-                    (tempXOffset + tempX + (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10) / 10.0f),
+-                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
+-                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
+-                        10.0f,
+-                    0.0f, MTXMODE_NEW);
++// A ring segment. Angles are in degrees, clockwise from 12 o'clock.
++static void Minimap_DrawArc(PlayState* play, f32 a0, f32 a1, f32 r0, f32 r1) {
++    s32 total;
++    s32 done = 0;
++    f32 step;
++
++    if (a1 <= a0) {
++        return;
++    }
++    total = (s32)((a1 - a0) / 5.0f) + 1;
++    if (total < 1) {
++        total = 1;
++    }
++    step = (a1 - a0) / total;
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    while (done < total) {
++        s32 n = MIN(total - done, 14);
++        Vtx* vtx = Graph_Alloc(play->state.gfxCtx, (n + 1) * 2 * sizeof(Vtx));
++        s32 i;
++
++        for (i = 0; i <= n; i++) {
++            f32 a = (a0 + (done + i) * step) * (MM_PI / 180.0f);
++            f32 s = sinf(a);
++            f32 c = cosf(a);
++            s32 k;
++
++            for (k = 0; k < 2; k++) {
++                f32 r = (k == 0) ? r0 : r1;
++                Vtx* v = &vtx[i * 2 + k];
++
++                v->v.ob[0] = MM_S16(s * r * 10.0f);
++                v->v.ob[1] = MM_S16(c * r * 10.0f);
++                v->v.ob[2] = 0;
++                v->v.flag = 0;
++                v->v.tc[0] = 0;
++                v->v.tc[1] = 0;
++                v->v.cn[0] = 255;
++                v->v.cn[1] = 255;
++                v->v.cn[2] = 255;
++                v->v.cn[3] = 255;
+             }
+-        } else {
+-            Matrix_Translate(OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX) / 10.0f),
+-                             (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ) / 10.0f, 0.0f, MTXMODE_NEW);
+         }
+-        Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
+-        Matrix_RotateX(-1.6f, MTXMODE_APPLY);
+-        tempX = ((0x7FFF - player->actor.shape.rot.y) / 0x400) *
+-                (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1);
+-        Matrix_RotateY(tempX / 10.0f, MTXMODE_APPLY);
+-        gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+-
+-        gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, currentPositionColor.r, currentPositionColor.g, currentPositionColor.b,
+-                        255);
+-        // THAI: a dot instead of the arrow
+-        gSPClearGeometryMode(OVERLAY_DISP++, G_CULL_BOTH);
+-        gSPVertex(OVERLAY_DISP++, sMinimapDotVtx, 9, 0);
+-        gSP2Triangles(OVERLAY_DISP++, 0, 1, 2, 0, 0, 2, 3, 0);
+-        gSP2Triangles(OVERLAY_DISP++, 0, 3, 4, 0, 0, 4, 5, 0);
+-        gSP2Triangles(OVERLAY_DISP++, 0, 5, 6, 0, 0, 6, 7, 0);
+-        gSP2Triangles(OVERLAY_DISP++, 0, 7, 8, 0, 0, 8, 1, 0);
+-
+-        // Player map entry (red arrow)
+-        tempX = sPlayerInitialPosX;
+-        tempZ = sPlayerInitialPosZ;
+-        tempX /= R_COMPASS_SCALE_X * (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1);
+-        tempZ /= R_COMPASS_SCALE_Y;
+-        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
+-            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
+-                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                    X_Margins_Minimap = Left_MM_Margin;
+-                };
+-                Matrix_Translate(
+-                    OTRGetDimensionFromLeftEdge((tempXOffset + Minimap_LeftAnchorShiftX(play) * 10 + (X_Margins_Minimap * 10) + tempX +
+-                                                 (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
+-                                                10.0f),
+-                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
+-                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
+-                        10.0f,
+-                    0.0f, MTXMODE_NEW);
+-            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
+-                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                    X_Margins_Minimap = Right_MM_Margin;
+-                };
+-                Matrix_Translate(
+-                    OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX +
+-                                                  (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
+-                                                 10.0f),
+-                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
+-                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
+-                        10.0f,
+-                    0.0f, MTXMODE_NEW);
+-            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
+-                Matrix_Translate(
+-                    (tempXOffset + tempX + (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10) / 10.0f),
+-                    (R_COMPASS_OFFSET_Y - tempZ + ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
+-                        10.0f,
+-                    0.0f, MTXMODE_NEW);
++        gSPVertex(OVERLAY_DISP++, vtx, (n + 1) * 2, 0);
++        for (i = 0; i < n; i++) {
++            gSP2Triangles(OVERLAY_DISP++, i * 2, i * 2 + 1, i * 2 + 3, 0, i * 2, i * 2 + 3, i * 2 + 2, 0);
++        }
++        done += n;
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++// One pass of Sutherland-Hodgman clipping against a single map edge.
++static s32 Minimap_ClipEdge(const f32* inX, const f32* inY, s32 n, f32* outX, f32* outY, s32 axis, f32 limit,
++                            s32 keepGreater) {
++    s32 m = 0;
++    s32 i;
++    s32 prev = n - 1;
++
++    for (i = 0; i < n; i++) {
++        f32 cc = (axis == 0) ? inX[i] : inY[i];
++        f32 pc = (axis == 0) ? inX[prev] : inY[prev];
++        s32 curIn = keepGreater ? (cc >= limit) : (cc <= limit);
++        s32 prevIn = keepGreater ? (pc >= limit) : (pc <= limit);
++
++        if (curIn != prevIn && m < 38) {
++            f32 t = (limit - pc) / (cc - pc);
++
++            outX[m] = inX[prev] + (inX[i] - inX[prev]) * t;
++            outY[m] = inY[prev] + (inY[i] - inY[prev]) * t;
++            if (axis == 0) {
++                outX[m] = limit;
++            } else {
++                outY[m] = limit;
+             }
+-        } else {
+-            Matrix_Translate(OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX) / 10.0f),
+-                             (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ) / 10.0f, 0.0f, MTXMODE_NEW);
++            m++;
+         }
+-        Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
+-        Matrix_RotateX(VREG(52) / 10.0f, MTXMODE_APPLY);
+-        Matrix_RotateY((sPlayerInitialDirection * (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1)) /
+-                           10.0f,
+-                       MTXMODE_APPLY);
+-        gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+-
+-        gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, lastEntranceColor.r, lastEntranceColor.g, lastEntranceColor.b, 255);
+-        // THAI: a short bar across the entrance direction instead of the arrow
+-        gSPClearGeometryMode(OVERLAY_DISP++, G_CULL_BOTH);
+-        gSPVertex(OVERLAY_DISP++, sMinimapBarVtx, 4, 0);
+-        gSP2Triangles(OVERLAY_DISP++, 0, 1, 2, 0, 0, 2, 3, 0);
++        if (curIn && m < 38) {
++            outX[m] = inX[i];
++            outY[m] = inY[i];
++            m++;
++        }
++        prev = i;
++    }
++    return m;
++}
++
++// The part of the map texture that is inside the circle, drawn as one polygon.
++static void Minimap_DrawMapPolygon(PlayState* play) {
++    f32 ax[40], ay[40], bx[40], by[40];
++    f32 ox[40], oy[40];
++    f32 m = sMM.mirror ? -1.0f : 1.0f;
++    s32 n = MM_SEGS;
++    s32 i;
++
++    for (i = 0; i < n; i++) {
++        f32 a = (2.0f * MM_PI * i) / n;
++        f32 sx = MM_RADIUS * sinf(a);
++        f32 sy = -MM_RADIUS * cosf(a);
++
++        ax[i] = sMM.pTx + m * sx / MM_ZOOM;
++        ay[i] = sMM.pTy + sy / MM_ZOOM;
++    }
++
++    n = Minimap_ClipEdge(ax, ay, n, bx, by, 0, 0.0f, 1);
++    if (n < 3) {
++        return;
++    }
++    n = Minimap_ClipEdge(bx, by, n, ax, ay, 0, (f32)sMM.mapW, 0);
++    if (n < 3) {
++        return;
++    }
++    n = Minimap_ClipEdge(ax, ay, n, bx, by, 1, 0.0f, 1);
++    if (n < 3) {
++        return;
++    }
++    n = Minimap_ClipEdge(bx, by, n, ax, ay, 1, (f32)sMM.mapH, 0);
++    if (n < 3 || n > 32) {
++        return;
++    }
++
++    for (i = 0; i < n; i++) {
++        Minimap_TexelToOffset(ax[i], ay[i], &ox[i], &oy[i]);
++    }
++    Minimap_EmitFan(play, ox, oy, ax, ay, n);
++}
++
++// Magic arc (top right) and life arc (starts after the magic arc, one segment per heart container).
++static void Minimap_DrawRings(PlayState* play) {
++    f32 r0 = MM_RADIUS + MM_RING_GAP;
++    f32 r1 = r0 + MM_RING_WIDTH;
++    s32 hearts = gSaveContext.healthCapacity / 0x10;
++    f32 perHeart;
++    f32 total;
++    f32 fill;
++    s32 i;
++
++    // thin outline around the map circle
++    Minimap_SetColor(play, 0, 0, 0, MM_ALPHA(200));
++    Minimap_DrawArc(play, 0.0f, 360.0f, MM_RADIUS, MM_RADIUS + 1.0f);
++
++    // magic
++    if (gSaveContext.magicLevel != 0) {
++        f32 cap = (gSaveContext.magicCapacity > 0) ? (f32)gSaveContext.magicCapacity
++                                                   : (f32)(MAGIC_NORMAL_METER * gSaveContext.magicLevel);
++        f32 frac = CLAMP(gSaveContext.magic / cap, 0.0f, 1.0f);
++
++        Minimap_SetColor(play, 20, 40, 20, MM_ALPHA(170));
++        Minimap_DrawArc(play, 0.0f, MM_MAGIC_DEG, r0, r1);
++        Minimap_SetColor(play, 30, 215, 70, MM_ALPHA(255));
++        Minimap_DrawArc(play, 0.0f, MM_MAGIC_DEG * frac, r0, r1);
++    }
++
++    // life
++    if (hearts < 1) {
++        hearts = 1;
++    }
++    perHeart = MIN(MM_DEG_PER_HEART, MM_LIFE_MAX_DEG / hearts);
++    total = perHeart * hearts;
++    fill = CLAMP((f32)gSaveContext.health / (f32)gSaveContext.healthCapacity, 0.0f, 1.0f);
++    if (gSaveContext.healthCapacity <= 0) {
++        fill = 0.0f;
++    }
++
++    Minimap_SetColor(play, 50, 10, 10, MM_ALPHA(170));
++    Minimap_DrawArc(play, MM_LIFE_START_DEG, MM_LIFE_START_DEG + total, r0, r1);
++    Minimap_SetColor(play, 230, 40, 40, MM_ALPHA(255));
++    Minimap_DrawArc(play, MM_LIFE_START_DEG, MM_LIFE_START_DEG + total * fill, r0, r1);
++
++    // a thin divider between hearts
++    Minimap_SetColor(play, 0, 0, 0, MM_ALPHA(220));
++    for (i = 1; i < hearts; i++) {
++        f32 a = MM_LIFE_START_DEG + perHeart * i;
++
++        Minimap_DrawArc(play, a - 0.45f, a + 0.45f, r0, r1);
+     }
++}
++
++static void Minimap_DrawIconTex(PlayState* play, void* tex, f32 tx, f32 ty) {
++    s32 left4, top4;
++
++    Minimap_GetCircleIconRect(tx, ty, &left4, &top4);
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    gDPLoadTextureBlock(OVERLAY_DISP++, tex, G_IM_FMT_RGBA, G_IM_SIZ_16b, 8, 8, 0, G_TX_NOMIRROR | G_TX_WRAP,
++                        G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
++    gSPWideTextureRectangle(OVERLAY_DISP++, left4, top4, left4 + 32, top4 + 32, G_TX_RENDERTILE, 0, 0, 1 << 10,
++                            1 << 10);
+ 
+     CLOSE_DISPS(play->state.gfxCtx);
++}
+ 
+-    if (play->interfaceCtx.minimapAlpha >= 0xAA) {
+-        GameInteractor_ExecuteOnMinimapDrawCompassIcons();
++// Dungeon entrance icons on the overworld maps.
++static void Minimap_DrawEntranceIcons(PlayState* play, Color_RGB8 minimapColor) {
++    s32 mapIndex = gSaveContext.mapIndex;
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b,
++                    play->interfaceCtx.minimapAlpha);
++
++    if (((play->sceneNum != SCENE_KAKARIKO_VILLAGE) && (play->sceneNum != SCENE_KOKIRI_FOREST) &&
++         (play->sceneNum != SCENE_ZORAS_FOUNTAIN)) ||
++        (LINK_AGE_IN_YEARS != YEARS_ADULT)) {
++        s16 origX = gMapData->owEntranceIconPosX[sEntranceIconMapIndex];
++        s16 origY = gMapData->owEntranceIconPosY[sEntranceIconMapIndex];
++
++        //! @bug UB: sEntranceIconMapIndex can be up to 23 and is accessing owEntranceFlag which is size 20
++        if ((origY != 0) && ((gMapData->owEntranceFlag[sEntranceIconMapIndex] == 0xFFFF) ||
++                             ((gSaveContext.infTable[26] & gBitFlags[gMapData->owEntranceFlag[mapIndex]]) ||
++                              CVarGetInteger(CVAR_ENHANCEMENT("AlwaysShowDungeonMinimapIcon"), 0)))) {
++            // The game stores the Y of these icons as a large negative number, only the low 10 bits are the position
++            Minimap_DrawIconTex(play, gMapDungeonEntranceIconTex, origX - sMM.mapStartX + 4.0f,
++                                (origY & 0x3FF) - sMM.mapStartY + 4.0f);
++        }
++    }
++
++    // Ice Cavern entrance icon
++    if ((play->sceneNum == SCENE_ZORAS_FOUNTAIN) &&
++        ((gSaveContext.infTable[26] & gBitFlags[9]) || CVarGetInteger(CVAR_ENHANCEMENT("AlwaysShowDungeonMinimapIcon"), 0))) {
++        Minimap_DrawIconTex(play, gMapDungeonEntranceIconTex, 270 - sMM.mapStartX + 4.0f, 154 - sMM.mapStartY + 4.0f);
+     }
++
++    CLOSE_DISPS(play->state.gfxCtx);
+ }
+ 
+-// Android touch: where the minimap sits (or would sit) on screen, so it can be tapped to show it again even
+-// when it is hidden and therefore not drawn (Minimal UI starts every scene with it hidden).
+-static void Minimap_UpdateTouchRect(s16 baseX, s16 baseY, s16 w, s16 h, s16 xMargin, s16 yMargin) {
+-    s32 posType = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0);
+-    s16 x = OTRGetRectDimensionFromRightEdge(baseX + xMargin);
+-    s16 y = baseY + yMargin;
+-    if (posType != ORIGINAL_LOCATION) {
+-        s32 posX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
+-        y = baseY + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) + yMargin;
+-        if (posType == ANCHOR_LEFT) {
+-            s16 m = (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) ? Left_MM_Margin : xMargin;
+-            x = OTRGetDimensionFromLeftEdge(baseX + posX + m);
+-        } else if (posType == ANCHOR_RIGHT) {
+-            s16 m = (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) ? Right_MM_Margin : xMargin;
+-            x = OTRGetDimensionFromRightEdge(baseX + posX + m);
+-        } else if (posType == ANCHOR_NONE) {
+-            x = posX;
++// Player (dot in the middle) and the bar for the spot you came in from.
++void Minimap_DrawCompassIcons(PlayState* play) {
++    Player* player = GET_PLAYER(play);
++    Color_RGB8 lastEntranceColor = { 200, 0, 0 };
++    Color_RGB8 currentPositionColor = { 200, 255, 0 };
++
++    if (CVarGetInteger(CVAR_COSMETIC("HUD.MinimapEntrance.Changed"), 0)) {
++        lastEntranceColor = CVarGetColor24(CVAR_COSMETIC("HUD.MinimapEntrance.Value"), lastEntranceColor);
++    }
++    if (CVarGetInteger(CVAR_COSMETIC("HUD.MinimapPosition.Changed"), 0)) {
++        currentPositionColor = CVarGetColor24(CVAR_COSMETIC("HUD.MinimapPosition.Value"), currentPositionColor);
++    }
++
++    if (play->interfaceCtx.minimapAlpha >= 0xAA) {
++        f32 tx, ty, ox, oy;
++        f32 angle;
++        f32 ax, ay;
++        f32 bx[4], by[4];
++        s32 k;
++
++        Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++        Minimap_SetFlatMode(play);
++        Minimap_SetMatrix(play);
++
++        // The spot you came in from: a short bar across the direction you came in, pinned to the edge when far away
++        Minimap_WorldToTexel(sPlayerInitialPosX, sPlayerInitialPosZ, &tx, &ty);
++        Minimap_TexelToOffset(tx, ty, &ox, &oy);
++        Minimap_ClampOffset(&ox, &oy, MM_RADIUS - 3.5f);
++        angle = (sPlayerInitialDirection * (sMM.mirror ? -1 : 1)) / 10.0f;
++        ax = cosf(angle);
++        ay = sinf(angle); // axis of the bar on screen is (cos, -sin) with y up, so (cos, sin) with y down
++        for (k = 0; k < 4; k++) {
++            f32 lx = (k == 0 || k == 3) ? -3.5f : 3.5f;
++            f32 lz = (k < 2) ? -0.8f : 0.8f;
++
++            bx[k] = ox + lx * ax - lz * ay;
++            by[k] = oy + lx * ay + lz * ax;
+         }
++        Minimap_SetColor(play, lastEntranceColor.r, lastEntranceColor.g, lastEntranceColor.b, 255);
++        Minimap_EmitFan(play, bx, by, NULL, NULL, 4);
++
++        // Player: a dot with a thin dark outline, always in the middle
++        Minimap_DrawDisc(play, 0.0f, 0.0f, 3.3f, 14, 0, 0, 0, 255);
++        Minimap_DrawDisc(play, 0.0f, 0.0f, 2.4f, 14, currentPositionColor.r, currentPositionColor.g,
++                         currentPositionColor.b, 255);
++
++        (void)player;
+     }
+-    TouchActions_SetMinimapRect(x, y, w, h);
++
++    GameInteractor_ExecuteOnMinimapDrawCompassIcons();
+ }
+ 
+-void Minimap_Draw(PlayState* play) {
+-    s32 pad[2];
++static void Minimap_DrawCircle(PlayState* play, s32 isDungeon, Color_RGB8 minimapColor) {
+     InterfaceContext* interfaceCtx = &play->interfaceCtx;
+     s32 mapIndex = gSaveContext.mapIndex;
+-    Color_RGB8 minimapColor = { 0, 255, 255 };
+-    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.Changed"), 0)) {
+-        minimapColor = CVarGetColor24(CVAR_COSMETIC("HUD.Minimap.Value"), minimapColor);
++    s32 hasMap = !isDungeon || CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex);
++    s32 hasCompass = !isDungeon || CHECK_DUNGEON_ITEM(DUNGEON_COMPASS, mapIndex);
++    Player* player = GET_PLAYER(play);
++
++    sMM.alpha = CLAMP(interfaceCtx->minimapAlpha, 0, 255);
++    sMM.mirror = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) != 0;
++    Minimap_CalcCenter(&sMM.cx, &sMM.cy);
++    if (isDungeon) {
++        sMM.mapW = 96;
++        sMM.mapH = 85;
++        sMM.mapStartX = R_DGN_MINIMAP_X;
++        sMM.mapStartY = R_DGN_MINIMAP_Y;
++    } else {
++        sMM.mapW = gMapData->owMinimapWidth[mapIndex];
++        sMM.mapH = gMapData->owMinimapHeight[mapIndex];
++        sMM.mapStartX = R_OW_MINIMAP_X;
++        sMM.mapStartY = R_OW_MINIMAP_Y;
++    }
++    if (hasCompass) {
++        Minimap_WorldToTexel(player->actor.world.pos.x, player->actor.world.pos.z, &sMM.pTx, &sMM.pTy);
++    } else {
++        // without the compass the position is not known, so the map just stays still
++        sMM.pTx = sMM.mapW / 2.0f;
++        sMM.pTy = sMM.mapH / 2.0f;
+     }
+ 
+-    OPEN_DISPS(play->state.gfxCtx);
++    // The whole widget can be tapped to open the full map (see TouchActions.cpp / z_kaleido_setup.c)
++    TouchActions_MinimapShown();
++    TouchActions_SetMinimapRect(sMM.cx - MM_OUTER, sMM.cy - MM_OUTER, MM_OUTER * 2.0f, MM_OUTER * 2.0f);
+ 
+-    // If any of these CVars are enabled, disable toggling the minimap with L, unless gEnableMapToggle is set
+-    bool enableMapToggle =
+-        !(CVarGetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0) || CVarGetInteger(CVAR_CHEAT("MoonJumpOnL"), 0)) ||
+-        CVarGetInteger(CVAR_DEVELOPER_TOOLS("EnableMapToggle"), 0);
++    OPEN_DISPS(play->state.gfxCtx);
+ 
+-    if (play->pauseCtx.state < 4) {
+-        // Minimap margins
+-        s16 X_Margins_Minimap;
+-        s16 Y_Margins_Minimap;
+-        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ORIGINAL_LOCATION) {
+-                X_Margins_Minimap = Right_MM_Margin;
+-            };
+-            Y_Margins_Minimap = Bottom_MM_Margin;
++    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++    Minimap_SetFlatMode(play);
++    Minimap_SetMatrix(play);
++
++    // dark disc behind the map
++    Minimap_DrawDisc(play, 0.0f, 0.0f, MM_RADIUS, MM_SEGS, 0, 0, 0, MM_ALPHA(140));
++
++    if (hasMap && sMM.mapW > 0 && sMM.mapH > 0) {
++        Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++        if (isDungeon) {
++            gDPSetCombineLERP(OVERLAY_DISP++, 1, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, 1, 0, PRIMITIVE, 0, TEXEL0,
++                              0, PRIMITIVE, 0);
+         } else {
+-            X_Margins_Minimap = 0;
+-            Y_Margins_Minimap = 0;
++            gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+         }
++        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b,
++                        interfaceCtx->minimapAlpha);
++        gDPLoadTextureBlock_4b(OVERLAY_DISP++, interfaceCtx->mapSegmentName[0], isDungeon ? G_IM_FMT_I : G_IM_FMT_IA,
++                               sMM.mapW, sMM.mapH, 0, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP,
++                               G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
++        Minimap_SetMatrix(play);
++        Minimap_DrawMapPolygon(play);
++    }
+ 
+-        switch (play->sceneNum) {
+-            case SCENE_DEKU_TREE:
+-            case SCENE_DODONGOS_CAVERN:
+-            case SCENE_JABU_JABU:
+-            case SCENE_FOREST_TEMPLE:
+-            case SCENE_FIRE_TEMPLE:
+-            case SCENE_WATER_TEMPLE:
+-            case SCENE_SPIRIT_TEMPLE:
+-            case SCENE_SHADOW_TEMPLE:
+-            case SCENE_BOTTOM_OF_THE_WELL:
+-            case SCENE_ICE_CAVERN:
+-                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN &&
+-                    CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
+-                    TouchActions_MinimapShown();
+-                }
+-                if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN) {
+-                    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+-                    gDPSetCombineLERP(OVERLAY_DISP++, 1, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, 1, 0, PRIMITIVE, 0,
+-                                      TEXEL0, 0, PRIMITIVE, 0);
+-
+-                    if (CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
+-                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b,
+-                                        interfaceCtx->minimapAlpha);
+-
+-                        u8 mirrorMode =
+-                            CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? G_TX_MIRROR : G_TX_NOMIRROR;
+-                        gDPLoadTextureBlock_4b(OVERLAY_DISP++, interfaceCtx->mapSegmentName[0], G_IM_FMT_I, 96, 85, 0,
+-                                               mirrorMode | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
+-                                               G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+-
+-                        s16 dgnMiniMapX = OTRGetRectDimensionFromRightEdge(R_DGN_MINIMAP_X + X_Margins_Minimap);
+-                        s16 dgnMiniMapY = R_DGN_MINIMAP_Y + Y_Margins_Minimap;
+-                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
+-                            dgnMiniMapY = R_DGN_MINIMAP_Y + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) +
+-                                          Y_Margins_Minimap;
+-                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
+-                                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                                    X_Margins_Minimap = Left_MM_Margin;
+-                                };
+-                                dgnMiniMapX = OTRGetDimensionFromLeftEdge(
+-                                    R_DGN_MINIMAP_X + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
+-                                    X_Margins_Minimap);
+-                            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
+-                                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                                    X_Margins_Minimap = Right_MM_Margin;
+-                                };
+-                                dgnMiniMapX = OTRGetDimensionFromRightEdge(
+-                                    R_DGN_MINIMAP_X + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
+-                                    X_Margins_Minimap);
+-                            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
+-                                dgnMiniMapX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
+-                            }
+-                        }
+-
+-                        TouchActions_SetMinimapRect(dgnMiniMapX, dgnMiniMapY, 96, 85);
+-
+-                        s32 sValue = 0;
+-                        if (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0)) {
+-                            // Flip the minimap on the x-axis (s-axis) by setting s to the textures mirror boundary
+-                            sValue = 96 << 5;
+-                        }
+-
+-                        gSPWideTextureRectangle(OVERLAY_DISP++, dgnMiniMapX << 2, dgnMiniMapY << 2,
+-                                                (dgnMiniMapX + 96) << 2, (dgnMiniMapY + 85) << 2, G_TX_RENDERTILE,
+-                                                sValue, 0, 1 << 10, 1 << 10);
+-                    }
+-
+-                    if (CHECK_DUNGEON_ITEM(DUNGEON_COMPASS, mapIndex)) {
+-                        Minimap_DrawCompassIcons(play); // Draw icons for the player spawn and current position
+-                        Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+-                        MapMark_Draw(play);
+-                    }
+-                }
++    // magic + life arcs
++    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++    Minimap_SetFlatMode(play);
++    Minimap_SetMatrix(play);
++    Minimap_DrawRings(play);
+ 
+-                if (R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN &&
+-                    CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
+-                    Minimap_UpdateTouchRect(R_DGN_MINIMAP_X, R_DGN_MINIMAP_Y, 96, 85, X_Margins_Minimap,
+-                                            Y_Margins_Minimap);
+-                }
++    if (!isDungeon) {
++        Minimap_DrawEntranceIcons(play, minimapColor);
++    }
++    if (hasCompass && interfaceCtx->minimapAlpha >= 0xAA) {
++        if (isDungeon) {
++            Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++            MapMark_Draw(play); // chests and the boss room
++        }
++    }
++    if (hasCompass) {
++        Minimap_DrawCompassIcons(play);
++    }
+ 
+-                if ((CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) || TouchActions_ConsumeMinimapTap()) &&
+-                    !Play_InCsMode(play) && enableMapToggle) {
+-                    osSyncPrintf("Game_play_demo_mode_check=%d\n", Play_InCsMode(play));
+-                    // clang-format off
+-                    if (!R_MINIMAP_DISABLED) { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4,
+-                                                                      &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
+-                    else { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_DOWN, &gSfxDefaultPos, 4,
+-                                                  &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
+-                    // clang-format on
+-                    R_MINIMAP_DISABLED ^= 1;
+-                }
++    CLOSE_DISPS(play->state.gfxCtx);
++}
+ 
+-                break;
+-            case SCENE_HYRULE_FIELD:
+-            case SCENE_KAKARIKO_VILLAGE:
+-            case SCENE_GRAVEYARD:
+-            case SCENE_ZORAS_RIVER:
+-            case SCENE_KOKIRI_FOREST:
+-            case SCENE_SACRED_FOREST_MEADOW:
+-            case SCENE_LAKE_HYLIA:
+-            case SCENE_ZORAS_DOMAIN:
+-            case SCENE_ZORAS_FOUNTAIN:
+-            case SCENE_GERUDO_VALLEY:
+-            case SCENE_LOST_WOODS:
+-            case SCENE_DESERT_COLOSSUS:
+-            case SCENE_GERUDOS_FORTRESS:
+-            case SCENE_HAUNTED_WASTELAND:
+-            case SCENE_HYRULE_CASTLE:
+-            case SCENE_DEATH_MOUNTAIN_TRAIL:
+-            case SCENE_DEATH_MOUNTAIN_CRATER:
+-            case SCENE_GORON_CITY:
+-            case SCENE_LON_LON_RANCH:
+-            case SCENE_OUTSIDE_GANONS_CASTLE:
+-                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) { // Not Hidden
+-                    TouchActions_MinimapShown();
+-                }
+-                if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) { // Not Hidden
+-                    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++void Minimap_Draw(PlayState* play) {
++    Color_RGB8 minimapColor = { 0, 255, 255 };
++    s32 isDungeon = false;
++    s32 isOverworld = false;
+ 
+-                    gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+-                    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b,
+-                                    interfaceCtx->minimapAlpha);
+-
+-                    u8 mirrorMode = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? G_TX_MIRROR : G_TX_NOMIRROR;
+-                    gDPLoadTextureBlock_4b(OVERLAY_DISP++, interfaceCtx->mapSegmentName[0], G_IM_FMT_IA,
+-                                           gMapData->owMinimapWidth[mapIndex], gMapData->owMinimapHeight[mapIndex], 0,
+-                                           mirrorMode | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
+-                                           G_TX_NOLOD, G_TX_NOLOD);
+-
+-                    s16 oWMiniMapX = OTRGetRectDimensionFromRightEdge(R_OW_MINIMAP_X + X_Margins_Minimap);
+-                    s16 oWMiniMapY = R_OW_MINIMAP_Y + Y_Margins_Minimap;
+-                    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
+-                        oWMiniMapY =
+-                            R_OW_MINIMAP_Y + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) + Y_Margins_Minimap;
+-                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
+-                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                                X_Margins_Minimap = Left_MM_Margin;
+-                            };
+-                            oWMiniMapX = OTRGetDimensionFromLeftEdge(
+-                                R_OW_MINIMAP_X + Minimap_LeftAnchorShiftX(play) + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
+-                                X_Margins_Minimap);
+-                        } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
+-                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                                X_Margins_Minimap = Right_MM_Margin;
+-                            };
+-                            oWMiniMapX = OTRGetDimensionFromRightEdge(
+-                                R_OW_MINIMAP_X + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
+-                                X_Margins_Minimap);
+-                        } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
+-                            oWMiniMapX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
+-                        }
+-                    }
+-
+-                    TouchActions_SetMinimapRect(oWMiniMapX, oWMiniMapY, gMapData->owMinimapWidth[mapIndex],
+-                                                gMapData->owMinimapHeight[mapIndex]);
+-
+-                    s32 sValue = 0;
+-                    if (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0)) {
+-                        // Flip the minimap on the x-axis (s-axis) by setting s to the textures mirror boundary
+-                        sValue = gMapData->owMinimapWidth[mapIndex] << 5;
+-                    }
+-
+-                    gSPWideTextureRectangle(OVERLAY_DISP++, oWMiniMapX << 2, oWMiniMapY << 2,
+-                                            (oWMiniMapX + gMapData->owMinimapWidth[mapIndex]) << 2,
+-                                            (oWMiniMapY + gMapData->owMinimapHeight[mapIndex]) << 2, G_TX_RENDERTILE,
+-                                            sValue, 0, 1 << 10, 1 << 10);
+-
+-                    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b,
+-                                    interfaceCtx->minimapAlpha);
+-
+-                    s16 iconSize = 8;
+-
+-                    if (((play->sceneNum != SCENE_KAKARIKO_VILLAGE) && (play->sceneNum != SCENE_KOKIRI_FOREST) &&
+-                         (play->sceneNum != SCENE_ZORAS_FOUNTAIN)) ||
+-                        (LINK_AGE_IN_YEARS != YEARS_ADULT)) {
+-                        s16 origX = gMapData->owEntranceIconPosX[sEntranceIconMapIndex];
+-
+-                        // Compute the distance of the center of the original texture location to the center of the map
+-                        // Then duplicate that and right-align the texture (extra 2 pixels are due to the texture being
+-                        // a 6px left-aligned in a 8px tex)
+-                        s16 distFromCenter =
+-                            (R_OW_MINIMAP_X + (gMapData->owMinimapWidth[mapIndex] / 2)) - (origX + (iconSize / 2));
+-                        s16 mirrorOffset = distFromCenter * 2 + (iconSize / 2) - 2;
+-                        s16 newX = origX + (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? mirrorOffset : 0);
+-
+-                        // The game authentically uses larger negative values for the entrance icon Y pos value.
+-                        // Normally only the first 12 bits would be read when the final value is passed into
+-                        // `gSPTextureRectangle`, but our cosmetic hud placements requires using
+-                        // `gSPWideTextureRectangle` which reads the first 24 bits instead. This caused the icon to be
+-                        // placed off screen. To address this, we take only the first 10 bits (which are later
+-                        // left-shifted by 2 to get our final 12 bits) to fix the entrance icon position when used with
+-                        // `gSPWideTextureRectangle`
+-                        s16 newY = gMapData->owEntranceIconPosY[sEntranceIconMapIndex] & 0x3FF;
+-
+-                        s16 entranceX = OTRGetRectDimensionFromRightEdge(newX + X_Margins_Minimap);
+-                        s16 entranceY = newY + Y_Margins_Minimap;
+-                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
+-                            entranceY = newY + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) + Y_Margins_Minimap;
+-                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
+-                                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                                    X_Margins_Minimap = Left_MM_Margin;
+-                                };
+-                                entranceX = OTRGetRectDimensionFromLeftEdge(
+-                                    newX + Minimap_LeftAnchorShiftX(play) + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
+-                            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
+-                                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                                    X_Margins_Minimap = Right_MM_Margin;
+-                                };
+-                                entranceX = OTRGetRectDimensionFromRightEdge(
+-                                    newX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
+-                            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
+-                                entranceX =
+-                                    newX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
+-                            }
+-                        }
+-
+-                        // For icons that normally would be placed in 0,0 leave them there based on the left edge
+-                        // dimension or hide them entirely if the fix is applied
+-                        if (gMapData->owEntranceIconPosY[sEntranceIconMapIndex] == 0) {
+-                            entranceY = 0;
+-                            entranceX = CVarGetInteger(CVAR_ENHANCEMENT("FixDungeonMinimapIcon"), 0)
+-                                            ? -9999
+-                                            : OTRGetRectDimensionFromLeftEdge(0);
+-                        }
+-
+-                        //! @bug UB: sEntranceIconMapIndex can be up to 23 and is accessing owEntranceFlag which is size
+-                        //! 20
+-                        if ((gMapData->owEntranceFlag[sEntranceIconMapIndex] == 0xFFFF) ||
+-                            ((gMapData->owEntranceFlag[sEntranceIconMapIndex] != 0xFFFF) &&
+-                             ((gSaveContext.infTable[26] & gBitFlags[gMapData->owEntranceFlag[mapIndex]]) ||
+-                              CVarGetInteger(CVAR_ENHANCEMENT("AlwaysShowDungeonMinimapIcon"), 0)))) {
+-                            gDPLoadTextureBlock(OVERLAY_DISP++, gMapDungeonEntranceIconTex, G_IM_FMT_RGBA, G_IM_SIZ_16b,
+-                                                iconSize, iconSize, 0, G_TX_NOMIRROR | G_TX_WRAP,
+-                                                G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+-                                                G_TX_NOLOD);
+-                            gSPWideTextureRectangle(OVERLAY_DISP++, entranceX << 2, entranceY << 2,
+-                                                    (entranceX + iconSize) << 2, (entranceY + iconSize) << 2,
+-                                                    G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
+-                        }
+-                    }
+-
+-                    s16 origX = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? 256 : 270;
+-                    s16 entranceX = OTRGetRectDimensionFromRightEdge(origX + X_Margins_Minimap);
+-                    s16 entranceY = 154 + Y_Margins_Minimap;
+-                    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
+-                        entranceY = 154 + Y_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0);
+-                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
+-                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                                X_Margins_Minimap = Left_MM_Margin;
+-                            };
+-                            entranceX = OTRGetRectDimensionFromLeftEdge(
+-                                origX + Minimap_LeftAnchorShiftX(play) + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
+-                        } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
+-                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                                X_Margins_Minimap = Right_MM_Margin;
+-                            };
+-                            entranceX = OTRGetRectDimensionFromRightEdge(
+-                                origX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
+-                        } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
+-                            entranceX =
+-                                origX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
+-                        }
+-                    }
+-
+-                    // Ice Cavern entrance icon
+-                    if ((play->sceneNum == SCENE_ZORAS_FOUNTAIN) &&
+-                        ((gSaveContext.infTable[26] & gBitFlags[9]) ||
+-                         CVarGetInteger(CVAR_ENHANCEMENT("AlwaysShowDungeonMinimapIcon"), 0))) {
+-                        gDPLoadTextureBlock(OVERLAY_DISP++, gMapDungeonEntranceIconTex, G_IM_FMT_RGBA, G_IM_SIZ_16b,
+-                                            iconSize, iconSize, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
+-                                            G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+-                        gSPWideTextureRectangle(OVERLAY_DISP++, entranceX << 2, entranceY << 2,
+-                                                (entranceX + iconSize) << 2, (entranceY + iconSize) << 2,
+-                                                G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
+-                    }
++    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.Changed"), 0)) {
++        minimapColor = CVarGetColor24(CVAR_COSMETIC("HUD.Minimap.Value"), minimapColor);
++    }
+ 
+-                    Minimap_DrawCompassIcons(play); // Draw icons for the player spawn and current position
+-                }
++    // If any of these CVars are enabled, disable toggling the minimap with L, unless gEnableMapToggle is set
++    bool enableMapToggle =
++        !(CVarGetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0) || CVarGetInteger(CVAR_CHEAT("MoonJumpOnL"), 0)) ||
++        CVarGetInteger(CVAR_DEVELOPER_TOOLS("EnableMapToggle"), 0);
+ 
+-                if (R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) {
+-                    Minimap_UpdateTouchRect(R_OW_MINIMAP_X, R_OW_MINIMAP_Y, gMapData->owMinimapWidth[mapIndex],
+-                                            gMapData->owMinimapHeight[mapIndex], X_Margins_Minimap, Y_Margins_Minimap);
+-                }
++    if (play->pauseCtx.state >= 4) {
++        return;
++    }
+ 
+-                if ((CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) || TouchActions_ConsumeMinimapTap()) &&
+-                    !Play_InCsMode(play) && enableMapToggle) {
+-                    // clang-format off
+-                    if (!R_MINIMAP_DISABLED) { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4,
+-                                                                      &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
+-                    else { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_DOWN, &gSfxDefaultPos, 4,
+-                                                  &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
+-                    // clang-format on
+-                    R_MINIMAP_DISABLED ^= 1;
+-                }
++    switch (play->sceneNum) {
++        case SCENE_DEKU_TREE:
++        case SCENE_DODONGOS_CAVERN:
++        case SCENE_JABU_JABU:
++        case SCENE_FOREST_TEMPLE:
++        case SCENE_FIRE_TEMPLE:
++        case SCENE_WATER_TEMPLE:
++        case SCENE_SPIRIT_TEMPLE:
++        case SCENE_SHADOW_TEMPLE:
++        case SCENE_BOTTOM_OF_THE_WELL:
++        case SCENE_ICE_CAVERN:
++            isDungeon = true;
++            break;
++        case SCENE_HYRULE_FIELD:
++        case SCENE_KAKARIKO_VILLAGE:
++        case SCENE_GRAVEYARD:
++        case SCENE_ZORAS_RIVER:
++        case SCENE_KOKIRI_FOREST:
++        case SCENE_SACRED_FOREST_MEADOW:
++        case SCENE_LAKE_HYLIA:
++        case SCENE_ZORAS_DOMAIN:
++        case SCENE_ZORAS_FOUNTAIN:
++        case SCENE_GERUDO_VALLEY:
++        case SCENE_LOST_WOODS:
++        case SCENE_DESERT_COLOSSUS:
++        case SCENE_GERUDOS_FORTRESS:
++        case SCENE_HAUNTED_WASTELAND:
++        case SCENE_HYRULE_CASTLE:
++        case SCENE_DEATH_MOUNTAIN_TRAIL:
++        case SCENE_DEATH_MOUNTAIN_CRATER:
++        case SCENE_GORON_CITY:
++        case SCENE_LON_LON_RANCH:
++        case SCENE_OUTSIDE_GANONS_CASTLE:
++            isOverworld = true;
++            break;
++        default:
++            return;
++    }
+ 
+-                break;
+-        }
++    if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN) {
++        Minimap_DrawCircle(play, isDungeon, minimapColor);
+     }
+ 
+-    CLOSE_DISPS(play->state.gfxCtx);
++    // L still hides / shows the minimap. Tapping it on the touch screen now opens the full map instead.
++    if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) && !Play_InCsMode(play) && enableMapToggle) {
++        if (!R_MINIMAP_DISABLED) {
++            Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
++                                 &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
++        } else {
++            Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_DOWN, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
++                                 &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
++        }
++        R_MINIMAP_DISABLED ^= 1;
++    }
++    (void)isOverworld;
+ }
+ 
++
+ s16 Map_GetFloorTextIndexOffset(s32 mapIndex, s32 floor) {
+     return gMapData->floorTexIndexOffset[mapIndex][floor];
+ }
+diff -ruN a/soh/src/code/z_map_mark.c b/soh/src/code/z_map_mark.c
+--- a/soh/src/code/z_map_mark.c	2026-12-09 11:08:30.000000000 +0000
++++ b/soh/src/code/z_map_mark.c	2026-12-10 07:52:57.701051513 +0000
+@@ -87,6 +87,9 @@
+     sLoadedMarkDataTable = NULL;
+ }
+ 
++// THAI: defined in z_map_exp.c
++void Minimap_GetCircleIconRect(f32 tx, f32 ty, s32* left4, s32* top4);
++
+ void MapMark_DrawForDungeon(PlayState* play) {
+     InterfaceContext* interfaceCtx;
+     MapMarkIconData* mapMarkIconData;
+@@ -94,8 +97,6 @@
+     MapMarkInfo* markInfo;
+     u16 dungeon = gSaveContext.mapIndex;
+     s32 i;
+-    s32 rectLeft;
+-    s32 rectTop;
+ 
+     interfaceCtx = &play->interfaceCtx;
+ 
+@@ -120,23 +121,6 @@
+         gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, interfaceCtx->minimapAlpha);
+         gDPSetEnvColor(OVERLAY_DISP++, 0, 0, 0, interfaceCtx->minimapAlpha);
+ 
+-        s32 Top_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.T"), 0);
+-        s32 Left_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.L"), 0);
+-        s32 Right_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.R"), 0);
+-        s32 Bottom_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.B"), 0);
+-
+-        s32 X_Margins_Minimap_ic;
+-        s32 Y_Margins_Minimap_ic;
+-        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ORIGINAL_LOCATION) {
+-                X_Margins_Minimap_ic = Right_MC_Margin;
+-            };
+-            Y_Margins_Minimap_ic = Bottom_MC_Margin;
+-        } else {
+-            X_Margins_Minimap_ic = 0;
+-            Y_Margins_Minimap_ic = 0;
+-        }
+-
+         markPoint = &mapMarkIconData->points[0];
+         // Place each chest / boss room icon
+         for (i = 0; i < mapMarkIconData->count; i++) {
+@@ -147,62 +131,20 @@
+                 int height_factor = (1 << 10) * markInfo->textureHeight / height;
+                 int width_factor = (1 << 10) * markInfo->textureWidth / width;
+ 
+-                // The original mark point X originates from the left edge of the map
+-                // For mirror mode, we compute the new mark point X by subtracting it from the right side of the
+-                // dungeon map and the textures width
+-                s16 markPointX =
+-                    CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? 96 - markPoint->x - width : markPoint->x;
+-
+-                // Minimap chest / boss icon
+-                const s32 PosX_Minimap_ori =
+-                    GREG(94) + OTRGetRectDimensionFromRightEdge(markPointX + X_Margins_Minimap_ic) + 204;
+-                const s32 PosY_Minimap_ori = GREG(95) + markPoint->y + Y_Margins_Minimap_ic + 140;
+-                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
+-                    rectTop = (markPoint->y + Y_Margins_Minimap_ic + 140 +
+-                               CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0));
+-                    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
+-                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                            X_Margins_Minimap_ic = Left_MC_Margin;
+-                        };
+-                        if (play->sceneNum == SCENE_DEKU_TREE || play->sceneNum == SCENE_DODONGOS_CAVERN ||
+-                            play->sceneNum == SCENE_JABU_JABU || play->sceneNum == SCENE_FOREST_TEMPLE ||
+-                            play->sceneNum == SCENE_FIRE_TEMPLE || play->sceneNum == SCENE_WATER_TEMPLE ||
+-                            play->sceneNum == SCENE_SPIRIT_TEMPLE || play->sceneNum == SCENE_SHADOW_TEMPLE ||
+-                            play->sceneNum == SCENE_BOTTOM_OF_THE_WELL || play->sceneNum == SCENE_ICE_CAVERN) {
+-                            rectLeft = OTRGetRectDimensionFromLeftEdge(
+-                                markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
+-                                X_Margins_Minimap_ic);
+-                        } else {
+-                            rectLeft = OTRGetRectDimensionFromLeftEdge(
+-                                markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
+-                                X_Margins_Minimap_ic);
+-                        }
+-                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
+-                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
+-                            X_Margins_Minimap_ic = Right_MC_Margin;
+-                        };
+-                        rectLeft = OTRGetRectDimensionFromRightEdge(
+-                            markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
+-                            X_Margins_Minimap_ic);
+-                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
+-                        rectLeft = markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
+-                                   X_Margins_Minimap_ic;
+-                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == HIDDEN) {
+-                        rectLeft = -9999;
+-                    }
+-                } else {
+-                    rectLeft = PosX_Minimap_ori;
+-                    rectTop = PosY_Minimap_ori;
+-                }
++                // THAI: the minimap is a circle that scrolls with the player. The mark point is the top-left of the
++                // 8x8 icon on the 96x85 dungeon map texture; icons outside the circle are pinned to its edge.
++                s32 left4;
++                s32 top4;
++
++                Minimap_GetCircleIconRect(markPoint->x + width / 2.0f, markPoint->y + height / 2.0f, &left4, &top4);
+ 
+                 gDPPipeSync(OVERLAY_DISP++);
+ 
+                 gDPLoadTextureBlock(OVERLAY_DISP++, markInfo->texture, markInfo->imageFormat, G_IM_SIZ_MARK,
+                                     markInfo->textureWidth, markInfo->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                                     G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+-                // Changed to a Wide texture to support Left anchor.
+-                gSPWideTextureRectangle(OVERLAY_DISP++, rectLeft << 2, rectTop << 2, rectLeft + width << 2,
+-                                        rectTop + height << 2, G_TX_RENDERTILE, 0, 0, width_factor, height_factor);
++                gSPWideTextureRectangle(OVERLAY_DISP++, left4, top4, left4 + (width << 2), top4 + (height << 2),
++                                        G_TX_RENDERTILE, 0, 0, width_factor, height_factor);
+             }
+ 
+             markPoint++;

@@ -1,0 +1,1334 @@
+diff -ruN a/Android/app/src/main/java/com/dishii/soh/MainActivity.java b/Android/app/src/main/java/com/dishii/soh/MainActivity.java
+--- a/Android/app/src/main/java/com/dishii/soh/MainActivity.java	2026-12-10 09:07:06.868715807 +0000
++++ b/Android/app/src/main/java/com/dishii/soh/MainActivity.java	2026-12-10 09:07:07.275475889 +0000
+@@ -911,6 +911,11 @@
+     public native boolean nativeIsSingleItemMode();
+     public native int nativeGetSingleItemSlot();
+     public native int nativeCycleItem(int dir);
++    // Item box (see TouchActions.cpp): tap the sides of the item to switch, tap the middle to open the list page.
++    public native boolean nativeIsItemBoxMode();
++    public native boolean nativeOpenItemPage();
++    // -2: nothing new, -1: the item was deselected, 0-6: the slot that was picked on the list page
++    public native int nativeConsumeItemPageChoice();
+     public native boolean nativeIsDpadEquipsEnabled();
+     public native boolean nativeIsOcarinaDpadMode();
+     public native void nativeTouchCUp(boolean down);
+@@ -2333,6 +2338,7 @@
+                 followHudItemSpots();
+                 syncNaviPromptTarget();
+                 updateMinimapTapArea();
++                pollItemPageChoice();
+                 staminaHandler.postDelayed(this, 200);
+             }
+         });
+@@ -2356,7 +2362,11 @@
+             if (raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+                 androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                         (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) raw;
+-                int size = (i < 3 || i == 7) ? dpToPixels(56) : dpToPixels(48);
++                int size = itemSlotSizePx(i);
++                if (i == 1) {
++                    lp.width = size;
++                    lp.height = size;
++                }
+                 lp.rightMargin = Math.max(0, Math.round(spots[i][0] * h - size / 2f));
+                 lp.topMargin = Math.max(0, Math.round(spots[i][1] * h - size / 2f));
+                 b.setLayoutParams(lp);
+@@ -2437,13 +2447,18 @@
+             if (!(raw instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)) continue;
+             androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                     (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) raw;
+-            int size = (i < 3 || i == 7) ? dpToPixels(56) : dpToPixels(48);
++            int size = itemSlotSizePx(i);
+             float cx = w / 2f + hx * h;
+             float cy = hy * h;
+             int right = Math.max(0, Math.round(w - cx - size / 2f));
+             int top = Math.max(0, Math.round(cy - size / 2f));
+-            if (lp.rightMargin != right || lp.topMargin != top || b.getTranslationX() != 0f
+-                    || b.getTranslationY() != 0f) {
++            boolean resize = i == 1 && (lp.width != size || lp.height != size);
++            if (lp.rightMargin != right || lp.topMargin != top || resize
++                    || b.getTranslationX() != 0f || b.getTranslationY() != 0f) {
++                if (i == 1) {
++                    lp.width = size;
++                    lp.height = size;
++                }
+                 lp.rightMargin = right;
+                 lp.topMargin = top;
+                 b.setTranslationX(0f);
+@@ -2507,7 +2522,19 @@
+                         case MotionEvent.ACTION_UP:
+                             if (!singleSwiped && Math.hypot(event.getRawX() - singleSwipeDownX,
+                                     event.getRawY() - singleSwipeDownY) < dpToPixels(16)) {
+-                                v.performClick();
++                                if (itemBoxUiActive()) {
++                                    // Item box: left side = previous item, right side = next item, middle = list page
++                                    float fx = v.getWidth() > 0 ? event.getX() / v.getWidth() : 0.5f;
++                                    if (fx < 0.34f) {
++                                        cycleSingleItem(-1);
++                                    } else if (fx > 0.66f) {
++                                        cycleSingleItem(1);
++                                    } else {
++                                        openItemPage();
++                                    }
++                                } else {
++                                    v.performClick();
++                                }
+                             }
+                             return true;
+                         default:
+@@ -2552,6 +2579,45 @@
+         }
+     }
+ 
++    // True while the item box mode is on (and the pause menu is closed).
++    private boolean itemBoxUiActive() {
++        try {
++            return nativeIsItemBoxMode() && !nativeIsGamePaused();
++        } catch (Throwable t) {
++            return false;
++        }
++    }
++
++    private boolean itemBoxWasActive = false;
++
++    // Item box: the middle tap opens the list page (the game pauses itself).
++    private void openItemPage() {
++        try {
++            if (nativeOpenItemPage() && overlayView != null) {
++                overlayView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
++            }
++        } catch (Throwable ignored) {
++        }
++    }
++
++    // What was picked on the list page: select that item (or deselect), so the ring and A follow.
++    private void pollItemPageChoice() {
++        int c;
++        try {
++            c = nativeConsumeItemPageChoice();
++        } catch (Throwable ignored) {
++            return;
++        }
++        if (c == -2) return;
++        selectItemSlot(c >= 0 && c <= 6 ? c : -1);
++    }
++
++    // Item box tap area is bigger than the normal item tap areas.
++    private int itemSlotSizePx(int i) {
++        if (i == 1 && itemBoxWasActive) return dpToPixels(76);
++        return (i < 3 || i == 7) ? dpToPixels(56) : dpToPixels(48);
++    }
++
+     // Swipe on the single item icon: dir > 0 next item, dir < 0 previous. The new item is selected straight away.
+     private void cycleSingleItem(int dir) {
+         int n;
+@@ -2578,6 +2644,14 @@
+                 ring = new android.graphics.drawable.GradientDrawable();
+                 ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                 ring.setStroke(dpToPixels(2), 0xCCFFFFFF, dpToPixels(6), dpToPixels(4));
++            } else if (i == 1 && itemBoxUiActive()) {
++                // Item box: a rounded square frame (yellow while an item is selected)
++                boolean sel = selectedItemSlot >= 0 && selectedItemSlot <= 6;
++                ring = new android.graphics.drawable.GradientDrawable();
++                ring.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
++                ring.setCornerRadius(dpToPixels(14));
++                ring.setColor(0x33000000);
++                ring.setStroke(dpToPixels(sel ? 3 : 2), sel ? 0xFFFFD84A : 0xAAFFFFFF);
+             } else if (i == selectedItemSlot
+                     || (i == 1 && selectedItemSlot >= 0 && selectedItemSlot <= 6 && singleItemUiActive())) {
+                 ring = new android.graphics.drawable.GradientDrawable();
+@@ -2656,6 +2730,14 @@
+         if (!enabled && selectedItemSlot >= 0) {
+             selectItemSlot(-1);
+         }
++        boolean boxNow = itemBoxUiActive();
++        if (boxNow != itemBoxWasActive) {
++            // item box turned on / off: resize the tap area and redraw its frame
++            itemBoxWasActive = boxNow;
++            positionItemSlots();
++            applySavedButtonPositions();
++            refreshItemSlotVisuals();
++        }
+         boolean dpad = nativeIsDpadEquipsEnabled();
+         boolean single = singleItemUiActive();
+         for (int i = 0; i < itemSlots.length; i++) {
+diff -ruN a/soh/soh/Enhancements/TouchActions/TouchActions.cpp b/soh/soh/Enhancements/TouchActions/TouchActions.cpp
+--- a/soh/soh/Enhancements/TouchActions/TouchActions.cpp	2026-12-10 09:07:07.226665621 +0000
++++ b/soh/soh/Enhancements/TouchActions/TouchActions.cpp	2026-12-10 09:07:07.740649506 +0000
+@@ -23,6 +23,7 @@
+ 
+ float OTRGetDimensionFromLeftEdge(float v);
+ float OTRGetDimensionFromRightEdge(float v);
++bool TouchMenu_ConsumeTap(float* hx, float* hy);
+ 
+ void Player_Action_80842180(Player* player, PlayState* play); // untargeted walking/running
+ void Player_Action_Roll(Player* player, PlayState* play);
+@@ -72,8 +73,14 @@
+     return ChangesAllowed() && !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0);
+ }
+ 
++// THAI: item box. One big item icon: tap its left / right side to switch item, tap the middle to open the item list
++// page (the game pauses). It uses the single item slot HUD, and turns "Tap Item Icons, A Uses Item" on by itself.
++static bool ItemBoxEnabled() {
++    return ChangesAllowed() && CVarGetInteger(CVAR_ENHANCEMENT("TouchItemBox"), 0);
++}
++
+ static bool ItemSelectEnabled() {
+-    return ChangesAllowed() && CVarGetInteger(CVAR_TOUCH_ITEM_SELECT, 0);
++    return ChangesAllowed() && (CVarGetInteger(CVAR_TOUCH_ITEM_SELECT, 0) || ItemBoxEnabled());
+ }
+ 
+ // Separate "Use Item" button: the selected item is used by that on-screen button and A always stays A.
+@@ -100,7 +107,7 @@
+ static std::atomic<int> sBrowseSlot{ -1 };
+ 
+ static bool SingleItemEnabled() {
+-    return ItemSelectEnabled() && CVarGetInteger(CVAR_ENHANCEMENT("TouchSingleItemSlot"), 0);
++    return ItemSelectEnabled() && (CVarGetInteger(CVAR_ENHANCEMENT("TouchSingleItemSlot"), 0) || ItemBoxEnabled());
+ }
+ 
+ // slot 0-2 = C-left / C-down / C-right, 3-6 = D-pad up / down / left / right (only with "D-pad equips")
+@@ -134,6 +141,81 @@
+     return -1;
+ }
+ 
++// ---------------------------------------------------------------------------------------------
++// THAI: item box list page. Tapping the middle of the item box opens a page (drawn by the game in z_parameter.c) with
++// one slot for every item that is equipped, and the game pauses (z_play.c) until a slot or the outside is tapped.
++// The choice goes to the Java UI (nativeConsumeItemPageChoice) so its selection ring follows.
++// ---------------------------------------------------------------------------------------------
++static std::atomic<bool> sItemPageOpen{ false };
++static std::atomic<int> sItemPageChoice{ -2 }; // -2 nothing new, -1 deselect, 0-6 the slot that was picked
++
++static int ItemPageFilledCount() {
++    int n = 0;
++    for (int i = 0; i < 7; i++) {
++        if (SingleSlotFilled(i)) {
++            n++;
++        }
++    }
++    return n;
++}
++
++static bool ItemPageSituationOk(PlayState* play) {
++    return play != nullptr && play->pauseCtx.state == 0 && play->pauseCtx.debugState == 0 &&
++           play->msgCtx.msgMode == MSGMODE_NONE && play->gameOverCtx.state == GAMEOVER_INACTIVE &&
++           gSaveContext.gameMode == GAMEMODE_NORMAL && play->transitionTrigger == TRANS_TRIGGER_OFF &&
++           !Play_InCsMode(play);
++}
++
++extern "C" int TouchActions_ItemPageOpen(void) {
++    if (!sItemPageOpen.load()) {
++        return 0;
++    }
++    PlayState* play = gPlayState;
++    // closes by itself if something else takes over the screen (pause menu, a cutscene, the option turned off)
++    if (!ItemBoxEnabled() || play == nullptr || play->pauseCtx.state != 0 || play->pauseCtx.debugState != 0 ||
++        play->gameOverCtx.state != GAMEOVER_INACTIVE || play->transitionTrigger != TRANS_TRIGGER_OFF ||
++        Play_InCsMode(play)) {
++        sItemPageOpen.store(false);
++        return 0;
++    }
++    return 1;
++}
++
++// Fills out[] with the equipped slots (0-6) in order and returns how many there are.
++extern "C" int TouchActions_ItemPageSlots(int* out) {
++    int n = 0;
++    for (int i = 0; i < 7; i++) {
++        if (SingleSlotFilled(i)) {
++            out[n++] = i;
++        }
++    }
++    return n;
++}
++
++// The slot the item box shows right now (-1: none).
++extern "C" int TouchActions_ItemPageCurrent(void) {
++    return SingleSlotCurrent();
++}
++
++// The slot A uses right now (-1: none selected).
++extern "C" int TouchActions_ItemPageSelected(void) {
++    const int sel = sSelectedItem.load();
++    return SingleSlotFilled(sel) ? sel : -1;
++}
++
++// choice 0-6: use that item, -1: deselect, -3: just close.
++extern "C" void TouchActions_ItemPageFinish(int choice) {
++    if (choice >= 0 && choice <= 6) {
++        sSelectedItem.store(choice);
++        sBrowseSlot.store(choice);
++        sItemPageChoice.store(choice);
++    } else if (choice == -1) {
++        sSelectedItem.store(-1);
++        sItemPageChoice.store(-1);
++    }
++    sItemPageOpen.store(false);
++}
++
+ // Used by the HUD (z_parameter.c): the slot whose item the single icon shows, or -1 for the normal HUD
+ // (mode off, pause menu open, or no item equipped at all).
+ extern "C" int TouchActions_SingleItemSlot(void) {
+@@ -1164,6 +1246,31 @@
+     sUseItemHeld.store(held == JNI_TRUE);
+ }
+ 
++// THAI: item box (see TouchActions_ItemPage* above)
++extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemBoxMode(JNIEnv*, jobject) {
++    return (ItemBoxEnabled() && SingleItemEnabled()) ? JNI_TRUE : JNI_FALSE;
++}
++
++extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeOpenItemPage(JNIEnv*, jobject) {
++    if (sItemPageOpen.load()) {
++        return JNI_TRUE;
++    }
++    if (!ItemBoxEnabled() || !SingleItemEnabled() || !ItemPageSituationOk(gPlayState) || ItemPageFilledCount() <= 0) {
++        return JNI_FALSE;
++    }
++    float ignoredX, ignoredY;
++    while (TouchMenu_ConsumeTap(&ignoredX, &ignoredY)) {
++        // drop taps left over from before the page opened
++    }
++    sItemPageChoice.store(-2);
++    sItemPageOpen.store(true);
++    return JNI_TRUE;
++}
++
++extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeConsumeItemPageChoice(JNIEnv*, jobject) {
++    return sItemPageChoice.exchange(-2);
++}
++
+ // THAI: single item slot mode
+ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsSingleItemMode(JNIEnv*, jobject) {
+     return SingleItemEnabled() ? JNI_TRUE : JNI_FALSE;
+diff -ruN a/soh/soh/SohGui/SohMenuSettings.cpp b/soh/soh/SohGui/SohMenuSettings.cpp
+--- a/soh/soh/SohGui/SohMenuSettings.cpp	2026-12-10 09:07:07.238417349 +0000
++++ b/soh/soh/SohGui/SohMenuSettings.cpp	2026-12-10 09:07:07.761638700 +0000
+@@ -760,6 +760,24 @@
+               "right on it to switch between the items on C-left / C-down / C-right and the D-pad (empty slots are "
+               "skipped). Tap it to select / deselect; while selected, A uses the item. The normal HUD comes back in "
+               "the pause menu.")));
++    AddWidget(path, T("Item Box (Tap Sides / Middle)"), WIDGET_CVAR_CHECKBOX)
++        .CVar(CVAR_ENHANCEMENT("TouchItemBox"))
++        .Options(CheckboxOptions().Tooltip(
++            T("Turns on 'Tap Item Icons, A Uses Item' and the single item icon. Tap the left / right side of the item "
++              "box to switch to the previous / next item (the new item is selected). Tap the middle to open a page "
++              "with one slot for each equipped item: the game pauses, tap a slot to use that item (tap the item in "
++              "use to deselect it) or tap outside the page to close it. Off: the normal item icons.")));
++    AddWidget(path, T("Circular Minimap"), WIDGET_CVAR_CHECKBOX)
++        .CVar(CVAR_ENHANCEMENT("TouchMinimapCircle"))
++        .RaceDisable(false)
++        .Options(CheckboxOptions()
++                     .Tooltip(T("On (default): the round minimap with the magic and life arcs. Off: the original "
++                                "square minimap."))
++                     .DefaultValue(true));
++    AddWidget(path, T("Circular Minimap Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
++        .CVar(CVAR_ENHANCEMENT("TouchMinimapSize"))
++        .RaceDisable(false)
++        .Options(IntSliderOptions().Min(50).Max(200).DefaultValue(100).ShowButtons(true).Format(""));
+     AddWidget(path, T("Item Tap Areas Follow HUD"), WIDGET_CVAR_CHECKBOX)
+         .CVar(CVAR_ENHANCEMENT("TouchItemFollowHud"))
+         .Options(CheckboxOptions().Tooltip(
+diff -ruN a/soh/src/code/z_map_exp.c b/soh/src/code/z_map_exp.c
+--- a/soh/src/code/z_map_exp.c	2026-12-10 09:07:07.243859177 +0000
++++ b/soh/src/code/z_map_exp.c	2026-12-10 09:07:07.780309864 +0000
+@@ -624,10 +624,11 @@
+ // A magic arc (12 o'clock to 3 o'clock) and a life arc (starts just after 3 o'clock, grows with every heart
+ // container) are drawn around it. Everything is built from textured / flat triangles in 1/10 pixel units.
+ // ---------------------------------------------------------------------------------------------------------------
+-#define MM_RADIUS 33.0f   // radius of the map circle, in 320x240 screen units
+-#define MM_ZOOM 1.5f      // screen units per map texel (bigger = the map scrolls more)
+-#define MM_RING_GAP 2.5f  // gap between the map circle and the magic / life arcs
+-#define MM_RING_WIDTH 4.0f
++static f32 sMMScale = 1.0f; // THAI: size setting (Touch > Circular Minimap Size), 0.5 .. 2.0
++#define MM_RADIUS (33.0f * sMMScale)   // radius of the map circle, in 320x240 screen units
++#define MM_ZOOM (1.5f * sMMScale)      // screen units per map texel (bigger = the map scrolls more)
++#define MM_RING_GAP (2.5f * sMMScale)  // gap between the map circle and the magic / life arcs
++#define MM_RING_WIDTH (4.0f * sMMScale)
+ #define MM_OUTER (MM_RADIUS + MM_RING_GAP + MM_RING_WIDTH + 1.0f) // whole widget, used for the tap area
+ #define MM_SEGS 28                                                // sides of the circle polygon (+4 from clipping <= 32)
+ #define MM_DEG_PER_HEART 12.0f                                    // arc length of one heart container
+@@ -1083,6 +1084,7 @@
+     s32 hasCompass = !isDungeon || CHECK_DUNGEON_ITEM(DUNGEON_COMPASS, mapIndex);
+     Player* player = GET_PLAYER(play);
+ 
++    sMMScale = CLAMP(CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapSize"), 100), 50, 200) / 100.0f;
+     sMM.alpha = CLAMP(interfaceCtx->minimapAlpha, 0, 255);
+     sMM.mirror = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) != 0;
+     Minimap_CalcCenter(&sMM.cx, &sMM.cy);
+@@ -1157,7 +1159,7 @@
+     CLOSE_DISPS(play->state.gfxCtx);
+ }
+ 
+-void Minimap_Draw(PlayState* play) {
++static void Minimap_DrawCircleMode(PlayState* play) {
+     Color_RGB8 minimapColor = { 0, 255, 255 };
+     s32 isDungeon = false;
+     s32 isOverworld = false;
+@@ -1233,6 +1235,579 @@
+ }
+ 
+ 
++
++// THAI: Touch > "Circular Minimap" turns the round minimap on / off. Off brings back the original square minimap.
++s32 Minimap_IsCircular(void) {
++    return CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapCircle"), 1) != 0;
++}
++
++// ---- the original square minimap (kept as it was, only renamed) ----
++// THAI: minimap markers. The player is a round dot (no facing arrow) and the entrance is a short bar across the
++// direction you came in, instead of the two compass arrows. Sizes are in tenths of a screen pixel (the marker
++// matrix is scaled by 0.1); the colour comes from the primitive colour, so the HUD colour options still work.
++static Vtx sMinimapDotVtx[] = {
++    VTX(0, 0, 0, 0, 0, 255, 255, 255, 255),     VTX(20, 0, 0, 0, 0, 255, 255, 255, 255),
++    VTX(14, 0, 14, 0, 0, 255, 255, 255, 255),   VTX(0, 0, 20, 0, 0, 255, 255, 255, 255),
++    VTX(-14, 0, 14, 0, 0, 255, 255, 255, 255),  VTX(-20, 0, 0, 0, 0, 255, 255, 255, 255),
++    VTX(-14, 0, -14, 0, 0, 255, 255, 255, 255), VTX(0, 0, -20, 0, 0, 255, 255, 255, 255),
++    VTX(14, 0, -14, 0, 0, 255, 255, 255, 255),
++};
++// THAI: each overworld map has its own N64 x position (OWMinimapPosX), made for the bottom-right corner. When the
++// minimap is anchored to the left those differences made some maps sit far right and others run off the left edge.
++// With the left anchor, every overworld map (and its icons) is shifted so its left edge lands at the same spot.
++#define MINIMAP_LEFT_ALIGN_X 238 // the default R_OW_MINIMAP_X, so an existing PosX keeps roughly the same place
++static s16 Minimap_LeftAnchorShiftX(PlayState* play) {
++    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ANCHOR_LEFT) {
++        return 0;
++    }
++    if (play->sceneNum < SCENE_HYRULE_FIELD || play->sceneNum > SCENE_OUTSIDE_GANONS_CASTLE) {
++        return 0; // dungeon maps already share one position
++    }
++    return MINIMAP_LEFT_ALIGN_X - R_OW_MINIMAP_X;
++}
++
++static Vtx sMinimapBarVtx[] = {
++    VTX(-35, 0, -8, 0, 0, 255, 255, 255, 255),
++    VTX(35, 0, -8, 0, 0, 255, 255, 255, 255),
++    VTX(35, 0, 8, 0, 0, 255, 255, 255, 255),
++    VTX(-35, 0, 8, 0, 0, 255, 255, 255, 255),
++};
++static void Minimap_DrawCompassIconsRect(PlayState* play) {
++    s32 pad;
++    Player* player = GET_PLAYER(play);
++    s16 tempX, tempZ;
++    Color_RGB8 lastEntranceColor = { 200, 0, 0 };
++    if (CVarGetInteger(CVAR_COSMETIC("HUD.MinimapEntrance.Changed"), 0)) {
++        lastEntranceColor = CVarGetColor24(CVAR_COSMETIC("HUD.MinimapEntrance.Value"), lastEntranceColor);
++    }
++    Color_RGB8 currentPositionColor = { 200, 255, 0 };
++    if (CVarGetInteger(CVAR_COSMETIC("HUD.MinimapPosition.Changed"), 0)) {
++        currentPositionColor = CVarGetColor24(CVAR_COSMETIC("HUD.MinimapPosition.Value"), currentPositionColor);
++    }
++    s16 X_Margins_Minimap;
++    s16 Y_Margins_Minimap;
++    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ORIGINAL_LOCATION) {
++            X_Margins_Minimap = Right_MM_Margin;
++        };
++        Y_Margins_Minimap = Bottom_MM_Margin;
++    } else {
++        X_Margins_Minimap = 0;
++        Y_Margins_Minimap = 0;
++    }
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    if (play->interfaceCtx.minimapAlpha >= 0xAA) {
++        Gfx_SetupDL_42Overlay(play->state.gfxCtx);
++
++        // Player current position (yellow arrow)
++        gSPMatrix(OVERLAY_DISP++, &gMtxClear, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++        gDPSetCombineLERP(OVERLAY_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
++                          PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
++        gDPSetEnvColor(OVERLAY_DISP++, 0, 0, 0, 255);
++        gDPSetCombineMode(OVERLAY_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
++
++        s16 mapWidth = 0;
++        s16 mapStartPosX = 0;
++        if (play->sceneNum >= SCENE_HYRULE_FIELD && play->sceneNum <= SCENE_OUTSIDE_GANONS_CASTLE) { // Overworld
++            mapStartPosX = R_OW_MINIMAP_X;
++            mapWidth = gMapData->owMinimapWidth[R_MAP_INDEX];
++        } else if (play->sceneNum >= SCENE_DEKU_TREE && play->sceneNum <= SCENE_ICE_CAVERN) { // Dungeons
++            mapStartPosX = R_DGN_MINIMAP_X;
++            mapWidth = 96;
++        }
++
++        // The compass offset value is a factor of 10 compared to N64 screen pixels and originates in the center of the
++        // screen Compute the additional mirror offset value by normalizing the original offset position and taking it's
++        // distance to the center of the map, duplicating that result and casting back to a factor of 10
++        s16 mirrorOffset = ((mapWidth / 2) - ((R_COMPASS_OFFSET_X / 10) - (mapStartPosX - SCREEN_WIDTH / 2))) * 2 * 10;
++
++        tempX = player->actor.world.pos.x;
++        tempZ = player->actor.world.pos.z;
++        tempX /= R_COMPASS_SCALE_X * (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1);
++        tempZ /= R_COMPASS_SCALE_Y;
++
++        s16 tempXOffset =
++            R_COMPASS_OFFSET_X + (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? mirrorOffset : 0);
++        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
++            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
++                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                    X_Margins_Minimap = Left_MM_Margin;
++                };
++                Matrix_Translate(
++                    OTRGetDimensionFromLeftEdge((tempXOffset + Minimap_LeftAnchorShiftX(play) * 10 + (X_Margins_Minimap * 10) + tempX +
++                                                 (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
++                                                10.0f),
++                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
++                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
++                        10.0f,
++                    0.0f, MTXMODE_NEW);
++            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
++                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                    X_Margins_Minimap = Right_MM_Margin;
++                };
++                Matrix_Translate(
++                    OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX +
++                                                  (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
++                                                 10.0f),
++                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
++                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
++                        10.0f,
++                    0.0f, MTXMODE_NEW);
++            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
++                Matrix_Translate(
++                    (tempXOffset + tempX + (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10) / 10.0f),
++                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
++                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
++                        10.0f,
++                    0.0f, MTXMODE_NEW);
++            }
++        } else {
++            Matrix_Translate(OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX) / 10.0f),
++                             (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ) / 10.0f, 0.0f, MTXMODE_NEW);
++        }
++        Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
++        Matrix_RotateX(-1.6f, MTXMODE_APPLY);
++        tempX = ((0x7FFF - player->actor.shape.rot.y) / 0x400) *
++                (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1);
++        Matrix_RotateY(tempX / 10.0f, MTXMODE_APPLY);
++        gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++
++        gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, currentPositionColor.r, currentPositionColor.g, currentPositionColor.b,
++                        255);
++        // THAI: a dot instead of the arrow
++        gSPClearGeometryMode(OVERLAY_DISP++, G_CULL_BOTH);
++        gSPVertex(OVERLAY_DISP++, sMinimapDotVtx, 9, 0);
++        gSP2Triangles(OVERLAY_DISP++, 0, 1, 2, 0, 0, 2, 3, 0);
++        gSP2Triangles(OVERLAY_DISP++, 0, 3, 4, 0, 0, 4, 5, 0);
++        gSP2Triangles(OVERLAY_DISP++, 0, 5, 6, 0, 0, 6, 7, 0);
++        gSP2Triangles(OVERLAY_DISP++, 0, 7, 8, 0, 0, 8, 1, 0);
++
++        // Player map entry (red arrow)
++        tempX = sPlayerInitialPosX;
++        tempZ = sPlayerInitialPosZ;
++        tempX /= R_COMPASS_SCALE_X * (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1);
++        tempZ /= R_COMPASS_SCALE_Y;
++        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
++            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
++                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                    X_Margins_Minimap = Left_MM_Margin;
++                };
++                Matrix_Translate(
++                    OTRGetDimensionFromLeftEdge((tempXOffset + Minimap_LeftAnchorShiftX(play) * 10 + (X_Margins_Minimap * 10) + tempX +
++                                                 (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
++                                                10.0f),
++                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
++                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
++                        10.0f,
++                    0.0f, MTXMODE_NEW);
++            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
++                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                    X_Margins_Minimap = Right_MM_Margin;
++                };
++                Matrix_Translate(
++                    OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX +
++                                                  (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10)) /
++                                                 10.0f),
++                    (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ +
++                     ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
++                        10.0f,
++                    0.0f, MTXMODE_NEW);
++            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
++                Matrix_Translate(
++                    (tempXOffset + tempX + (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) * 10) / 10.0f),
++                    (R_COMPASS_OFFSET_Y - tempZ + ((CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) * 10) * -1)) /
++                        10.0f,
++                    0.0f, MTXMODE_NEW);
++            }
++        } else {
++            Matrix_Translate(OTRGetDimensionFromRightEdge((tempXOffset + (X_Margins_Minimap * 10) + tempX) / 10.0f),
++                             (R_COMPASS_OFFSET_Y + ((Y_Margins_Minimap * 10) * -1) - tempZ) / 10.0f, 0.0f, MTXMODE_NEW);
++        }
++        Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
++        Matrix_RotateX(VREG(52) / 10.0f, MTXMODE_APPLY);
++        Matrix_RotateY((sPlayerInitialDirection * (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? -1 : 1)) /
++                           10.0f,
++                       MTXMODE_APPLY);
++        gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++
++        gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, lastEntranceColor.r, lastEntranceColor.g, lastEntranceColor.b, 255);
++        // THAI: a short bar across the entrance direction instead of the arrow
++        gSPClearGeometryMode(OVERLAY_DISP++, G_CULL_BOTH);
++        gSPVertex(OVERLAY_DISP++, sMinimapBarVtx, 4, 0);
++        gSP2Triangles(OVERLAY_DISP++, 0, 1, 2, 0, 0, 2, 3, 0);
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++
++    if (play->interfaceCtx.minimapAlpha >= 0xAA) {
++        GameInteractor_ExecuteOnMinimapDrawCompassIcons();
++    }
++}
++
++// Android touch: where the minimap sits (or would sit) on screen, so it can be tapped to show it again even
++// when it is hidden and therefore not drawn (Minimal UI starts every scene with it hidden).
++static void Minimap_UpdateTouchRect(s16 baseX, s16 baseY, s16 w, s16 h, s16 xMargin, s16 yMargin) {
++    s32 posType = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0);
++    s16 x = OTRGetRectDimensionFromRightEdge(baseX + xMargin);
++    s16 y = baseY + yMargin;
++    if (posType != ORIGINAL_LOCATION) {
++        s32 posX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
++        y = baseY + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) + yMargin;
++        if (posType == ANCHOR_LEFT) {
++            s16 m = (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) ? Left_MM_Margin : xMargin;
++            x = OTRGetDimensionFromLeftEdge(baseX + posX + m);
++        } else if (posType == ANCHOR_RIGHT) {
++            s16 m = (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) ? Right_MM_Margin : xMargin;
++            x = OTRGetDimensionFromRightEdge(baseX + posX + m);
++        } else if (posType == ANCHOR_NONE) {
++            x = posX;
++        }
++    }
++    TouchActions_SetMinimapRect(x, y, w, h);
++}
++
++static void Minimap_DrawRect(PlayState* play) {
++    s32 pad[2];
++    InterfaceContext* interfaceCtx = &play->interfaceCtx;
++    s32 mapIndex = gSaveContext.mapIndex;
++    Color_RGB8 minimapColor = { 0, 255, 255 };
++    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.Changed"), 0)) {
++        minimapColor = CVarGetColor24(CVAR_COSMETIC("HUD.Minimap.Value"), minimapColor);
++    }
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    // If any of these CVars are enabled, disable toggling the minimap with L, unless gEnableMapToggle is set
++    bool enableMapToggle =
++        !(CVarGetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0) || CVarGetInteger(CVAR_CHEAT("MoonJumpOnL"), 0)) ||
++        CVarGetInteger(CVAR_DEVELOPER_TOOLS("EnableMapToggle"), 0);
++
++    if (play->pauseCtx.state < 4) {
++        // Minimap margins
++        s16 X_Margins_Minimap;
++        s16 Y_Margins_Minimap;
++        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ORIGINAL_LOCATION) {
++                X_Margins_Minimap = Right_MM_Margin;
++            };
++            Y_Margins_Minimap = Bottom_MM_Margin;
++        } else {
++            X_Margins_Minimap = 0;
++            Y_Margins_Minimap = 0;
++        }
++
++        switch (play->sceneNum) {
++            case SCENE_DEKU_TREE:
++            case SCENE_DODONGOS_CAVERN:
++            case SCENE_JABU_JABU:
++            case SCENE_FOREST_TEMPLE:
++            case SCENE_FIRE_TEMPLE:
++            case SCENE_WATER_TEMPLE:
++            case SCENE_SPIRIT_TEMPLE:
++            case SCENE_SHADOW_TEMPLE:
++            case SCENE_BOTTOM_OF_THE_WELL:
++            case SCENE_ICE_CAVERN:
++                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN &&
++                    CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
++                    TouchActions_MinimapShown();
++                }
++                if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN) {
++                    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++                    gDPSetCombineLERP(OVERLAY_DISP++, 1, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, 1, 0, PRIMITIVE, 0,
++                                      TEXEL0, 0, PRIMITIVE, 0);
++
++                    if (CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
++                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b,
++                                        interfaceCtx->minimapAlpha);
++
++                        u8 mirrorMode =
++                            CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? G_TX_MIRROR : G_TX_NOMIRROR;
++                        gDPLoadTextureBlock_4b(OVERLAY_DISP++, interfaceCtx->mapSegmentName[0], G_IM_FMT_I, 96, 85, 0,
++                                               mirrorMode | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
++                                               G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
++
++                        s16 dgnMiniMapX = OTRGetRectDimensionFromRightEdge(R_DGN_MINIMAP_X + X_Margins_Minimap);
++                        s16 dgnMiniMapY = R_DGN_MINIMAP_Y + Y_Margins_Minimap;
++                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
++                            dgnMiniMapY = R_DGN_MINIMAP_Y + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) +
++                                          Y_Margins_Minimap;
++                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
++                                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                                    X_Margins_Minimap = Left_MM_Margin;
++                                };
++                                dgnMiniMapX = OTRGetDimensionFromLeftEdge(
++                                    R_DGN_MINIMAP_X + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
++                                    X_Margins_Minimap);
++                            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
++                                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                                    X_Margins_Minimap = Right_MM_Margin;
++                                };
++                                dgnMiniMapX = OTRGetDimensionFromRightEdge(
++                                    R_DGN_MINIMAP_X + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
++                                    X_Margins_Minimap);
++                            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
++                                dgnMiniMapX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
++                            }
++                        }
++
++                        TouchActions_SetMinimapRect(dgnMiniMapX, dgnMiniMapY, 96, 85);
++
++                        s32 sValue = 0;
++                        if (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0)) {
++                            // Flip the minimap on the x-axis (s-axis) by setting s to the textures mirror boundary
++                            sValue = 96 << 5;
++                        }
++
++                        gSPWideTextureRectangle(OVERLAY_DISP++, dgnMiniMapX << 2, dgnMiniMapY << 2,
++                                                (dgnMiniMapX + 96) << 2, (dgnMiniMapY + 85) << 2, G_TX_RENDERTILE,
++                                                sValue, 0, 1 << 10, 1 << 10);
++                    }
++
++                    if (CHECK_DUNGEON_ITEM(DUNGEON_COMPASS, mapIndex)) {
++                        Minimap_DrawCompassIconsRect(play); // Draw icons for the player spawn and current position
++                        Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++                        MapMark_Draw(play);
++                    }
++                }
++
++                if (R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN &&
++                    CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
++                    Minimap_UpdateTouchRect(R_DGN_MINIMAP_X, R_DGN_MINIMAP_Y, 96, 85, X_Margins_Minimap,
++                                            Y_Margins_Minimap);
++                }
++
++                if ((CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L)) &&
++                    !Play_InCsMode(play) && enableMapToggle) {
++                    osSyncPrintf("Game_play_demo_mode_check=%d\n", Play_InCsMode(play));
++                    // clang-format off
++                    if (!R_MINIMAP_DISABLED) { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4,
++                                                                      &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
++                    else { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_DOWN, &gSfxDefaultPos, 4,
++                                                  &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
++                    // clang-format on
++                    R_MINIMAP_DISABLED ^= 1;
++                }
++
++                break;
++            case SCENE_HYRULE_FIELD:
++            case SCENE_KAKARIKO_VILLAGE:
++            case SCENE_GRAVEYARD:
++            case SCENE_ZORAS_RIVER:
++            case SCENE_KOKIRI_FOREST:
++            case SCENE_SACRED_FOREST_MEADOW:
++            case SCENE_LAKE_HYLIA:
++            case SCENE_ZORAS_DOMAIN:
++            case SCENE_ZORAS_FOUNTAIN:
++            case SCENE_GERUDO_VALLEY:
++            case SCENE_LOST_WOODS:
++            case SCENE_DESERT_COLOSSUS:
++            case SCENE_GERUDOS_FORTRESS:
++            case SCENE_HAUNTED_WASTELAND:
++            case SCENE_HYRULE_CASTLE:
++            case SCENE_DEATH_MOUNTAIN_TRAIL:
++            case SCENE_DEATH_MOUNTAIN_CRATER:
++            case SCENE_GORON_CITY:
++            case SCENE_LON_LON_RANCH:
++            case SCENE_OUTSIDE_GANONS_CASTLE:
++                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) { // Not Hidden
++                    TouchActions_MinimapShown();
++                }
++                if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) { // Not Hidden
++                    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++
++                    gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
++                    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b,
++                                    interfaceCtx->minimapAlpha);
++
++                    u8 mirrorMode = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? G_TX_MIRROR : G_TX_NOMIRROR;
++                    gDPLoadTextureBlock_4b(OVERLAY_DISP++, interfaceCtx->mapSegmentName[0], G_IM_FMT_IA,
++                                           gMapData->owMinimapWidth[mapIndex], gMapData->owMinimapHeight[mapIndex], 0,
++                                           mirrorMode | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
++                                           G_TX_NOLOD, G_TX_NOLOD);
++
++                    s16 oWMiniMapX = OTRGetRectDimensionFromRightEdge(R_OW_MINIMAP_X + X_Margins_Minimap);
++                    s16 oWMiniMapY = R_OW_MINIMAP_Y + Y_Margins_Minimap;
++                    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
++                        oWMiniMapY =
++                            R_OW_MINIMAP_Y + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) + Y_Margins_Minimap;
++                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
++                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                                X_Margins_Minimap = Left_MM_Margin;
++                            };
++                            oWMiniMapX = OTRGetDimensionFromLeftEdge(
++                                R_OW_MINIMAP_X + Minimap_LeftAnchorShiftX(play) + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
++                                X_Margins_Minimap);
++                        } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
++                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                                X_Margins_Minimap = Right_MM_Margin;
++                            };
++                            oWMiniMapX = OTRGetDimensionFromRightEdge(
++                                R_OW_MINIMAP_X + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) +
++                                X_Margins_Minimap);
++                        } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
++                            oWMiniMapX = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
++                        }
++                    }
++
++                    TouchActions_SetMinimapRect(oWMiniMapX, oWMiniMapY, gMapData->owMinimapWidth[mapIndex],
++                                                gMapData->owMinimapHeight[mapIndex]);
++
++                    s32 sValue = 0;
++                    if (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0)) {
++                        // Flip the minimap on the x-axis (s-axis) by setting s to the textures mirror boundary
++                        sValue = gMapData->owMinimapWidth[mapIndex] << 5;
++                    }
++
++                    gSPWideTextureRectangle(OVERLAY_DISP++, oWMiniMapX << 2, oWMiniMapY << 2,
++                                            (oWMiniMapX + gMapData->owMinimapWidth[mapIndex]) << 2,
++                                            (oWMiniMapY + gMapData->owMinimapHeight[mapIndex]) << 2, G_TX_RENDERTILE,
++                                            sValue, 0, 1 << 10, 1 << 10);
++
++                    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b,
++                                    interfaceCtx->minimapAlpha);
++
++                    s16 iconSize = 8;
++
++                    if (((play->sceneNum != SCENE_KAKARIKO_VILLAGE) && (play->sceneNum != SCENE_KOKIRI_FOREST) &&
++                         (play->sceneNum != SCENE_ZORAS_FOUNTAIN)) ||
++                        (LINK_AGE_IN_YEARS != YEARS_ADULT)) {
++                        s16 origX = gMapData->owEntranceIconPosX[sEntranceIconMapIndex];
++
++                        // Compute the distance of the center of the original texture location to the center of the map
++                        // Then duplicate that and right-align the texture (extra 2 pixels are due to the texture being
++                        // a 6px left-aligned in a 8px tex)
++                        s16 distFromCenter =
++                            (R_OW_MINIMAP_X + (gMapData->owMinimapWidth[mapIndex] / 2)) - (origX + (iconSize / 2));
++                        s16 mirrorOffset = distFromCenter * 2 + (iconSize / 2) - 2;
++                        s16 newX = origX + (CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? mirrorOffset : 0);
++
++                        // The game authentically uses larger negative values for the entrance icon Y pos value.
++                        // Normally only the first 12 bits would be read when the final value is passed into
++                        // `gSPTextureRectangle`, but our cosmetic hud placements requires using
++                        // `gSPWideTextureRectangle` which reads the first 24 bits instead. This caused the icon to be
++                        // placed off screen. To address this, we take only the first 10 bits (which are later
++                        // left-shifted by 2 to get our final 12 bits) to fix the entrance icon position when used with
++                        // `gSPWideTextureRectangle`
++                        s16 newY = gMapData->owEntranceIconPosY[sEntranceIconMapIndex] & 0x3FF;
++
++                        s16 entranceX = OTRGetRectDimensionFromRightEdge(newX + X_Margins_Minimap);
++                        s16 entranceY = newY + Y_Margins_Minimap;
++                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
++                            entranceY = newY + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0) + Y_Margins_Minimap;
++                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
++                                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                                    X_Margins_Minimap = Left_MM_Margin;
++                                };
++                                entranceX = OTRGetRectDimensionFromLeftEdge(
++                                    newX + Minimap_LeftAnchorShiftX(play) + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
++                            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
++                                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                                    X_Margins_Minimap = Right_MM_Margin;
++                                };
++                                entranceX = OTRGetRectDimensionFromRightEdge(
++                                    newX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
++                            } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
++                                entranceX =
++                                    newX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
++                            }
++                        }
++
++                        // For icons that normally would be placed in 0,0 leave them there based on the left edge
++                        // dimension or hide them entirely if the fix is applied
++                        if (gMapData->owEntranceIconPosY[sEntranceIconMapIndex] == 0) {
++                            entranceY = 0;
++                            entranceX = CVarGetInteger(CVAR_ENHANCEMENT("FixDungeonMinimapIcon"), 0)
++                                            ? -9999
++                                            : OTRGetRectDimensionFromLeftEdge(0);
++                        }
++
++                        //! @bug UB: sEntranceIconMapIndex can be up to 23 and is accessing owEntranceFlag which is size
++                        //! 20
++                        if ((gMapData->owEntranceFlag[sEntranceIconMapIndex] == 0xFFFF) ||
++                            ((gMapData->owEntranceFlag[sEntranceIconMapIndex] != 0xFFFF) &&
++                             ((gSaveContext.infTable[26] & gBitFlags[gMapData->owEntranceFlag[mapIndex]]) ||
++                              CVarGetInteger(CVAR_ENHANCEMENT("AlwaysShowDungeonMinimapIcon"), 0)))) {
++                            gDPLoadTextureBlock(OVERLAY_DISP++, gMapDungeonEntranceIconTex, G_IM_FMT_RGBA, G_IM_SIZ_16b,
++                                                iconSize, iconSize, 0, G_TX_NOMIRROR | G_TX_WRAP,
++                                                G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
++                                                G_TX_NOLOD);
++                            gSPWideTextureRectangle(OVERLAY_DISP++, entranceX << 2, entranceY << 2,
++                                                    (entranceX + iconSize) << 2, (entranceY + iconSize) << 2,
++                                                    G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
++                        }
++                    }
++
++                    s16 origX = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? 256 : 270;
++                    s16 entranceX = OTRGetRectDimensionFromRightEdge(origX + X_Margins_Minimap);
++                    s16 entranceY = 154 + Y_Margins_Minimap;
++                    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
++                        entranceY = 154 + Y_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0);
++                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
++                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                                X_Margins_Minimap = Left_MM_Margin;
++                            };
++                            entranceX = OTRGetRectDimensionFromLeftEdge(
++                                origX + Minimap_LeftAnchorShiftX(play) + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
++                        } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
++                            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                                X_Margins_Minimap = Right_MM_Margin;
++                            };
++                            entranceX = OTRGetRectDimensionFromRightEdge(
++                                origX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0));
++                        } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
++                            entranceX =
++                                origX + X_Margins_Minimap + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0);
++                        }
++                    }
++
++                    // Ice Cavern entrance icon
++                    if ((play->sceneNum == SCENE_ZORAS_FOUNTAIN) &&
++                        ((gSaveContext.infTable[26] & gBitFlags[9]) ||
++                         CVarGetInteger(CVAR_ENHANCEMENT("AlwaysShowDungeonMinimapIcon"), 0))) {
++                        gDPLoadTextureBlock(OVERLAY_DISP++, gMapDungeonEntranceIconTex, G_IM_FMT_RGBA, G_IM_SIZ_16b,
++                                            iconSize, iconSize, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
++                                            G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
++                        gSPWideTextureRectangle(OVERLAY_DISP++, entranceX << 2, entranceY << 2,
++                                                (entranceX + iconSize) << 2, (entranceY + iconSize) << 2,
++                                                G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
++                    }
++
++                    Minimap_DrawCompassIconsRect(play); // Draw icons for the player spawn and current position
++                }
++
++                if (R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != 4) {
++                    Minimap_UpdateTouchRect(R_OW_MINIMAP_X, R_OW_MINIMAP_Y, gMapData->owMinimapWidth[mapIndex],
++                                            gMapData->owMinimapHeight[mapIndex], X_Margins_Minimap, Y_Margins_Minimap);
++                }
++
++                if ((CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L)) &&
++                    !Play_InCsMode(play) && enableMapToggle) {
++                    // clang-format off
++                    if (!R_MINIMAP_DISABLED) { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4,
++                                                                      &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
++                    else { Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_DOWN, &gSfxDefaultPos, 4,
++                                                  &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb); }
++                    // clang-format on
++                    R_MINIMAP_DISABLED ^= 1;
++                }
++
++                break;
++        }
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++void Minimap_Draw(PlayState* play) {
++    if (Minimap_IsCircular()) {
++        Minimap_DrawCircleMode(play);
++    } else {
++        Minimap_DrawRect(play);
++    }
++}
++
+ s16 Map_GetFloorTextIndexOffset(s32 mapIndex, s32 floor) {
+     return gMapData->floorTexIndexOffset[mapIndex][floor];
+ }
+diff -ruN a/soh/src/code/z_map_mark.c b/soh/src/code/z_map_mark.c
+--- a/soh/src/code/z_map_mark.c	2026-12-10 09:07:07.243883000 +0000
++++ b/soh/src/code/z_map_mark.c	2026-12-10 09:07:07.780345514 +0000
+@@ -89,8 +89,135 @@
+ 
+ // THAI: defined in z_map_exp.c
+ void Minimap_GetCircleIconRect(f32 tx, f32 ty, s32* left4, s32* top4);
++s32 Minimap_IsCircular(void);
+ 
+-void MapMark_DrawForDungeon(PlayState* play) {
++static void MapMark_DrawForDungeonRect(PlayState* play) {
++    InterfaceContext* interfaceCtx;
++    MapMarkIconData* mapMarkIconData;
++    MapMarkPoint* markPoint;
++    MapMarkInfo* markInfo;
++    u16 dungeon = gSaveContext.mapIndex;
++    s32 i;
++    s32 rectLeft;
++    s32 rectTop;
++
++    interfaceCtx = &play->interfaceCtx;
++
++    if ((gMapData != NULL) && (play->interfaceCtx.mapRoomNum >= gMapData->dgnMinimapCount[dungeon])) {
++        // "Room number exceeded, yikes %d/%d  MapMarkDraw processing interrupted"
++        osSyncPrintf(VT_COL(RED, WHITE) "部屋番号がオーバーしてるで,ヤバイで %d/%d  \nMapMarkDraw の処理を中断します\n",
++                     VT_RST, play->interfaceCtx.mapRoomNum, gMapData->dgnMinimapCount[dungeon]);
++        return;
++    }
++
++    mapMarkIconData = &sLoadedMarkDataTable[dungeon][interfaceCtx->mapRoomNum][0];
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    while (true) {
++        if (mapMarkIconData->markType == MAP_MARK_NONE) {
++            break;
++        }
++
++        gDPPipeSync(OVERLAY_DISP++);
++        gDPSetTextureLUT(OVERLAY_DISP++, G_TT_NONE);
++        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, interfaceCtx->minimapAlpha);
++        gDPSetEnvColor(OVERLAY_DISP++, 0, 0, 0, interfaceCtx->minimapAlpha);
++
++        s32 Top_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.T"), 0);
++        s32 Left_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.L"), 0);
++        s32 Right_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.R"), 0);
++        s32 Bottom_MC_Margin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.B"), 0);
++
++        s32 X_Margins_Minimap_ic;
++        s32 Y_Margins_Minimap_ic;
++        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++            if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ORIGINAL_LOCATION) {
++                X_Margins_Minimap_ic = Right_MC_Margin;
++            };
++            Y_Margins_Minimap_ic = Bottom_MC_Margin;
++        } else {
++            X_Margins_Minimap_ic = 0;
++            Y_Margins_Minimap_ic = 0;
++        }
++
++        markPoint = &mapMarkIconData->points[0];
++        // Place each chest / boss room icon
++        for (i = 0; i < mapMarkIconData->count; i++) {
++            if ((mapMarkIconData->markType != MAP_MARK_CHEST) || !Flags_GetTreasure(play, markPoint->chestFlag)) {
++                markInfo = &sMapMarkInfoTable[mapMarkIconData->markType];
++                int height = markInfo->textureHeight * 1.0f; // Adjust Height with scale
++                int width = markInfo->textureWidth * 1.0f;   // Adjust Width with scale
++                int height_factor = (1 << 10) * markInfo->textureHeight / height;
++                int width_factor = (1 << 10) * markInfo->textureWidth / width;
++
++                // The original mark point X originates from the left edge of the map
++                // For mirror mode, we compute the new mark point X by subtracting it from the right side of the
++                // dungeon map and the textures width
++                s16 markPointX =
++                    CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) ? 96 - markPoint->x - width : markPoint->x;
++
++                // Minimap chest / boss icon
++                const s32 PosX_Minimap_ori =
++                    GREG(94) + OTRGetRectDimensionFromRightEdge(markPointX + X_Margins_Minimap_ic) + 204;
++                const s32 PosY_Minimap_ori = GREG(95) + markPoint->y + Y_Margins_Minimap_ic + 140;
++                if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != ORIGINAL_LOCATION) {
++                    rectTop = (markPoint->y + Y_Margins_Minimap_ic + 140 +
++                               CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosY"), 0));
++                    if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_LEFT) {
++                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                            X_Margins_Minimap_ic = Left_MC_Margin;
++                        };
++                        if (play->sceneNum == SCENE_DEKU_TREE || play->sceneNum == SCENE_DODONGOS_CAVERN ||
++                            play->sceneNum == SCENE_JABU_JABU || play->sceneNum == SCENE_FOREST_TEMPLE ||
++                            play->sceneNum == SCENE_FIRE_TEMPLE || play->sceneNum == SCENE_WATER_TEMPLE ||
++                            play->sceneNum == SCENE_SPIRIT_TEMPLE || play->sceneNum == SCENE_SHADOW_TEMPLE ||
++                            play->sceneNum == SCENE_BOTTOM_OF_THE_WELL || play->sceneNum == SCENE_ICE_CAVERN) {
++                            rectLeft = OTRGetRectDimensionFromLeftEdge(
++                                markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
++                                X_Margins_Minimap_ic);
++                        } else {
++                            rectLeft = OTRGetRectDimensionFromLeftEdge(
++                                markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
++                                X_Margins_Minimap_ic);
++                        }
++                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_RIGHT) {
++                        if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0) {
++                            X_Margins_Minimap_ic = Right_MC_Margin;
++                        };
++                        rectLeft = OTRGetRectDimensionFromRightEdge(
++                            markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
++                            X_Margins_Minimap_ic);
++                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == ANCHOR_NONE) {
++                        rectLeft = markPointX + CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosX"), 0) + 204 +
++                                   X_Margins_Minimap_ic;
++                    } else if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) == HIDDEN) {
++                        rectLeft = -9999;
++                    }
++                } else {
++                    rectLeft = PosX_Minimap_ori;
++                    rectTop = PosY_Minimap_ori;
++                }
++
++                gDPPipeSync(OVERLAY_DISP++);
++
++                gDPLoadTextureBlock(OVERLAY_DISP++, markInfo->texture, markInfo->imageFormat, G_IM_SIZ_MARK,
++                                    markInfo->textureWidth, markInfo->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP,
++                                    G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
++                // Changed to a Wide texture to support Left anchor.
++                gSPWideTextureRectangle(OVERLAY_DISP++, rectLeft << 2, rectTop << 2, rectLeft + width << 2,
++                                        rectTop + height << 2, G_TX_RENDERTILE, 0, 0, width_factor, height_factor);
++            }
++
++            markPoint++;
++        }
++        mapMarkIconData++;
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++static void MapMark_DrawForDungeonCircle(PlayState* play) {
+     InterfaceContext* interfaceCtx;
+     MapMarkIconData* mapMarkIconData;
+     MapMarkPoint* markPoint;
+@@ -155,6 +282,14 @@
+     CLOSE_DISPS(play->state.gfxCtx);
+ }
+ 
++void MapMark_DrawForDungeon(PlayState* play) {
++    if (Minimap_IsCircular()) {
++        MapMark_DrawForDungeonCircle(play);
++    } else {
++        MapMark_DrawForDungeonRect(play);
++    }
++}
++
+ void MapMark_Draw(PlayState* play) {
+     switch (play->sceneNum) {
+         case SCENE_DEKU_TREE:
+diff -ruN a/soh/src/code/z_parameter.c b/soh/src/code/z_parameter.c
+--- a/soh/src/code/z_parameter.c	2026-12-10 09:07:07.244449726 +0000
++++ b/soh/src/code/z_parameter.c	2026-12-10 09:07:07.780512103 +0000
+@@ -30,6 +30,13 @@
+ // THAI: single item slot mode (see TouchActions.cpp). -1 = normal HUD, 0-6 = the slot shown in the C-down spot.
+ extern int TouchActions_SingleItemSlot(void);
+ 
++// THAI: item box list page (see TouchActions.cpp)
++extern int TouchActions_ItemPageOpen(void);
++extern int TouchActions_ItemPageSlots(int* out);
++extern int TouchActions_ItemPageCurrent(void);
++extern int TouchActions_ItemPageSelected(void);
++extern void TouchActions_ItemPageFinish(int choice);
++
+ static s16 TouchSingleItemAlpha(InterfaceContext* ic, int slot) {
+     s16 a[7] = { ic->cLeftAlpha,  ic->cDownAlpha,   ic->cRightAlpha,  ic->dpadUpAlpha,
+                  ic->dpadDownAlpha, ic->dpadLeftAlpha, ic->dpadRightAlpha };
+@@ -5159,6 +5166,172 @@
+                                 gCounterDigit2Tex, gCounterDigit3Tex, gCounterDigit4Tex, gCounterDigit5Tex,
+                                 gCounterDigit6Tex, gCounterDigit7Tex, gCounterDigit8Tex };
+ 
++// ---------------------------------------------------------------------------------------------------------------
++// THAI: item box list page. One rounded slot per equipped item in a row, over a dimmed screen, while the game is
++// paused (z_play.c). Tap a slot to use that item (tap the one in use to deselect), tap outside the panel to close.
++// Everything is in 320x240 screen units measured from the middle of the screen (y down).
++// ---------------------------------------------------------------------------------------------------------------
++#define TIP_SLOT 34.0f  // size of one slot
++#define TIP_GAP 8.0f    // gap between slots
++#define TIP_PAD 12.0f   // padding between the slots and the edge of the panel
++#define TIP_ICON 28     // item icon size
++#define TIP_PI 3.14159265f
++#define TIP_S16(v) ((s16)(((v) >= 0.0f) ? ((v) + 0.5f) : ((v)-0.5f)))
++
++static void TouchItemPage_Poly(PlayState* play, const f32* x, const f32* y, s32 n, u8 r, u8 g, u8 b, u8 a) {
++    Vtx* vtx;
++    s32 i;
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    vtx = Graph_Alloc(play->state.gfxCtx, n * sizeof(Vtx));
++    for (i = 0; i < n; i++) {
++        vtx[i].v.ob[0] = TIP_S16(x[i] * 10.0f);
++        vtx[i].v.ob[1] = TIP_S16(-y[i] * 10.0f);
++        vtx[i].v.ob[2] = 0;
++        vtx[i].v.flag = 0;
++        vtx[i].v.tc[0] = 0;
++        vtx[i].v.tc[1] = 0;
++        vtx[i].v.cn[0] = 255;
++        vtx[i].v.cn[1] = 255;
++        vtx[i].v.cn[2] = 255;
++        vtx[i].v.cn[3] = 255;
++    }
++    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, r, g, b, a);
++    gSPVertex(OVERLAY_DISP++, vtx, n, 0);
++    for (i = 1; i < n - 1; i++) {
++        gSP1Triangle(OVERLAY_DISP++, 0, i, i + 1, 0);
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++static void TouchItemPage_RoundRect(PlayState* play, f32 cx, f32 cy, f32 w, f32 h, f32 radius, u8 r, u8 g, u8 b,
++                                    u8 a) {
++    f32 x[16];
++    f32 y[16];
++    s32 n = 0;
++    s32 k;
++    s32 j;
++
++    for (k = 0; k < 4; k++) { // top left, top right, bottom right, bottom left (clockwise)
++        f32 ccx = cx + ((k == 0 || k == 3) ? -(w / 2.0f - radius) : (w / 2.0f - radius));
++        f32 ccy = cy + ((k < 2) ? -(h / 2.0f - radius) : (h / 2.0f - radius));
++
++        for (j = 0; j <= 3; j++) {
++            f32 ang = (180.0f + 90.0f * k + 30.0f * j) * (TIP_PI / 180.0f);
++
++            x[n] = ccx + radius * cosf(ang);
++            y[n] = ccy + radius * sinf(ang);
++            n++;
++        }
++    }
++    TouchItemPage_Poly(play, x, y, n, r, g, b, a);
++}
++
++static void TouchItemPage_Draw(PlayState* play) {
++    int slots[7];
++    int n;
++    int i;
++    int cur;
++    int sel;
++    f32 totalW;
++    f32 panelW;
++    f32 panelH;
++    f32 firstX;
++    f32 hx;
++    f32 hy;
++
++    if (!TouchActions_ItemPageOpen()) {
++        return;
++    }
++    TouchMenu_MarkActive(); // tells the touch layer to send taps to the game
++
++    n = TouchActions_ItemPageSlots(slots);
++    if (n <= 0) {
++        TouchActions_ItemPageFinish(-3);
++        return;
++    }
++    cur = TouchActions_ItemPageCurrent();
++    sel = TouchActions_ItemPageSelected();
++    totalW = n * TIP_SLOT + (n - 1) * TIP_GAP;
++    panelW = totalW + 2.0f * TIP_PAD;
++    panelH = TIP_SLOT + 2.0f * TIP_PAD;
++    firstX = -totalW / 2.0f + TIP_SLOT / 2.0f;
++
++    if (TouchMenu_ConsumeTap(&hx, &hy)) {
++        f32 lx = hx * 240.0f;
++        f32 ly = hy * 240.0f - 120.0f;
++
++        if (fabsf(lx) <= panelW / 2.0f && fabsf(ly) <= panelH / 2.0f) {
++            for (i = 0; i < n; i++) {
++                if (fabsf(lx - (firstX + i * (TIP_SLOT + TIP_GAP))) <= (TIP_SLOT + TIP_GAP) / 2.0f) {
++                    TouchActions_ItemPageFinish((slots[i] == sel) ? -1 : slots[i]);
++                    Audio_PlaySfxGeneral(NA_SE_SY_DECIDE, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
++                                         &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
++                    return;
++                }
++            }
++        } else {
++            TouchActions_ItemPageFinish(-3);
++            return;
++        }
++    }
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
++    gDPPipeSync(OVERLAY_DISP++);
++    gDPSetCombineMode(OVERLAY_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
++    gSPClearGeometryMode(OVERLAY_DISP++, G_CULL_BOTH);
++    Matrix_Translate(0.0f, 0.0f, 0.0f, MTXMODE_NEW);
++    Matrix_Scale(0.1f, 0.1f, 0.1f, MTXMODE_APPLY);
++    gSPMatrix(OVERLAY_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++
++    {
++        // dim the whole screen (wide enough for any widescreen shape)
++        f32 dx[4] = { -480.0f, 480.0f, 480.0f, -480.0f };
++        f32 dy[4] = { -130.0f, -130.0f, 130.0f, 130.0f };
++
++        TouchItemPage_Poly(play, dx, dy, 4, 0, 0, 0, 150);
++    }
++    TouchItemPage_RoundRect(play, 0.0f, 0.0f, panelW, panelH, 10.0f, 20, 20, 28, 235);
++    for (i = 0; i < n; i++) {
++        f32 sx = firstX + i * (TIP_SLOT + TIP_GAP);
++
++        if (slots[i] == sel) {
++            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 4.0f, TIP_SLOT + 4.0f, 7.0f, 255, 216, 74, 255);
++        } else if (slots[i] == cur) {
++            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 3.0f, TIP_SLOT + 3.0f, 7.0f, 235, 235, 235, 255);
++        } else {
++            TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT + 2.0f, TIP_SLOT + 2.0f, 7.0f, 120, 120, 130, 255);
++        }
++        TouchItemPage_RoundRect(play, sx, 0.0f, TIP_SLOT, TIP_SLOT, 6.0f, 45, 45, 58, 255);
++    }
++
++    // the item icons
++    gDPPipeSync(OVERLAY_DISP++);
++    gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATERGBA_PRIM, G_CC_MODULATERGBA_PRIM);
++    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, 255);
++    for (i = 0; i < n; i++) {
++        u8 item = gSaveContext.equips.buttonItems[slots[i] + 1];
++        s32 left = 160 + (s32)(firstX + i * (TIP_SLOT + TIP_GAP)) - TIP_ICON / 2;
++        s32 top = 120 - TIP_ICON / 2;
++        s32 step = (32 << 10) / TIP_ICON;
++
++        if (item >= 0xF0) {
++            continue;
++        }
++        gDPLoadTextureBlock(OVERLAY_DISP++, gItemIcons[item], G_IM_FMT_RGBA, G_IM_SIZ_32b, 32, 32, 0,
++                            G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
++                            G_TX_NOLOD, G_TX_NOLOD);
++        gSPWideTextureRectangle(OVERLAY_DISP++, left << 2, top << 2, (left + TIP_ICON) << 2, (top + TIP_ICON) << 2,
++                                G_TX_RENDERTILE, 0, 0, step, step);
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
+ void Interface_Draw(PlayState* play) {
+     static s16 magicArrowEffectsR[] = { 255, 100, 255 };
+     static s16 magicArrowEffectsG[] = { 0, 100, 255 };
+@@ -6471,6 +6644,8 @@
+         gDPFillRectangle(OVERLAY_DISP++, 0, 0, gScreenWidth - 1, gScreenHeight - 1);
+     }
+ 
++    TouchItemPage_Draw(play); // THAI: item box list page
++
+     CLOSE_DISPS(play->state.gfxCtx);
+ }
+ 
+diff -ruN a/soh/src/code/z_play.c b/soh/src/code/z_play.c
+--- a/soh/src/code/z_play.c	2026-12-10 09:07:07.244553844 +0000
++++ b/soh/src/code/z_play.c	2026-12-10 09:07:07.780617578 +0000
+@@ -1,4 +1,7 @@
+ #include "global.h"
++
++// THAI: the item box list page pauses the game while it is open (see TouchActions.cpp)
++extern int TouchActions_ItemPageOpen(void);
+ #include "vt.h"
+ 
+ #include <string.h>
+@@ -1110,7 +1113,7 @@
+             }
+ 
+             PLAY_LOG(3551);
+-            isPaused = (play->pauseCtx.state != 0) || (play->pauseCtx.debugState != 0);
++            isPaused = (play->pauseCtx.state != 0) || (play->pauseCtx.debugState != 0) || TouchActions_ItemPageOpen();
+ 
+             PLAY_LOG(3555);
+             AnimationContext_Reset(&play->animationCtx);
+@@ -1235,7 +1238,9 @@
+             PLAY_LOG(3737);
+ 
+             PLAY_LOG(3742);
+-            Interface_Update(play);
++            if (!TouchActions_ItemPageOpen()) {
++                Interface_Update(play);
++            }
+ 
+             PLAY_LOG(3765);
+             AnimationContext_Update(play, &play->animationCtx);
