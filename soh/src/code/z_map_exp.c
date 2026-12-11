@@ -15,6 +15,12 @@
 // Android touch: tap the minimap to open the full map (see TouchActions.cpp / z_kaleido_setup.c)
 void TouchActions_SetMinimapRect(float x, float y, float w, float h);
 void TouchActions_MinimapShown(void);
+// THAI: big minimap (tap the round minimap)
+int TouchActions_MinimapBigOpen(void);
+void TouchActions_MinimapBigClose(void);
+void TouchActions_MinimapBigDrawn(void);
+void TouchMenu_MarkActive(void);
+bool TouchMenu_ConsumeTap(float* hx, float* hy);
 
 MapData* gMapData;
 
@@ -625,8 +631,16 @@ void Map_Init(PlayState* play) {
 // container) are drawn around it. Everything is built from textured / flat triangles in 1/10 pixel units.
 // ---------------------------------------------------------------------------------------------------------------
 static f32 sMMScale = 1.0f; // THAI: size setting (Touch > Circular Minimap Size), 0.5 .. 2.0
-#define MM_RADIUS (33.0f * sMMScale)   // radius of the map circle, in 320x240 screen units
-#define MM_ZOOM (1.5f * sMMScale)      // screen units per map texel (bigger = the map scrolls more)
+// THAI: big minimap. While it is drawn the whole map is shown, so nothing is pinned to a circle edge and the
+// player dot sits where the player is instead of in the middle.
+static s32 sMMBig = false;
+static f32 sMMBigZoom = 2.0f;
+static f32 sMMPlayerOx = 0.0f; // player dot, as an offset from the centre (screen units, y down)
+static f32 sMMPlayerOy = 0.0f;
+#define MM_BIG_BOX_W 210.0f // the big map is fitted inside this box (320x240 screen units)
+#define MM_BIG_BOX_H 160.0f
+#define MM_RADIUS (sMMBig ? 1000.0f : 33.0f * sMMScale) // radius of the map circle, in 320x240 screen units
+#define MM_ZOOM (sMMBig ? sMMBigZoom : 1.5f * sMMScale)  // screen units per map texel (bigger = the map scrolls more)
 #define MM_RING_GAP (2.5f * sMMScale)  // gap between the map circle and the magic / life arcs
 #define MM_RING_WIDTH (4.0f * sMMScale)
 #define MM_OUTER (MM_RADIUS + MM_RING_GAP + MM_RING_WIDTH + 1.0f) // whole widget, used for the tap area
@@ -1066,10 +1080,10 @@ void Minimap_DrawCompassIcons(PlayState* play) {
         Minimap_SetColor(play, lastEntranceColor.r, lastEntranceColor.g, lastEntranceColor.b, 255);
         Minimap_EmitFan(play, bx, by, NULL, NULL, 4);
 
-        // Player: a dot with a thin dark outline, always in the middle
-        Minimap_DrawDisc(play, 0.0f, 0.0f, 3.3f, 14, 0, 0, 0, 255);
-        Minimap_DrawDisc(play, 0.0f, 0.0f, 2.4f, 14, currentPositionColor.r, currentPositionColor.g,
-                         currentPositionColor.b, 255);
+        // Player: a dot with a thin dark outline, in the middle (on the big map: where the player is)
+        Minimap_DrawDisc(play, sMMPlayerOx, sMMPlayerOy, sMMBig ? 4.2f : 3.3f, 14, 0, 0, 0, 255);
+        Minimap_DrawDisc(play, sMMPlayerOx, sMMPlayerOy, sMMBig ? 3.2f : 2.4f, 14, currentPositionColor.r,
+                         currentPositionColor.g, currentPositionColor.b, 255);
 
         (void)player;
     }
@@ -1084,6 +1098,9 @@ static void Minimap_DrawCircle(PlayState* play, s32 isDungeon, Color_RGB8 minima
     s32 hasCompass = !isDungeon || CHECK_DUNGEON_ITEM(DUNGEON_COMPASS, mapIndex);
     Player* player = GET_PLAYER(play);
 
+    sMMBig = false;
+    sMMPlayerOx = 0.0f;
+    sMMPlayerOy = 0.0f;
     sMMScale = CLAMP(CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapSize"), 100), 50, 200) / 100.0f;
     sMM.alpha = CLAMP(interfaceCtx->minimapAlpha, 0, 255);
     sMM.mirror = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) != 0;
@@ -1159,6 +1176,137 @@ static void Minimap_DrawCircle(PlayState* play, s32 isDungeon, Color_RGB8 minima
     CLOSE_DISPS(play->state.gfxCtx);
 }
 
+// THAI: big minimap. The whole map, large, in the middle of the screen over a dimmed game (the game is paused, see
+// z_play.c). Any tap, B or L closes it.
+static void Minimap_DrawBig(PlayState* play, s32 isDungeon, Color_RGB8 minimapColor) {
+    InterfaceContext* interfaceCtx = &play->interfaceCtx;
+    s32 mapIndex = gSaveContext.mapIndex;
+    s32 hasMap = !isDungeon || CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex);
+    s32 hasCompass = !isDungeon || CHECK_DUNGEON_ITEM(DUNGEON_COMPASS, mapIndex);
+    Player* player = GET_PLAYER(play);
+    f32 hx, hy;
+    f32 x[4], y[4], u[4], v[4];
+    f32 halfW, halfH, left, right;
+    s32 i;
+
+    TouchActions_MinimapBigDrawn();
+    TouchMenu_MarkActive(); // taps go to the game (and close the map) instead of moving the stick / camera
+    if (TouchMenu_ConsumeTap(&hx, &hy) || CHECK_BTN_ANY(play->state.input[0].press.button, BTN_B | BTN_L)) {
+        TouchActions_MinimapBigClose();
+        Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_DOWN, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                             &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+        return;
+    }
+
+    sMMBig = true;
+    sMM.alpha = 255;
+    sMM.mirror = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) != 0;
+    sMM.cx = SCREEN_WIDTH / 2.0f;
+    sMM.cy = SCREEN_HEIGHT / 2.0f - 4.0f;
+    if (isDungeon) {
+        sMM.mapW = 96;
+        sMM.mapH = 85;
+        sMM.mapStartX = R_DGN_MINIMAP_X;
+        sMM.mapStartY = R_DGN_MINIMAP_Y;
+    } else {
+        sMM.mapW = gMapData->owMinimapWidth[mapIndex];
+        sMM.mapH = gMapData->owMinimapHeight[mapIndex];
+        sMM.mapStartX = R_OW_MINIMAP_X;
+        sMM.mapStartY = R_OW_MINIMAP_Y;
+    }
+    if (sMM.mapW <= 0 || sMM.mapH <= 0) {
+        sMM.mapW = 96;
+        sMM.mapH = 85;
+    }
+    sMMBigZoom = MIN(MM_BIG_BOX_W / sMM.mapW, MM_BIG_BOX_H / sMM.mapH);
+    sMM.pTx = sMM.mapW / 2.0f; // the middle of the map sits in the middle of the screen
+    sMM.pTy = sMM.mapH / 2.0f;
+    if (hasCompass) {
+        f32 tx, ty;
+
+        Minimap_WorldToTexel(player->actor.world.pos.x, player->actor.world.pos.z, &tx, &ty);
+        Minimap_TexelToOffset(tx, ty, &sMMPlayerOx, &sMMPlayerOy);
+    } else {
+        sMMPlayerOx = 0.0f;
+        sMMPlayerOy = 0.0f;
+    }
+    halfW = sMM.mapW * sMMBigZoom / 2.0f;
+    halfH = sMM.mapH * sMMBigZoom / 2.0f;
+
+    OPEN_DISPS(play->state.gfxCtx);
+
+    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+    Minimap_SetFlatMode(play);
+    Minimap_SetMatrix(play);
+
+    // dim the paused game behind the map
+    left = OTRGetDimensionFromLeftEdge(0.0f) - sMM.cx;
+    right = OTRGetDimensionFromRightEdge(SCREEN_WIDTH) - sMM.cx;
+    x[0] = left;  y[0] = -sMM.cy;
+    x[1] = right; y[1] = -sMM.cy;
+    x[2] = right; y[2] = SCREEN_HEIGHT - sMM.cy;
+    x[3] = left;  y[3] = SCREEN_HEIGHT - sMM.cy;
+    Minimap_SetColor(play, 0, 0, 0, 110);
+    Minimap_EmitFan(play, x, y, NULL, NULL, 4);
+
+    // dark panel with a thin frame in the minimap colour
+    for (i = 0; i < 2; i++) {
+        f32 pad = (i == 0) ? 7.0f : 6.0f;
+
+        x[0] = -halfW - pad; y[0] = -halfH - pad;
+        x[1] = halfW + pad;  y[1] = -halfH - pad;
+        x[2] = halfW + pad;  y[2] = halfH + pad;
+        x[3] = -halfW - pad; y[3] = halfH + pad;
+        if (i == 0) {
+            Minimap_SetColor(play, minimapColor.r, minimapColor.g, minimapColor.b, 200);
+        } else {
+            Minimap_SetColor(play, 0, 0, 0, 190);
+        }
+        Minimap_EmitFan(play, x, y, NULL, NULL, 4);
+    }
+
+    // the map texture, whole
+    if (hasMap) {
+        Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+        if (isDungeon) {
+            gDPSetCombineLERP(OVERLAY_DISP++, 1, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, 1, 0, PRIMITIVE, 0, TEXEL0,
+                              0, PRIMITIVE, 0);
+        } else {
+            gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+        }
+        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, minimapColor.r, minimapColor.g, minimapColor.b, 255);
+        gDPLoadTextureBlock_4b(OVERLAY_DISP++, interfaceCtx->mapSegmentName[0], isDungeon ? G_IM_FMT_I : G_IM_FMT_IA,
+                               sMM.mapW, sMM.mapH, 0, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP,
+                               G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+        Minimap_SetMatrix(play);
+        u[0] = 0.0f;              v[0] = 0.0f;
+        u[1] = (f32)sMM.mapW;     v[1] = 0.0f;
+        u[2] = (f32)sMM.mapW;     v[2] = (f32)sMM.mapH;
+        u[3] = 0.0f;              v[3] = (f32)sMM.mapH;
+        for (i = 0; i < 4; i++) {
+            Minimap_TexelToOffset(u[i], v[i], &x[i], &y[i]);
+        }
+        Minimap_EmitFan(play, x, y, u, v, 4);
+    }
+
+    if (!isDungeon) {
+        Minimap_DrawEntranceIcons(play, minimapColor);
+    }
+    if (hasCompass && isDungeon && interfaceCtx->minimapAlpha >= 0xAA) {
+        Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+        MapMark_Draw(play); // chests and the boss room
+    }
+    if (hasCompass) {
+        Minimap_DrawCompassIcons(play);
+    }
+
+    CLOSE_DISPS(play->state.gfxCtx);
+
+    sMMBig = false;
+    sMMPlayerOx = 0.0f;
+    sMMPlayerOy = 0.0f;
+}
+
 static void Minimap_DrawCircleMode(PlayState* play) {
     Color_RGB8 minimapColor = { 0, 255, 255 };
     s32 isDungeon = false;
@@ -1174,6 +1322,7 @@ static void Minimap_DrawCircleMode(PlayState* play) {
         CVarGetInteger(CVAR_DEVELOPER_TOOLS("EnableMapToggle"), 0);
 
     if (play->pauseCtx.state >= 4) {
+        TouchActions_MinimapBigClose();
         return;
     }
 
@@ -1213,7 +1362,14 @@ static void Minimap_DrawCircleMode(PlayState* play) {
             isOverworld = true;
             break;
         default:
+            TouchActions_MinimapBigClose();
             return;
+    }
+
+    // THAI: the big minimap (tap the round minimap) is drawn instead of the small one while it is open
+    if (TouchActions_MinimapBigOpen()) {
+        Minimap_DrawBig(play, isDungeon, minimapColor);
+        return;
     }
 
     if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN) {

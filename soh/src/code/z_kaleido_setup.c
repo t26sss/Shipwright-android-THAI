@@ -2,6 +2,9 @@
 
 // THAI (Android touch): tapping the minimap opens the pause menu on the map page (see TouchActions.cpp)
 int TouchActions_ConsumeMinimapTap(void);
+// THAI: with the round minimap, a tap shows the big minimap instead (see z_map_exp.c)
+void TouchActions_MinimapBigOpenNow(void);
+s32 Minimap_IsCircular(void);
 
 s16 sKaleidoSetupKscpPos0[] = { PAUSE_QUEST, PAUSE_EQUIP, PAUSE_ITEM, PAUSE_MAP };
 f32 sKaleidoSetupEyeX0[] = { 0.0f, 64.0f, 0.0f, -64.0f };
@@ -43,6 +46,14 @@ void KaleidoSetup_Update(PlayState* play) {
         // Tapping the minimap opens the pause menu straight on the map page: the page it ends on is worked out
         // from pageIndex by the usual start-button set up below, so pageIndex is chosen to end on the map.
         int openMapFromTap = TouchActions_ConsumeMinimapTap();
+
+        // THAI: the round minimap opens the big minimap in the middle of the screen instead of the pause menu
+        if (openMapFromTap && Minimap_IsCircular()) {
+            openMapFromTap = 0;
+            TouchActions_MinimapBigOpenNow();
+            Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                 &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+        }
 
         if (CHECK_BTN_ALL(input->cur.button, BTN_L) && CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
             if (BREG(0)) {

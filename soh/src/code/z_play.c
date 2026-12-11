@@ -2,6 +2,8 @@
 
 // THAI: the item box list page pauses the game while it is open (see TouchActions.cpp)
 extern int TouchActions_ItemPageOpen(void);
+// THAI: the big minimap pauses the game too (see TouchActions.cpp / z_map_exp.c)
+extern int TouchActions_MinimapBigOpen(void);
 #include "vt.h"
 
 #include <string.h>
@@ -1113,7 +1115,8 @@ void Play_Update(PlayState* play) {
             }
 
             PLAY_LOG(3551);
-            isPaused = (play->pauseCtx.state != 0) || (play->pauseCtx.debugState != 0) || TouchActions_ItemPageOpen();
+            isPaused = (play->pauseCtx.state != 0) || (play->pauseCtx.debugState != 0) || TouchActions_ItemPageOpen() ||
+                       TouchActions_MinimapBigOpen();
 
             PLAY_LOG(3555);
             AnimationContext_Reset(&play->animationCtx);
@@ -1238,7 +1241,7 @@ void Play_Update(PlayState* play) {
             PLAY_LOG(3737);
 
             PLAY_LOG(3742);
-            if (!TouchActions_ItemPageOpen()) {
+            if (!TouchActions_ItemPageOpen() && !TouchActions_MinimapBigOpen()) {
                 Interface_Update(play);
             }
 

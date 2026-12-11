@@ -696,6 +696,46 @@ extern "C" void TouchActions_MinimapShown(void) {
     sMapShownTime.store(SDL_GetTicks());
 }
 
+// THAI: big minimap. Tapping the round minimap shows the whole map large in the middle of the screen and pauses the
+// game (z_play.c) until the screen is tapped again. The map is drawn by z_map_exp.c (Minimap_DrawBig).
+static std::atomic<bool> sMapBigOpen{ false };
+static std::atomic<uint32_t> sMapBigDrawTime{ 0 };
+static constexpr uint32_t MAP_BIG_DRAW_MAX_MS = 500; // closes by itself if the game stops drawing it
+
+extern "C" void TouchActions_MinimapBigClose(void) {
+    sMapBigOpen.store(false);
+}
+
+// Called by Minimap_DrawBig every frame it draws the big map.
+extern "C" void TouchActions_MinimapBigDrawn(void) {
+    sMapBigDrawTime.store(SDL_GetTicks());
+}
+
+extern "C" void TouchActions_MinimapBigOpenNow(void) {
+    float ignoredX, ignoredY;
+    while (TouchMenu_ConsumeTap(&ignoredX, &ignoredY)) {
+        // drop taps left over from before the map opened
+    }
+    sMapBigDrawTime.store(SDL_GetTicks());
+    sMapBigOpen.store(true);
+}
+
+extern "C" int TouchActions_MinimapBigOpen(void) {
+    if (!sMapBigOpen.load()) {
+        return 0;
+    }
+    PlayState* play = gPlayState;
+    // closes by itself if something else takes over the screen (pause menu, a cutscene, a text box, a scene change)
+    if (play == nullptr || play->pauseCtx.state != 0 || play->pauseCtx.debugState != 0 ||
+        play->msgCtx.msgMode != MSGMODE_NONE || play->gameOverCtx.state != GAMEOVER_INACTIVE ||
+        play->transitionTrigger != TRANS_TRIGGER_OFF || Play_InCsMode(play) ||
+        uint32_t(SDL_GetTicks() - sMapBigDrawTime.load()) > MAP_BIG_DRAW_MAX_MS) {
+        sMapBigOpen.store(false);
+        return 0;
+    }
+    return 1;
+}
+
 // True once per tap on the minimap (a stale tap is dropped).
 extern "C" int TouchActions_ConsumeMinimapTap(void) {
     if (!sMapTapPending.exchange(false)) {
@@ -1314,7 +1354,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsT
 
 // {1 or 0 (minimap can be tapped now), left, top, width, height} as fractions of the screen.
 extern "C" JNIEXPORT jfloatArray JNICALL Java_com_dishii_soh_MainActivity_nativeGetMinimapRect(JNIEnv* env, jobject) {
-    const bool active = ContextReady() && sMapHaveRect.load() &&
+    const bool active = ContextReady() && sMapHaveRect.load() && !sMapBigOpen.load() &&
                         uint32_t(SDL_GetTicks() - sMapShownTime.load()) <= MAP_SHOWN_MAX_MS &&
                         gPlayState != nullptr && gPlayState->pauseCtx.state == 0;
     jfloat values[5] = { active ? 1.0f : 0.0f, sMapFracX.load(), sMapFracY.load(), sMapFracW.load(),

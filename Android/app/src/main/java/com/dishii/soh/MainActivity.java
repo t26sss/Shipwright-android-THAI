@@ -1948,7 +1948,8 @@ public class MainActivity extends SDLActivity{
         if (overlayView == null) return;
         float op = preferences.getInt(PREF_TOUCH_BUTTON_OPACITY, 100) / 100f;
         for (MoveGroup g : moveGroups) {
-            if (!g.hideable) continue;
+            // The Use Item button is shown by its own setting (not in the show / hide list) but follows the slider too.
+            if (!g.hideable && !"useitem".equals(g.name)) continue;
             for (View v : g.moved) {
                 if (v == null) continue;
                 if (!touchViewOrigAlpha.containsKey(v)) {
@@ -1956,6 +1957,8 @@ public class MainActivity extends SDLActivity{
                     touchViewOrigAlpha.put(v, known != null ? known : v.getAlpha());
                 }
                 viewBaseAlpha.put(v, touchViewOrigAlpha.get(v) * op);
+                // applyButtonVisibility() below only sets the alpha of the buttons in the show / hide list
+                if (!g.hideable) v.setAlpha(viewBaseAlpha.get(v));
             }
         }
         applyButtonVisibility();
