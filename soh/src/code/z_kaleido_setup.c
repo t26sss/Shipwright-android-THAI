@@ -47,8 +47,9 @@ void KaleidoSetup_Update(PlayState* play) {
         // from pageIndex by the usual start-button set up below, so pageIndex is chosen to end on the map.
         int openMapFromTap = TouchActions_ConsumeMinimapTap();
 
-        // THAI: the round minimap opens the big minimap in the middle of the screen instead of the pause menu
-        if (openMapFromTap && Minimap_IsCircular()) {
+        // THAI: tapping the minimap (round or square) opens the big minimap in the middle of the screen instead of
+        // the pause menu. The game stays paused while it is open (z_play.c).
+        if (openMapFromTap) {
             openMapFromTap = 0;
             TouchActions_MinimapBigOpenNow();
             Audio_PlaySfxGeneral(NA_SE_SY_CAMERA_ZOOM_UP, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,

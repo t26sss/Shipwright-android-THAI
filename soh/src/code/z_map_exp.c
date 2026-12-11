@@ -1624,6 +1624,46 @@ static void Minimap_UpdateTouchRect(s16 baseX, s16 baseY, s16 w, s16 h, s16 xMar
     TouchActions_SetMinimapRect(x, y, w, h);
 }
 
+// THAI: 1 = dungeon map, 0 = overworld map, -1 = this scene has no minimap (same scene lists as the minimaps).
+static s32 Minimap_BigMapKind(PlayState* play) {
+    switch (play->sceneNum) {
+        case SCENE_DEKU_TREE:
+        case SCENE_DODONGOS_CAVERN:
+        case SCENE_JABU_JABU:
+        case SCENE_FOREST_TEMPLE:
+        case SCENE_FIRE_TEMPLE:
+        case SCENE_WATER_TEMPLE:
+        case SCENE_SPIRIT_TEMPLE:
+        case SCENE_SHADOW_TEMPLE:
+        case SCENE_BOTTOM_OF_THE_WELL:
+        case SCENE_ICE_CAVERN:
+            return 1;
+        case SCENE_HYRULE_FIELD:
+        case SCENE_KAKARIKO_VILLAGE:
+        case SCENE_GRAVEYARD:
+        case SCENE_ZORAS_RIVER:
+        case SCENE_KOKIRI_FOREST:
+        case SCENE_SACRED_FOREST_MEADOW:
+        case SCENE_LAKE_HYLIA:
+        case SCENE_ZORAS_DOMAIN:
+        case SCENE_ZORAS_FOUNTAIN:
+        case SCENE_GERUDO_VALLEY:
+        case SCENE_LOST_WOODS:
+        case SCENE_DESERT_COLOSSUS:
+        case SCENE_GERUDOS_FORTRESS:
+        case SCENE_HAUNTED_WASTELAND:
+        case SCENE_HYRULE_CASTLE:
+        case SCENE_DEATH_MOUNTAIN_TRAIL:
+        case SCENE_DEATH_MOUNTAIN_CRATER:
+        case SCENE_GORON_CITY:
+        case SCENE_LON_LON_RANCH:
+        case SCENE_OUTSIDE_GANONS_CASTLE:
+            return 0;
+        default:
+            return -1;
+    }
+}
+
 static void Minimap_DrawRect(PlayState* play) {
     s32 pad[2];
     InterfaceContext* interfaceCtx = &play->interfaceCtx;
@@ -1631,6 +1671,20 @@ static void Minimap_DrawRect(PlayState* play) {
     Color_RGB8 minimapColor = { 0, 255, 255 };
     if (CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.Changed"), 0)) {
         minimapColor = CVarGetColor24(CVAR_COSMETIC("HUD.Minimap.Value"), minimapColor);
+    }
+
+    // THAI: the big minimap (tap the square minimap) is drawn in the middle of the screen instead of the small one
+    // while it is open, the same as with the round minimap.
+    if (play->pauseCtx.state >= 4) {
+        TouchActions_MinimapBigClose();
+    } else if (TouchActions_MinimapBigOpen()) {
+        s32 kind = Minimap_BigMapKind(play);
+
+        if (kind >= 0) {
+            Minimap_DrawBig(play, kind == 1, minimapColor);
+            return;
+        }
+        TouchActions_MinimapBigClose();
     }
 
     OPEN_DISPS(play->state.gfxCtx);
