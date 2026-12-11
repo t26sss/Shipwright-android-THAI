@@ -175,6 +175,11 @@ extern "C" void DisableFixedCamera_CheckCameraState(PlayState* play) {
     if (play->sceneNum == SCENE_LINKS_HOUSE && gSaveContext.cutsceneIndex == 0xFFF1) {
         return;
     }
+    // [Android fix] Never swap the camera while any cutscene is still running (the intro has several parts, and
+    // the 0xFFF1 check above only covers the first one). The swap happens on the first frame after it ends.
+    if (play->csCtx.state != CS_STATE_IDLE || gSaveContext.cutsceneIndex >= 0xFFF0) {
+        return;
+    }
     // Only compute player state if we're in a relevant scene
     const bool isInFixedCameraScene = fixedCameraSceneList.contains(static_cast<SceneID>(play->sceneNum));
     if (!isInFixedCameraScene) {

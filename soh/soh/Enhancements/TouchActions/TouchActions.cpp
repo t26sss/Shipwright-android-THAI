@@ -1341,11 +1341,24 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsD
 
 // True while the "Ocarina D-pad mode" setting is on AND the ocarina is ready to be played.
 // The Java UI then swaps the analog stick for the D-pad (D-pad = ocarina notes, see code_800EC960.c).
+// [Android fix] Java polls this every 50 ms from the UI thread. Reading the CVar table there raced with the game
+// thread (and with start-up/shut-down, when the table is being built or torn down) and crashed inside
+// ConsoleVariable::GetInteger. The game thread now works the answer out once per frame and Java only reads the copy.
+static std::atomic<bool> sOcarinaDpadMode{ false };
+
+static void UpdateOcarinaDpadMode() {
+    sOcarinaDpadMode.store(CVarGetInteger(CVAR_SETTING("TouchControls.OcarinaDpad"), 0) &&
+                           AudioOcarina_IsInputEnabled());
+}
+
+static void RegisterOcarinaDpadMode() {
+    COND_HOOK(OnGameFrameUpdate, true, UpdateOcarinaDpadMode);
+}
+
+static RegisterShipInitFunc ocarinaDpadInitFunc(RegisterOcarinaDpadMode, {});
+
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsOcarinaDpadMode(JNIEnv*, jobject) {
-    return (ContextReady() && CVarGetInteger(CVAR_SETTING("TouchControls.OcarinaDpad"), 0) &&
-            AudioOcarina_IsInputEnabled())
-               ? JNI_TRUE
-               : JNI_FALSE;
+    return sOcarinaDpadMode.load() ? JNI_TRUE : JNI_FALSE;
 }
 
 // Option "item tap targets follow the HUD" (on by default).

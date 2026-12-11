@@ -7670,8 +7670,20 @@ Vec3s Camera_Update(Camera* camera) {
                      sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx, camera->unk_14C);
     }
 
+    // [Android fix] The main camera must always follow the player. A cutscene can leave it without one (for
+    // example the intro in Link's House), and the Normal/Parallel/Keep/Subject/Jump/Battle functions read the
+    // player without checking, which crashed in Player_GetHeight. Give the main camera its player back, and never
+    // run a player-following function on a camera that has no player.
+    if (camera->player == NULL && camera == &camera->play->mainCamera) {
+        camera->player = GET_PLAYER(camera->play);
+    }
+
     if (sOOBTimer < 200) {
-        sCameraFunctions[sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx](camera);
+        s16 funcIdx = sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx;
+        bool needsPlayer = (funcIdx >= CAM_FUNC_NORM0) && (funcIdx <= CAM_FUNC_BATT4);
+        if (camera->player != NULL || !needsPlayer) {
+            sCameraFunctions[funcIdx](camera);
+        }
     } else if (camera->player != NULL) {
         OLib_Vec3fDiffToVecSphGeo(&eyeAtAngle, &camera->at, &camera->eye);
         Camera_CalcAtDefault(camera, &eyeAtAngle, 0.0f, 0);
