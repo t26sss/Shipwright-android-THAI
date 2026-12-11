@@ -391,6 +391,11 @@ static int sAppliedSlot = -1;
 static std::atomic<int> sTakeOutFrames{ 0 };
 static constexpr int TAKE_OUT_WINDOW_FRAMES = 40;
 
+// THAI: updates spent putting the previous item away before a selected bomb can be shown in the empty hand.
+static int sPutAwayFrames = 0;
+static constexpr int PUT_AWAY_RETRY_FRAMES = 6;
+static constexpr int PUT_AWAY_MAX_FRAMES = 60;
+
 // Runs from the player's item handling every update. Selecting an icon takes the item out (like the first
 // press of its C button); selecting nothing puts it away again. Using it is still A (see the remap above).
 extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* play) {
@@ -411,6 +416,7 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
             player->heldItemButton = 0;
         }
         sTakeOutFrames.store(0);
+        sPutAwayFrames = 0;
         sAppliedSlot = -1;
         return;
     }
@@ -420,6 +426,29 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
     }
     const s32 buttonIndex = SlotToButtonIndex(wanted);
     const s32 item = Player_GetItemOnButton(play, buttonIndex);
+
+    // THAI: a bomb / bombchu is "held" by drawing its model in Link's empty hand (TouchActions_SelectedExplosiveGid),
+    // so whatever he still holds from the previous selection (ocarina, sword, bow...) is put away first. A then
+    // lights it (Link lifts the real bomb) and A again throws / sets it down, the same as its C button.
+    if (item == ITEM_BOMB || item == ITEM_BOMBCHU) {
+        if (!(player->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR) && player->heldItemAction > PLAYER_IA_NONE) {
+            // Link may be busy (a swap animation): ask again every few updates until his hands are free
+            if (sPutAwayFrames < PUT_AWAY_MAX_FRAMES) {
+                if (sPutAwayFrames % PUT_AWAY_RETRY_FRAMES == 0) {
+                    Player_UseItem(play, player, ITEM_NONE);
+                }
+                sPutAwayFrames++;
+                return; // sAppliedSlot stays as it was, so this runs again next update
+            }
+        }
+        player->heldItemButton = (s8)buttonIndex;
+        sPutAwayFrames = 0;
+        sTakeOutFrames.store(0);
+        sAppliedSlot = wanted;
+        return;
+    }
+    sPutAwayFrames = 0;
+
     if (item < ITEM_NONE_FE && IsTakeOutItem(item)) {
         player->heldItemButton = (s8)buttonIndex;
         if (!Player_ItemIsInUse(player, item)) {
