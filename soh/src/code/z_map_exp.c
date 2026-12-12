@@ -1307,6 +1307,34 @@ static void Minimap_DrawBig(PlayState* play, s32 isDungeon, Color_RGB8 minimapCo
     sMMPlayerOy = 0.0f;
 }
 
+// THAI: scenes that have no map (boss rooms, towns, shops, houses...) still get the magic / life arcs, so the
+// health is always visible. Only the rings are drawn: no map, no icons, and it is not tappable (there is no map
+// to open).
+static void Minimap_DrawRingOnly(PlayState* play) {
+    InterfaceContext* interfaceCtx = &play->interfaceCtx;
+
+    sMMBig = false;
+    sMMPlayerOx = 0.0f;
+    sMMPlayerOy = 0.0f;
+    sMMScale = CLAMP(CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapSize"), 100), 50, 200) / 100.0f;
+    sMM.alpha = CLAMP(interfaceCtx->minimapAlpha, 0, 255);
+    sMM.mirror = CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0) != 0;
+    Minimap_CalcCenter(&sMM.cx, &sMM.cy);
+
+    if (sMM.alpha == 0) {
+        return;
+    }
+
+    OPEN_DISPS(play->state.gfxCtx);
+
+    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+    Minimap_SetFlatMode(play);
+    Minimap_SetMatrix(play);
+    Minimap_DrawRings(play);
+
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
 static void Minimap_DrawCircleMode(PlayState* play) {
     Color_RGB8 minimapColor = { 0, 255, 255 };
     s32 isDungeon = false;
@@ -1362,7 +1390,11 @@ static void Minimap_DrawCircleMode(PlayState* play) {
             isOverworld = true;
             break;
         default:
+            // THAI: no map in this scene (boss room, town, house...): only the life / magic arcs are drawn
             TouchActions_MinimapBigClose();
+            if (!R_MINIMAP_DISABLED && CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0) != HIDDEN) {
+                Minimap_DrawRingOnly(play);
+            }
             return;
     }
 
