@@ -1239,30 +1239,34 @@ static void Minimap_DrawBig(PlayState* play, s32 isDungeon, Color_RGB8 minimapCo
     Minimap_SetFlatMode(play);
     Minimap_SetMatrix(play);
 
-    // dim the paused game behind the map
-    left = OTRGetDimensionFromLeftEdge(0.0f) - sMM.cx;
-    right = OTRGetDimensionFromRightEdge(SCREEN_WIDTH) - sMM.cx;
-    x[0] = left;  y[0] = -sMM.cy;
-    x[1] = right; y[1] = -sMM.cy;
-    x[2] = right; y[2] = SCREEN_HEIGHT - sMM.cy;
-    x[3] = left;  y[3] = SCREEN_HEIGHT - sMM.cy;
-    Minimap_SetColor(play, 0, 0, 0, 110);
-    Minimap_EmitFan(play, x, y, NULL, NULL, 4);
-
-    // dark panel with a thin frame in the minimap colour
-    for (i = 0; i < 2; i++) {
-        f32 pad = (i == 0) ? 7.0f : 6.0f;
-
-        x[0] = -halfW - pad; y[0] = -halfH - pad;
-        x[1] = halfW + pad;  y[1] = -halfH - pad;
-        x[2] = halfW + pad;  y[2] = halfH + pad;
-        x[3] = -halfW - pad; y[3] = halfH + pad;
-        if (i == 0) {
-            Minimap_SetColor(play, minimapColor.r, minimapColor.g, minimapColor.b, 200);
-        } else {
-            Minimap_SetColor(play, 0, 0, 0, 190);
-        }
+    // THAI: by default the big map has a see-through background (no dimming, no panel, no frame), so the game stays
+    // visible behind it. CVar enhancements.TouchMinimapBigTransparent = 0 brings the old dark panel back.
+    if (CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapBigTransparent"), 1) == 0) {
+        // dim the paused game behind the map
+        left = OTRGetDimensionFromLeftEdge(0.0f) - sMM.cx;
+        right = OTRGetDimensionFromRightEdge(SCREEN_WIDTH) - sMM.cx;
+        x[0] = left;  y[0] = -sMM.cy;
+        x[1] = right; y[1] = -sMM.cy;
+        x[2] = right; y[2] = SCREEN_HEIGHT - sMM.cy;
+        x[3] = left;  y[3] = SCREEN_HEIGHT - sMM.cy;
+        Minimap_SetColor(play, 0, 0, 0, 110);
         Minimap_EmitFan(play, x, y, NULL, NULL, 4);
+
+        // dark panel with a thin frame in the minimap colour
+        for (i = 0; i < 2; i++) {
+            f32 pad = (i == 0) ? 7.0f : 6.0f;
+
+            x[0] = -halfW - pad; y[0] = -halfH - pad;
+            x[1] = halfW + pad;  y[1] = -halfH - pad;
+            x[2] = halfW + pad;  y[2] = halfH + pad;
+            x[3] = -halfW - pad; y[3] = halfH + pad;
+            if (i == 0) {
+                Minimap_SetColor(play, minimapColor.r, minimapColor.g, minimapColor.b, 200);
+            } else {
+                Minimap_SetColor(play, 0, 0, 0, 190);
+            }
+            Minimap_EmitFan(play, x, y, NULL, NULL, 4);
+        }
     }
 
     // the map texture, whole
