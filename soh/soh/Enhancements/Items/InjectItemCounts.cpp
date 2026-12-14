@@ -11,6 +11,9 @@ extern "C" {
 #include "variables.h"
 }
 
+// THAI: defined in MessageViewer.cpp
+bool Thai_LoadCustomMessage(const std::string& tpl, TextBoxType type, TextBoxPosition pos);
+
 void BuildSkulltulaMessage(uint16_t* textId, bool* loadFromMessageTable) {
     CustomMessage msg =
         CustomMessage("You got a %rGold Skulltula Token%w!&You've collected %r[[d]]%w |token|tokens|&in total!",
@@ -35,6 +38,20 @@ void BuildSkulltulaMessage(uint16_t* textId, bool* loadFromMessageTable) {
     if (IS_RANDO && RAND_GET_OPTION(RSK_SHUFFLE_TOKENS)) {
         gsCount += 1;
     }
+    // THAI: Thai text when the language is Thai (other languages are unchanged)
+    {
+        std::string thai = "{item:" + std::to_string(static_cast<int>(ITEM_SKULL_TOKEN)) +
+                           "}ได้รับ{r}เหรียญสกัลทูลาทอง{w}!\nสะสมได้ทั้งหมด {r}" +
+                           std::to_string(static_cast<int>(static_cast<uint8_t>(gsCount))) + "{w} เหรียญ";
+        if (CVarGetInteger(CVAR_ENHANCEMENT("SkulltulaFreeze"), 0) != 0 &&
+            !(IS_RANDO && RAND_GET_OPTION(RSK_SHUFFLE_TOKENS))) {
+            thai += "{fade:60}";
+        }
+        if (Thai_LoadCustomMessage(thai, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_BOTTOM)) {
+            *loadFromMessageTable = false;
+            return;
+        }
+    }
     msg.InsertNumber(static_cast<uint8_t>(gsCount));
     msg.AutoFormat(ITEM_SKULL_TOKEN);
     msg.LoadIntoFont();
@@ -47,6 +64,16 @@ void BuildHeartContainerMessage(uint16_t* textId, bool* loadFromMessageTable) {
         "Ein %rHerzcontainer%w!&Du hast nun insgesamt %r[[heartContainerCount]]%w&Herzcontainer gesammelt!",
         "Vous obtenez un %rCoeur&d'Energie%w! Vous en avez&collecté %r[[heartContainerCount]]%w en tout!");
     msg.Replace("[[heartContainerCount]]", std::to_string(gSaveContext.ship.stats.heartContainers + 1));
+    // THAI: Thai text when the language is Thai (other languages are unchanged)
+    {
+        std::string thai = "{item:" + std::to_string(static_cast<int>(ITEM_HEART_CONTAINER)) +
+                           "}ได้รับ{r}หัวใจเสริม{w}!\nสะสมได้ทั้งหมด {r}" +
+                           std::to_string(gSaveContext.ship.stats.heartContainers + 1) + "{w} ดวง";
+        if (Thai_LoadCustomMessage(thai, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_BOTTOM)) {
+            *loadFromMessageTable = false;
+            return;
+        }
+    }
     msg.AutoFormat(ITEM_HEART_CONTAINER);
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
@@ -59,6 +86,16 @@ void BuildHeartPieceMessage(uint16_t* textId, bool* loadFromMessageTable) {
                       "Vous obtenez un %rQuart de&Coeur%w! Vous en avez collecté&%r[[heartPieceCount]]%w en tout!",
                       TEXTBOX_TYPE_BLUE);
     msg.Replace("[[heartPieceCount]]", std::to_string(gSaveContext.ship.stats.heartPieces + 1));
+    // THAI: Thai text when the language is Thai (other languages are unchanged)
+    {
+        std::string thai = "{item:" + std::to_string(static_cast<int>(ITEM_HEART_PIECE)) +
+                           "}ได้รับ{r}ชิ้นส่วนหัวใจ{w}!\nสะสมได้ทั้งหมด {r}" +
+                           std::to_string(gSaveContext.ship.stats.heartPieces + 1) + "{w} ชิ้น";
+        if (Thai_LoadCustomMessage(thai, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_BOTTOM)) {
+            *loadFromMessageTable = false;
+            return;
+        }
+    }
     msg.AutoFormat(ITEM_HEART_PIECE);
     msg.LoadIntoFont();
     *loadFromMessageTable = false;

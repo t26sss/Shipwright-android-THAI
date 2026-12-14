@@ -1,0 +1,72 @@
+diff -ru a/soh/soh/Enhancements/Graphics/DisableFixedCamera.cpp b/soh/soh/Enhancements/Graphics/DisableFixedCamera.cpp
+--- a/soh/soh/Enhancements/Graphics/DisableFixedCamera.cpp	2026-12-11 06:43:38.236872312 +0000
++++ b/soh/soh/Enhancements/Graphics/DisableFixedCamera.cpp	2026-12-11 06:43:38.244254250 +0000
+@@ -175,6 +175,11 @@
+     if (play->sceneNum == SCENE_LINKS_HOUSE && gSaveContext.cutsceneIndex == 0xFFF1) {
+         return;
+     }
++    // [Android fix] Never swap the camera while any cutscene is still running (the intro has several parts, and
++    // the 0xFFF1 check above only covers the first one). The swap happens on the first frame after it ends.
++    if (play->csCtx.state != CS_STATE_IDLE || gSaveContext.cutsceneIndex >= 0xFFF0) {
++        return;
++    }
+     // Only compute player state if we're in a relevant scene
+     const bool isInFixedCameraScene = fixedCameraSceneList.contains(static_cast<SceneID>(play->sceneNum));
+     if (!isInFixedCameraScene) {
+diff -ru a/soh/soh/Enhancements/TouchActions/TouchActions.cpp b/soh/soh/Enhancements/TouchActions/TouchActions.cpp
+--- a/soh/soh/Enhancements/TouchActions/TouchActions.cpp	2026-12-11 06:43:38.236901564 +0000
++++ b/soh/soh/Enhancements/TouchActions/TouchActions.cpp	2026-12-11 06:43:38.247848017 +0000
+@@ -1341,11 +1341,24 @@
+ 
+ // True while the "Ocarina D-pad mode" setting is on AND the ocarina is ready to be played.
+ // The Java UI then swaps the analog stick for the D-pad (D-pad = ocarina notes, see code_800EC960.c).
++// [Android fix] Java polls this every 50 ms from the UI thread. Reading the CVar table there raced with the game
++// thread (and with start-up/shut-down, when the table is being built or torn down) and crashed inside
++// ConsoleVariable::GetInteger. The game thread now works the answer out once per frame and Java only reads the copy.
++static std::atomic<bool> sOcarinaDpadMode{ false };
++
++static void UpdateOcarinaDpadMode() {
++    sOcarinaDpadMode.store(CVarGetInteger(CVAR_SETTING("TouchControls.OcarinaDpad"), 0) &&
++                           AudioOcarina_IsInputEnabled());
++}
++
++static void RegisterOcarinaDpadMode() {
++    COND_HOOK(OnGameFrameUpdate, true, UpdateOcarinaDpadMode);
++}
++
++static RegisterShipInitFunc ocarinaDpadInitFunc(RegisterOcarinaDpadMode, {});
++
+ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsOcarinaDpadMode(JNIEnv*, jobject) {
+-    return (ContextReady() && CVarGetInteger(CVAR_SETTING("TouchControls.OcarinaDpad"), 0) &&
+-            AudioOcarina_IsInputEnabled())
+-               ? JNI_TRUE
+-               : JNI_FALSE;
++    return sOcarinaDpadMode.load() ? JNI_TRUE : JNI_FALSE;
+ }
+ 
+ // Option "item tap targets follow the HUD" (on by default).
+diff -ru a/soh/src/code/z_camera.c b/soh/src/code/z_camera.c
+--- a/soh/src/code/z_camera.c	2026-12-11 06:43:38.236702759 +0000
++++ b/soh/src/code/z_camera.c	2026-12-11 06:43:38.241065676 +0000
+@@ -7670,8 +7670,20 @@
+                      sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx, camera->unk_14C);
+     }
+ 
++    // [Android fix] The main camera must always follow the player. A cutscene can leave it without one (for
++    // example the intro in Link's House), and the Normal/Parallel/Keep/Subject/Jump/Battle functions read the
++    // player without checking, which crashed in Player_GetHeight. Give the main camera its player back, and never
++    // run a player-following function on a camera that has no player.
++    if (camera->player == NULL && camera == &camera->play->mainCamera) {
++        camera->player = GET_PLAYER(camera->play);
++    }
++
+     if (sOOBTimer < 200) {
+-        sCameraFunctions[sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx](camera);
++        s16 funcIdx = sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx;
++        bool needsPlayer = (funcIdx >= CAM_FUNC_NORM0) && (funcIdx <= CAM_FUNC_BATT4);
++        if (camera->player != NULL || !needsPlayer) {
++            sCameraFunctions[funcIdx](camera);
++        }
+     } else if (camera->player != NULL) {
+         OLib_Vec3fDiffToVecSphGeo(&eyeAtAngle, &camera->at, &camera->eye);
+         Camera_CalcAtDefault(camera, &eyeAtAngle, 0.0f, 0);

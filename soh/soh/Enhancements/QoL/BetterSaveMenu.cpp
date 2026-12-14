@@ -26,6 +26,12 @@ static CustomMessage continueDungeonMsg =
     CustomMessage("\x08 Continue?&" + CustomMessage::THREE_WAY_CHOICE() + "%gContinue&Restart&Return to Spawn%w\x09",
                   TEXTBOX_TYPE_BLUE);
 
+// THAI: Thai versions of the messages above (used when the language is Thai)
+static const std::string thaiSaveMsg = "{q}ต้องการเซฟหรือไม่?\n{c2}{g}ใช่\nไม่{w}{/q}";
+static const std::string thaiContinueOverworldMsg = "{q}เล่นต่อหรือไม่?\n{c2}{g}เล่นต่อ\nรีเซ็ตไปจุดเกิด{w}{/q}";
+static const std::string thaiContinueDungeonMsg = "{q}{c3}{g}เล่นต่อ\nรีเซ็ต\nรีเซ็ตไปจุดเกิด{w}{/q}";
+bool Thai_LoadCustomMessage(const std::string& tpl, TextBoxType type, TextBoxPosition pos);
+
 extern "C" uint8_t Randomizer_GetSettingValue(RandomizerSettingKey randoSettingKey);
 
 bool IsSceneDungeon(int16_t scene) {
@@ -204,6 +210,10 @@ void RegisterBetterSave() {
     COND_VB_SHOULD(VB_DRAW_SAVE_MENU, CVAR_BETTERSAVE_VALUE, { *should = false; });
 
     COND_ID_HOOK(OnOpenText, TEXT_SAVE_MSG, CVAR_BETTERSAVE_VALUE, [](uint16_t* textId, bool* loadFromMessageTable) {
+        if (Thai_LoadCustomMessage(thaiSaveMsg, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_BOTTOM)) {
+            *loadFromMessageTable = false;
+            return;
+        }
         saveMsg.LoadIntoFont();
         *loadFromMessageTable = false;
         return;
@@ -211,6 +221,10 @@ void RegisterBetterSave() {
 
     COND_ID_HOOK(OnOpenText, TEXT_CONTINUE_DUNGEON_MSG, CVAR_BETTERSAVE_VALUE,
                  [](uint16_t* textId, bool* loadFromMessageTable) {
+                     if (Thai_LoadCustomMessage(thaiContinueDungeonMsg, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_BOTTOM)) {
+                         *loadFromMessageTable = false;
+                         return;
+                     }
                      continueDungeonMsg.LoadIntoFont();
                      *loadFromMessageTable = false;
                      return;
@@ -218,6 +232,10 @@ void RegisterBetterSave() {
 
     COND_ID_HOOK(OnOpenText, TEXT_CONTINUE_OVERWORLD_MSG, CVAR_BETTERSAVE_VALUE,
                  [](uint16_t* textId, bool* loadFromMessageTable) {
+                     if (Thai_LoadCustomMessage(thaiContinueOverworldMsg, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_BOTTOM)) {
+                         *loadFromMessageTable = false;
+                         return;
+                     }
                      continueOverworldMsg.LoadIntoFont();
                      *loadFromMessageTable = false;
                      return;

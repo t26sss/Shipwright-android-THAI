@@ -66,6 +66,7 @@ MessageTableEntry* sJpnMessageEntryTablePtr = NULL;
 // THAI: Thai text table (text/tha_message_data_static) and the flag that selects it
 MessageTableEntry* sThaMessageEntryTablePtr = NULL;
 u8 gThaiMode = 0;
+u8 gThaiCustomMessage = 0; // THAI: set when a custom message was already built in Thai (Thai_LoadCustomMessage)
 
 // THAI: converts the language setting (0..3 or LANGUAGE_THA) into gSaveContext.language
 u8 Language_FromSetting(u8 setting) {
@@ -2921,7 +2922,10 @@ void Message_OpenText(PlayState* play, u16 textId) {
 
     if (!loadFromMessageTable) {
         osSyncPrintf("Found custom message");
-        if (gSaveContext.language == LANGUAGE_JPN) {
+        // THAI: a custom message that was already built in Thai keeps the Thai (JPN) text engine
+        u8 thaiCustom = gThaiCustomMessage;
+        gThaiCustomMessage = 0;
+        if (gSaveContext.language == LANGUAGE_JPN && !thaiCustom) {
             sDisplayNextMessageAsEnglish = true;
             if (!sTextIsCredits) {
                 R_TEXT_CHAR_SCALE = 75;

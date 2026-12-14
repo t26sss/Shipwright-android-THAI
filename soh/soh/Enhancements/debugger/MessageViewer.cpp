@@ -1,5 +1,6 @@
 #include <ship/window/Window.h>
 #include <algorithm>
+#include <cstring>
 #include <unordered_map>
 #include <vector>
 #include <string>
@@ -311,6 +312,88 @@ static size_t Thai_Utf8ToMessageBuf(const std::string& text, char* buffer, size_
     size_t bytes = std::min(codes.size() * sizeof(uint16_t), maxSize & ~static_cast<size_t>(1));
     memcpy(buffer, codes.data(), bytes);
     return bytes;
+}
+
+// THAI: builds a message in the Thai (JPN-format, 16-bit codes) encoding from a template. Used by the Thai versions of
+// the better save menu and the item count messages. Text is UTF-8 Thai, "\n" is a new line and {tokens} are control codes:
+//   {w}{r}{g}{b}{l}{p}{y}{k} = text color   {q} {/q} = quick text on/off   {box} = new text box
+//   {c2} {c3} = two / three choices         {item:N} = item icon          {fade:N} = close after N frames
+size_t Thai_TemplateToMessageBuf(const std::string& tpl, char* buffer, size_t maxSize) {
+    static const char colorKeys[] = "wrgblpyk";
+    std::vector<uint16_t> codes;
+    std::string text;
+    auto flushText = [&]() {
+        if (text.empty()) {
+            return;
+        }
+        std::vector<char> tmp(text.size() * 8 + 16);
+        size_t bytes = Thai_Utf8ToMessageBuf(text, tmp.data(), tmp.size());
+        for (size_t i = 0; i + 1 < bytes; i += 2) {
+            uint16_t code;
+            memcpy(&code, &tmp[i], sizeof(code));
+            if (code == 0x8170) { // drop the end-of-message code of the helper
+                break;
+            }
+            codes.push_back(code);
+        }
+        text.clear();
+    };
+
+    size_t pos = 0;
+    while (pos < tpl.size()) {
+        size_t end = (tpl[pos] == '{') ? tpl.find('}', pos) : std::string::npos;
+        if (end == std::string::npos) {
+            text += tpl[pos++];
+            continue;
+        }
+        flushText();
+        std::string tok = tpl.substr(pos + 1, end - pos - 1);
+        pos = end + 1;
+        if (tok.size() == 1 && strchr(colorKeys, tok[0]) != nullptr) {
+            codes.push_back(0x000B);
+            codes.push_back(static_cast<uint16_t>(0x0C00 | (strchr(colorKeys, tok[0]) - colorKeys)));
+        } else if (tok == "q") {
+            codes.push_back(0x8189);
+        } else if (tok == "/q") {
+            codes.push_back(0x818A);
+        } else if (tok == "box") {
+            codes.push_back(0x81A5);
+        } else if (tok == "c2") {
+            codes.push_back(0x81BC);
+        } else if (tok == "c3") {
+            codes.push_back(0x81B8);
+        } else if (tok.compare(0, 5, "item:") == 0) {
+            codes.push_back(0x819A);
+            codes.push_back(static_cast<uint16_t>(atoi(tok.c_str() + 5)));
+        } else if (tok.compare(0, 5, "fade:") == 0) {
+            codes.push_back(0x819E);
+            codes.push_back(static_cast<uint16_t>(atoi(tok.c_str() + 5)));
+        }
+    }
+    flushText();
+    codes.push_back(0x8170); // end of message
+
+    memset(buffer, 0, maxSize);
+    size_t bytes = std::min(codes.size() * sizeof(uint16_t), maxSize & ~static_cast<size_t>(1));
+    memcpy(buffer, codes.data(), bytes);
+    return bytes;
+}
+
+extern "C" uint8_t gThaiCustomMessage;
+
+// THAI: when the language is Thai, loads the Thai version of a custom message into the message font and returns true.
+// Returns false in every other language (the caller then loads the normal English/German/French message).
+bool Thai_LoadCustomMessage(const std::string& tpl, TextBoxType type, TextBoxPosition pos) {
+    if (!gThaiMode || gSaveContext.language != LANGUAGE_JPN || gPlayState == nullptr) {
+        return false;
+    }
+    MessageContext* msgCtx = &gPlayState->msgCtx;
+    Font* font = &msgCtx->font;
+    font->charTexBuf[0] = static_cast<uint8_t>((type << 4) | pos);
+    size_t len = Thai_TemplateToMessageBuf(tpl, font->msgBuf, sizeof(font->msgBuf));
+    msgCtx->msgLength = font->msgLength = static_cast<u32>(len);
+    gThaiCustomMessage = 1; // tells Message_OpenText to keep the Thai text engine for this message
+    return true;
 }
 
 void FindMessage(PlayState* play, const uint16_t textId, const uint8_t language) {
