@@ -74,6 +74,37 @@ static const std::map<int32_t, const char*> touchFaceButtonLayoutMap = {
     { 2, T("GC Layout") },
 };
 
+static const std::map<int32_t, const char*> touchGalleryAimButtonMap = {
+    { 0, T("B Button") },
+    { 1, T("A Button") },
+};
+
+extern "C" {
+int Player_TouchHeldLastIndex(void);
+void Player_TouchHeldAdjLoad(int idx);
+void Player_TouchHeldAdjStore(int idx);
+void Player_TouchHeldAdjReset(int idx);
+}
+
+// THAI (temporary tuning tool): items drawn in Link's hand, same order as sTouchHeldGids in z_player_lib.c
+static const std::map<int32_t, const char*> touchHeldItemMap = {
+    { 0, T("Deku Nut") },          { 1, T("Magic Bean") },        { 2, T("Lens of Truth") },
+    { 3, T("Din's Fire") },        { 4, T("Farore's Wind") },     { 5, T("Nayru's Love") },
+    { 6, T("Zelda's Letter") },    { 7, T("Egg") },               { 8, T("Cucco") },
+    { 9, T("Cojiro") },            { 10, T("Odd Mushroom") },     { 11, T("Odd Potion") },
+    { 12, T("Poacher's Saw") },    { 13, T("Broken Goron's Sword") }, { 14, T("Prescription") },
+    { 15, T("Frog") },             { 16, T("Eyedrops") },         { 17, T("Claim Check") },
+    { 18, T("Bomb") },             { 19, T("Bombchu") },          { 20, T("Keaton Mask") },
+    { 21, T("Skull Mask") },       { 22, T("Spooky Mask") },      { 23, T("Bunny Hood") },
+    { 24, T("Goron Mask") },       { 25, T("Zora Mask") },        { 26, T("Gerudo Mask") },
+    { 27, T("Mask of Truth") },
+};
+
+static void HeldAdjSave() {
+    Player_TouchHeldAdjStore(CVarGetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), 0));
+    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+}
+
 static void SetAndroidTouchControlsDisabled(bool disabled) {
     JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
     jobject activity = (jobject)SDL_AndroidGetActivity();
@@ -695,6 +726,67 @@ void SohMenu::AddMenuSettings() {
         })
         .Options(CheckboxOptions().DefaultValue(true).Tooltip(
             T("When disabled, the left touch stick stays fixed in the lower-left corner.")));
+    AddWidget(path, T("Shooting Gallery Aim Button"), WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchGalleryAimButton"))
+        .RaceDisable(false)
+        .Options(ComboboxOptions()
+                     .ComboMap(touchGalleryAimButtonMap)
+                     .DefaultIndex(0)
+                     .Tooltip(T("The touch button that aims in the Shooting Gallery. Hold it and drag the same finger "
+                                "to turn the aim, let go to fire.")));
+    AddWidget(path, T("Held Item Position (temporary)"), WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, T("Held Item"), WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) {
+            Player_TouchHeldAdjLoad(CVarGetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), 0));
+        })
+        .Options(ComboboxOptions()
+                     .ComboMap(touchHeldItemMap)
+                     .DefaultIndex(0)
+                     .Tooltip(T("Pick the item whose position in Link's hand you want to change. The values below "
+                                "belong to this item only.")));
+    AddWidget(path, T("Select Item In Hand"), WIDGET_BUTTON)
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) {
+            const int idx = Player_TouchHeldLastIndex();
+            if (idx >= 0) {
+                CVarSetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), idx);
+                Player_TouchHeldAdjLoad(idx);
+            }
+        })
+        .Options(ButtonOptions().Tooltip(T("Picks the item that was last shown in Link's hand.")));
+    AddWidget(path, T("Axis 1 (X): %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditX"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Moves the held item along the hand's first axis. 0 = original place.")));
+    AddWidget(path, T("Axis 2 (Y): %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditY"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Moves the held item along the hand's second axis. 0 = original place.")));
+    AddWidget(path, T("Axis 3 (Z): %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditZ"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Moves the held item along the hand's third axis. 0 = original place.")));
+    AddWidget(path, T("Held Item Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditS"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(20).Max(300).DefaultValue(100).ShowButtons(true).Format("").Tooltip(
+            T("Makes the held item bigger or smaller. 100 = original size.")));
+    AddWidget(path, T("Reset This Item"), WIDGET_BUTTON)
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) {
+            Player_TouchHeldAdjReset(CVarGetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), 0));
+            Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+        })
+        .Options(ButtonOptions().Tooltip(T("Puts this item back to its original place and size.")));
     AddWidget(path, T("Edit Touch Button Positions"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) {
@@ -753,6 +845,11 @@ void SohMenu::AddMenuSettings() {
             T("Needs 'Tap Item Icons, A Uses Item'. Shows a Use Item button that uses the selected item, and A "
               "always keeps its normal job (open, talk, roll...). Off: A uses the selected item, except when A "
               "shows an action such as Open, Check or Speak.")));
+    AddWidget(path, T("Use Item Button: Toggle"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchUseItemToggle"))
+        .Options(CheckboxOptions().Tooltip(
+            T("Needs 'Separate Use Item Button'. Tap the Use button once and A only uses the selected item. Tap it "
+              "again and A goes back to its normal job (open, talk, roll...) without using the item.")));
     AddWidget(path, T("Single Item Slot (Swipe)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchSingleItemSlot"))
         .Options(CheckboxOptions().Tooltip(

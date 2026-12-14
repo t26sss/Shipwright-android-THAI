@@ -45,6 +45,9 @@ extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
 extern void TouchActions_ProcessItemSelection(Player* player, PlayState* play);
 // Item chosen by tapping its icon, taken out WITHOUT being used (ocarina, bottles with contents). See TouchActions.cpp
 static s32 sTouchHoldItemId = -1;
+// THAI: a selected bomb / bombchu is "held" as a Deku Nut pose (so Link reaches behind his back and pulls it out, and puts
+// it back the same way) while the bomb model is drawn in his hand. A lights the real bomb (see Player_UseItem).
+static s32 sTouchFakeBomb = false;
 // Item with no held model in vanilla (nut, lens, spells, masks, trade items) taken out by tapping its icon:
 // z_player_lib.c draws this get-item model (GID_*) in the hand, or nothing when it returns -1
 s32 Player_TouchHeldModelGid(Player* this);
@@ -2963,7 +2966,9 @@ s32 func_80834D2C(Player* this, PlayState* play) {
 }
 
 int func_80834E44(PlayState* play) {
-    return (play->shootingGalleryStatus > 0) && CHECK_BTN_ALL(sControlInput->press.button, BTN_B);
+    // THAI: shooting gallery aim button. 0 = B (vanilla), 1 = A. Hold it to aim, release to fire.
+    u16 galleryAimButton = (CVarGetInteger(CVAR_ENHANCEMENT("TouchGalleryAimButton"), 0) == 1) ? BTN_A : BTN_B;
+    return (play->shootingGalleryStatus > 0) && CHECK_BTN_ALL(sControlInput->press.button, galleryAimButton);
 }
 
 int func_80834E7C(PlayState* play) {
@@ -3464,6 +3469,28 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
 
     itemAction = Player_ItemToItemAction(item);
 
+#ifdef __ANDROID__
+    // THAI: lighting the bomb that is shown in Link's hand (held as a Deku Nut pose): no second item swap
+    if (sTouchFakeBomb && (this->heldItemAction == PLAYER_IA_DEKU_NUT) && (this->heldItemAction == this->itemAction) &&
+        !(this->stateFlags1 & PLAYER_STATE1_IN_WATER)) {
+        temp = Player_ActionToExplosive(this, itemAction);
+        if (temp >= 0) {
+            if ((play->bombchuBowlingStatus == 0) &&
+                ((AMMO(sExplosiveInfos[temp].itemId) == 0) ||
+                 (play->actorCtx.actorLists[ACTORCAT_EXPLOSIVE].length >= 3 &&
+                  !CVarGetInteger(CVAR_ENHANCEMENT("RemoveExplosiveLimit"), 0)))) {
+                Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
+            } else {
+                sTouchFakeBomb = false;
+                Player_DestroyHookshot(this);
+                Player_DetachHeldActor(play, this);
+                Player_InitItemActionWithAnim(play, this, itemAction);
+            }
+            return;
+        }
+    }
+#endif
+
     if (((this->heldItemAction == this->itemAction) &&
          (!(this->stateFlags1 & PLAYER_STATE1_SHIELDING) || (Player_ActionToMeleeWeapon(itemAction) != 0) ||
           (itemAction == PLAYER_IA_NONE))) ||
@@ -3590,6 +3617,29 @@ void Player_TouchHoldItem(PlayState* play, Player* this, s32 item) {
         Player_DetachHeldActor(play, this);
         Player_InitItemActionWithAnim(play, this, itemAction);
     }
+}
+
+// Takes a bomb / bombchu out by playing the Deku Nut hold pose. Returns 1 when Link holds it or has started to.
+s32 Player_TouchHoldBomb(PlayState* play, Player* this) {
+    if ((this->heldItemAction == PLAYER_IA_DEKU_NUT) && (this->heldItemAction == this->itemAction)) {
+        sTouchFakeBomb = true;
+        return 1;
+    }
+    Player_TouchHoldItem(play, this, ITEM_NUT);
+    if (((this->stateFlags1 & PLAYER_STATE1_START_CHANGING_HELD_ITEM) && (this->heldItemId == ITEM_NUT)) ||
+        (this->heldItemAction == PLAYER_IA_DEKU_NUT)) {
+        sTouchFakeBomb = true;
+        return 1;
+    }
+    return 0;
+}
+
+s32 Player_TouchHoldingBomb(void) {
+    return sTouchFakeBomb;
+}
+
+void Player_TouchClearBomb(void) {
+    sTouchFakeBomb = false;
 }
 #endif
 
@@ -14400,6 +14450,14 @@ s32 Player_TouchHeldModelGid(Player* this) {
     if ((this->stateFlags1 & (PLAYER_STATE1_TALKING | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE)) ||
         this->actionFunc == Player_Action_808507F4) {
         return -1;
+    }
+
+    // a selected bomb / bombchu held as a Deku Nut pose: draw the bomb once Link has pulled it out
+    if (sTouchFakeBomb && (this->heldItemAction == PLAYER_IA_DEKU_NUT)) {
+        if (this->upperActionFunc == Player_UpperAction_ChangeHeldItem) {
+            return -1;
+        }
+        return TouchActions_SelectedExplosiveGid();
     }
 
     // a selected bomb / bombchu: hands free -> show it in the hand without lighting it

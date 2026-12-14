@@ -35,6 +35,9 @@ void Player_UseItem(PlayState* play, Player* player, s32 item);
 s32 Player_GetItemOnButton(PlayState* play, s32 index);
 s32 Player_ItemIsInUse(Player* player, s32 item);
 void Player_TouchHoldItem(PlayState* play, Player* player, s32 item);
+s32 Player_TouchHoldBomb(PlayState* play, Player* player);
+s32 Player_TouchHoldingBomb(void);
+void Player_TouchClearBomb(void);
 u32 Attention_ActorIsInRange(Actor* actor, f32 arg1);
 }
 
@@ -86,6 +89,15 @@ static bool ItemSelectEnabled() {
 // Separate "Use Item" button: the selected item is used by that on-screen button and A always stays A.
 #define CVAR_TOUCH_USE_ITEM_BUTTON CVAR_ENHANCEMENT("TouchUseItemButton")
 static std::atomic<bool> sUseItemHeld{ false };
+
+// Toggle mode: tapping the Use button switches A between "uses the selected item only" and "normal A" (open, talk, roll...).
+#define CVAR_TOUCH_USE_ITEM_TOGGLE CVAR_ENHANCEMENT("TouchUseItemToggle")
+static std::atomic<bool> sUseItemToggleOn{ false };
+
+static bool UseItemButtonEnabled();
+static bool UseItemToggleEnabled() {
+    return UseItemButtonEnabled() && CVarGetInteger(CVAR_TOUCH_USE_ITEM_TOGGLE, 0);
+}
 
 static bool UseItemButtonEnabled() {
     return ItemSelectEnabled() && CVarGetInteger(CVAR_TOUCH_USE_ITEM_BUTTON, 0);
@@ -410,7 +422,12 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
     if (wanted < 0) {
         // Deselected: put away what we took out, if it is still in hand
         const s32 previous = Player_GetItemOnButton(play, SlotToButtonIndex(sAppliedSlot));
-        if (previous < ITEM_NONE_FE && Player_ItemIsInUse(player, previous)) {
+        if (Player_TouchHoldingBomb()) {
+            // a bomb shown in the hand: put it back behind the back the same way it came out
+            Player_TouchClearBomb();
+            Player_UseItem(play, player, ITEM_NONE);
+            player->heldItemButton = 0;
+        } else if (previous < ITEM_NONE_FE && Player_ItemIsInUse(player, previous)) {
             Player_UseItem(play, player, ITEM_NONE); // puts it away (the sword too)
             // Forget which button the item was on, so nothing keeps re-using it afterwards
             player->heldItemButton = 0;
@@ -431,22 +448,20 @@ extern "C" void TouchActions_ProcessItemSelection(Player* player, PlayState* pla
     // so whatever he still holds from the previous selection (ocarina, sword, bow...) is put away first. A then
     // lights it (Link lifts the real bomb) and A again throws / sets it down, the same as its C button.
     if (item == ITEM_BOMB || item == ITEM_BOMBCHU) {
-        if (!(player->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR) && player->heldItemAction > PLAYER_IA_NONE) {
-            // Link may be busy (a swap animation): ask again every few updates until his hands are free
-            if (sPutAwayFrames < PUT_AWAY_MAX_FRAMES) {
-                if (sPutAwayFrames % PUT_AWAY_RETRY_FRAMES == 0) {
-                    Player_UseItem(play, player, ITEM_NONE);
-                }
+        player->heldItemButton = (s8)buttonIndex;
+        if (!(player->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR)) {
+            // Link reaches behind his back for it (the Deku Nut pose). He may be busy: ask again every update
+            if (!Player_TouchHoldBomb(play, player) && sPutAwayFrames < PUT_AWAY_MAX_FRAMES) {
                 sPutAwayFrames++;
                 return; // sAppliedSlot stays as it was, so this runs again next update
             }
         }
-        player->heldItemButton = (s8)buttonIndex;
         sPutAwayFrames = 0;
         sTakeOutFrames.store(0);
         sAppliedSlot = wanted;
         return;
     }
+    Player_TouchClearBomb();
     sPutAwayFrames = 0;
 
     if (item < ITEM_NONE_FE && IsTakeOutItem(item)) {
@@ -652,7 +667,21 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
     sCUpPrev = cUp;
 
     static u16 sUseItemPrevButton = 0;
-    if (UseItemButtonEnabled()) {
+    if (UseItemToggleEnabled()) {
+        sUseItemPrevButton = 0;
+        const int slot = sSelectedItem.load();
+        // Toggle ON: A only uses the selected item (hold to aim, release to fire). Toggle OFF: A is a normal A.
+        if (sUseItemToggleOn.load() && slot >= 0 && slot <= 6) {
+            static const u16 toggleButtons[7] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
+                                                  BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT };
+            OSContPad* pads[] = { &input->cur, &input->prev, &input->press, &input->rel };
+            for (OSContPad* pad : pads) {
+                if (pad->button & BTN_A) {
+                    pad->button = (pad->button & ~BTN_A) | toggleButtons[slot];
+                }
+            }
+        }
+    } else if (UseItemButtonEnabled()) {
         // A stays A. The Use Item button presses the selected item's button instead (sword: B = attack);
         // held / pressed / released follow the button, so aiming (hold) and firing (release) still work.
         static const u16 useButtons[8] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
@@ -1439,8 +1468,36 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsI
     return ItemSelectEnabled() ? JNI_TRUE : JNI_FALSE;
 }
 
+// THAI: shooting gallery. Returns -1 when no gallery game is running, otherwise the touch button that aims:
+// 0 = B, 1 = A (setting "Shooting Gallery Aim Button"). Hold it to aim (drag the same finger to turn the camera),
+// release to fire.
+extern "C" JNIEXPORT jint JNICALL Java_com_dishii_soh_MainActivity_nativeGetGalleryAimButton(JNIEnv*, jobject) {
+    if (!ChangesAllowed()) {
+        return -1;
+    }
+    PlayState* play = gPlayState;
+    if (play == nullptr || play->shootingGalleryStatus == 0) {
+        return -1;
+    }
+    return CVarGetInteger(CVAR_ENHANCEMENT("TouchGalleryAimButton"), 0) == 1 ? 1 : 0;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsUseItemButtonEnabled(JNIEnv*, jobject) {
     return UseItemButtonEnabled() ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsUseItemToggleMode(JNIEnv*, jobject) {
+    return (ContextReady() && UseItemToggleEnabled()) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeToggleUseItemMode(JNIEnv*, jobject) {
+    const bool on = !sUseItemToggleOn.load();
+    sUseItemToggleOn.store(on);
+    return on ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeGetUseItemToggleOn(JNIEnv*, jobject) {
+    return sUseItemToggleOn.load() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetUseItemHeld(JNIEnv*, jobject, jboolean held) {

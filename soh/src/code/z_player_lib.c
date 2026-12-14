@@ -12,6 +12,7 @@
 #include "soh/ResourceManagerHelpers.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <libultraship/bridge/consolevariablebridge.h>
 
 typedef struct {
@@ -1824,6 +1825,66 @@ s32 Player_TouchHeldModelGid(Player* this);
 // Every held model other than the nut is this many times bigger (they are small next to Link's hand)
 #define TOUCH_HELD_SCALE_MULT 2.3f
 
+// THAI (temporary tuning tool): per item position / size of the held model, set in the Touch Controls menu.
+// Keyed by the item's index in this table; the menu uses the same order.
+static const s16 sTouchHeldGids[] = {
+    GID_NUTS,        GID_BEAN,        GID_LENS,          GID_DINS_FIRE,   GID_FARORES_WIND,
+    GID_NAYRUS_LOVE, GID_LETTER_ZELDA, GID_EGG,          GID_CHICKEN,     GID_COJIRO,
+    GID_ODD_MUSHROOM, GID_ODD_POTION, GID_SAW,           GID_SWORD_BROKEN, GID_PRESCRIPTION,
+    GID_FROG,        GID_EYEDROPS,    GID_CLAIM_CHECK,   GID_BOMB,        GID_BOMBCHU,
+    GID_MASK_KEATON, GID_MASK_SKULL,  GID_MASK_SPOOKY,   GID_MASK_BUNNY,  GID_MASK_GORON,
+    GID_MASK_ZORA,   GID_MASK_GERUDO, GID_MASK_TRUTH,
+};
+static s32 sTouchHeldLastIndex = -1;
+
+static s32 Player_TouchHeldIndex(s32 gid) {
+    for (s32 i = 0; i < (s32)ARRAY_COUNT(sTouchHeldGids); i++) {
+        if (sTouchHeldGids[i] == gid) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static s32 Player_TouchHeldAdjGet(s32 idx, const char* axis, s32 def) {
+    char key[64];
+    snprintf(key, sizeof(key), "gEnhancements.TouchHeldAdj.%d.%s", idx, axis);
+    return CVarGetInteger(key, def);
+}
+
+static void Player_TouchHeldAdjSet(s32 idx, const char* axis, s32 value) {
+    char key[64];
+    snprintf(key, sizeof(key), "gEnhancements.TouchHeldAdj.%d.%s", idx, axis);
+    CVarSetInteger(key, value);
+}
+
+s32 Player_TouchHeldLastIndex(void) {
+    return sTouchHeldLastIndex;
+}
+
+// edit buffer <-> the saved values of item idx (used by the menu)
+void Player_TouchHeldAdjLoad(s32 idx) {
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditX", Player_TouchHeldAdjGet(idx, "X", 0));
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditY", Player_TouchHeldAdjGet(idx, "Y", 0));
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditZ", Player_TouchHeldAdjGet(idx, "Z", 0));
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditS", Player_TouchHeldAdjGet(idx, "S", 100));
+}
+
+void Player_TouchHeldAdjStore(s32 idx) {
+    Player_TouchHeldAdjSet(idx, "X", CVarGetInteger("gEnhancements.TouchHeldAdj.EditX", 0));
+    Player_TouchHeldAdjSet(idx, "Y", CVarGetInteger("gEnhancements.TouchHeldAdj.EditY", 0));
+    Player_TouchHeldAdjSet(idx, "Z", CVarGetInteger("gEnhancements.TouchHeldAdj.EditZ", 0));
+    Player_TouchHeldAdjSet(idx, "S", CVarGetInteger("gEnhancements.TouchHeldAdj.EditS", 100));
+}
+
+void Player_TouchHeldAdjReset(s32 idx) {
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditX", 0);
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditY", 0);
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditZ", 0);
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditS", 100);
+    Player_TouchHeldAdjStore(idx);
+}
+
 // Size of the model held in the hand. To tune one item, add a line, e.g.  case GID_LENS: return 12.0f;
 static f32 Player_TouchHeldScale(s32 gid) {
     switch (gid) {
@@ -1932,8 +1993,17 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
 
         if (touchHeldGid >= 0) {
             Matrix_Push();
-            Matrix_Translate(TOUCH_NUT_POS_X, TOUCH_NUT_POS_Y, TOUCH_NUT_POS_Z, MTXMODE_APPLY);
-            f32 touchHeldScale = Player_TouchHeldScale(touchHeldGid);
+            s32 touchHeldIdx = Player_TouchHeldIndex(touchHeldGid);
+            f32 adjX = 0.0f, adjY = 0.0f, adjZ = 0.0f, adjS = 1.0f;
+            sTouchHeldLastIndex = touchHeldIdx;
+            if (touchHeldIdx >= 0) {
+                adjX = (f32)Player_TouchHeldAdjGet(touchHeldIdx, "X", 0);
+                adjY = (f32)Player_TouchHeldAdjGet(touchHeldIdx, "Y", 0);
+                adjZ = (f32)Player_TouchHeldAdjGet(touchHeldIdx, "Z", 0);
+                adjS = (f32)Player_TouchHeldAdjGet(touchHeldIdx, "S", 100) / 100.0f;
+            }
+            Matrix_Translate(TOUCH_NUT_POS_X + adjX, TOUCH_NUT_POS_Y + adjY, TOUCH_NUT_POS_Z + adjZ, MTXMODE_APPLY);
+            f32 touchHeldScale = Player_TouchHeldScale(touchHeldGid) * adjS;
             Matrix_Scale(touchHeldScale, touchHeldScale, touchHeldScale, MTXMODE_APPLY);
             Matrix_Get(&sTouchHeldMtx);
             sTouchHeldGid = touchHeldGid;

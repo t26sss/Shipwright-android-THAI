@@ -1113,6 +1113,11 @@ public class MainActivity extends SDLActivity{
     public native boolean nativeIsItemSelectEnabled();
     // Separate "Use Item" button (see TouchActions.cpp): uses the selected item, A stays A.
     public native boolean nativeIsUseItemButtonEnabled();
+    // Shooting gallery: -1 = not playing it, 0 = B aims, 1 = A aims (see TouchActions.cpp).
+    public native int nativeGetGalleryAimButton();
+    public native boolean nativeIsUseItemToggleMode();
+    public native boolean nativeToggleUseItemMode();
+    public native boolean nativeGetUseItemToggleOn();
     public native void nativeSetUseItemHeld(boolean held);
     public native boolean nativeIsSingleItemMode();
     public native int nativeGetSingleItemSlot();
@@ -3256,6 +3261,13 @@ public class MainActivity extends SDLActivity{
             return;
         }
         button.setOnTouchListener((v, event) -> {
+            if (nativeIsUseItemToggleMode()) {
+                // Toggle mode: each tap switches A between "uses the selected item only" and normal A.
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    v.setPressed(nativeToggleUseItemMode());
+                }
+                return true;
+            }
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     nativeSetUseItemHeld(true);
@@ -3279,6 +3291,9 @@ public class MainActivity extends SDLActivity{
         if (!show && buttonUseItem.getVisibility() == View.VISIBLE) {
             nativeSetUseItemHeld(false);
             buttonUseItem.setPressed(false);
+        }
+        if (show && nativeIsUseItemToggleMode()) {
+            buttonUseItem.setPressed(nativeGetUseItemToggleOn());
         }
         buttonUseItem.setVisibility(show || touchEditMode ? View.VISIBLE : View.GONE);
         applyUseItemOpacity();
@@ -3354,7 +3369,12 @@ public class MainActivity extends SDLActivity{
                         setTouchButtonPressed(button, true);
                         return true;
                     case MotionEvent.ACTION_MOVE: {
-                        if (buttonNum != ControllerButtons.BUTTON_A) {
+                        // Shooting gallery: hold the aim button (B, or A by setting) and drag to turn the aim.
+                        final int galleryBtn = mIsAiming ? nativeGetGalleryAimButton() : -1;
+                        final boolean galleryAim =
+                                (galleryBtn == 0 && buttonNum == ControllerButtons.BUTTON_B)
+                                || (galleryBtn == 1 && buttonNum == ControllerButtons.BUTTON_A);
+                        if (buttonNum != ControllerButtons.BUTTON_A && !galleryAim) {
                             return false;
                         }
                         float rx = event.getRawX();
@@ -3364,7 +3384,7 @@ public class MainActivity extends SDLActivity{
                         lastRawX = rx;
                         lastRawY = ry;
                         // Hold A (with an item selected) and drag the same finger to turn the aim.
-                        if (itemSelectActive && mIsAiming && !nativeIsGamePaused()) {
+                        if ((itemSelectActive || galleryAim) && mIsAiming && !nativeIsGamePaused()) {
                             final float density = getResources().getDisplayMetrics().density;
                             nativeAddCameraDelta(stepX / density * CAMERA_DRAG_GAIN,
                                     stepY / density * CAMERA_DRAG_GAIN);
@@ -3834,7 +3854,8 @@ public class MainActivity extends SDLActivity{
                         }
                         if (mIsAiming) {
                             setCameraTouchActive(true);
-                            if (!itemSelectActive && !aimFromNavi && !nativeIsTapLockOnEnabled()) {
+                            if (!itemSelectActive && !aimFromNavi && !nativeIsTapLockOnEnabled()
+                                    && nativeGetGalleryAimButton() < 0) {
                                 // Without a selected item, touching the screen holds the aim and lifting fires.
                                 setItemButtonPulse();
                                 setItemButtonHeld(true);
