@@ -1563,7 +1563,25 @@ s32 Camera_Free(Camera* camera) {
     Camera_Vec3fVecSphGeoAdd(eyeNext, at, &spA8);
     if (camera->status == CAM_STAT_ACTIVE) {
         sp6C.pos = *eyeNext;
-        Camera_BGCheckInfo(camera, at, &sp6C);
+        s32 thaiHit = Camera_BGCheckInfo(camera, at, &sp6C);
+        // THAI: keep the free camera away from walls/floors. It was only pushed 1 unit off the surface, but the
+        // near plane is 10 units, so the wall got clipped and you could see through it.
+        if (thaiHit != 0) {
+            CamColChk pushed;
+            pushed.pos.x = sp6C.pos.x + sp6C.norm.x * 20.0f;
+            pushed.pos.y = sp6C.pos.y + sp6C.norm.y * 20.0f;
+            pushed.pos.z = sp6C.pos.z + sp6C.norm.z * 20.0f;
+            if (Camera_BGCheckInfo(camera, at, &pushed) == 0) {
+                // nothing between the player and the pushed position
+                sp6C.pos = pushed.pos;
+            } else {
+                // corner: move toward the player along the view line instead
+                VecSph thaiOff;
+                OLib_Vec3fDiffToVecSphGeo(&thaiOff, at, &sp6C.pos);
+                thaiOff.r = fmaxf(thaiOff.r - 20.0f, thaiOff.r * 0.5f);
+                Camera_Vec3fVecSphGeoAdd(&sp6C.pos, at, &thaiOff);
+            }
+        }
         *eye = sp6C.pos;
     }
 
