@@ -8,7 +8,7 @@
 #include <set>
 #include <vector>
 
-#include "ResourceManagerHelpers.h"
+#include "soh/ResourceManagerHelpers.h"
 #include "soh/resource/type/Scene.h"
 #include "soh/resource/type/scenecommand/SetActorList.h"
 #include "soh/resource/type/scenecommand/SetAlternateHeaders.h"
