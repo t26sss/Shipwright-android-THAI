@@ -774,6 +774,24 @@ void SohMenu::AddMenuSettings() {
         .Callback([](WidgetInfo& info) { HeldAdjSave(); })
         .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
             T("Moves the held item along the hand's third axis. 0 = original place.")));
+    AddWidget(path, T("Rotate X: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRX"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Turns the held item around the hand's first axis, in degrees. 0 = original angle.")));
+    AddWidget(path, T("Rotate Y: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRY"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Turns the held item around the hand's second axis, in degrees. 0 = original angle.")));
+    AddWidget(path, T("Rotate Z: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRZ"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Turns the held item around the hand's third axis, in degrees. 0 = original angle.")));
     AddWidget(path, T("Held Item Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditS"))
         .RaceDisable(false)
@@ -786,7 +804,7 @@ void SohMenu::AddMenuSettings() {
             Player_TouchHeldAdjReset(CVarGetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), 0));
             Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
         })
-        .Options(ButtonOptions().Tooltip(T("Puts this item back to its original place and size.")));
+        .Options(ButtonOptions().Tooltip(T("Puts this item back to its original place, angle and size.")));
     AddWidget(path, T("Edit Touch Button Positions"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) {

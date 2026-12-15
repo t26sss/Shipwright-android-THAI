@@ -1868,6 +1868,9 @@ void Player_TouchHeldAdjLoad(s32 idx) {
     CVarSetInteger("gEnhancements.TouchHeldAdj.EditY", Player_TouchHeldAdjGet(idx, "Y", 0));
     CVarSetInteger("gEnhancements.TouchHeldAdj.EditZ", Player_TouchHeldAdjGet(idx, "Z", 0));
     CVarSetInteger("gEnhancements.TouchHeldAdj.EditS", Player_TouchHeldAdjGet(idx, "S", 100));
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditRX", Player_TouchHeldAdjGet(idx, "RX", 0));
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditRY", Player_TouchHeldAdjGet(idx, "RY", 0));
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditRZ", Player_TouchHeldAdjGet(idx, "RZ", 0));
 }
 
 void Player_TouchHeldAdjStore(s32 idx) {
@@ -1875,6 +1878,9 @@ void Player_TouchHeldAdjStore(s32 idx) {
     Player_TouchHeldAdjSet(idx, "Y", CVarGetInteger("gEnhancements.TouchHeldAdj.EditY", 0));
     Player_TouchHeldAdjSet(idx, "Z", CVarGetInteger("gEnhancements.TouchHeldAdj.EditZ", 0));
     Player_TouchHeldAdjSet(idx, "S", CVarGetInteger("gEnhancements.TouchHeldAdj.EditS", 100));
+    Player_TouchHeldAdjSet(idx, "RX", CVarGetInteger("gEnhancements.TouchHeldAdj.EditRX", 0));
+    Player_TouchHeldAdjSet(idx, "RY", CVarGetInteger("gEnhancements.TouchHeldAdj.EditRY", 0));
+    Player_TouchHeldAdjSet(idx, "RZ", CVarGetInteger("gEnhancements.TouchHeldAdj.EditRZ", 0));
 }
 
 void Player_TouchHeldAdjReset(s32 idx) {
@@ -1882,6 +1888,9 @@ void Player_TouchHeldAdjReset(s32 idx) {
     CVarSetInteger("gEnhancements.TouchHeldAdj.EditY", 0);
     CVarSetInteger("gEnhancements.TouchHeldAdj.EditZ", 0);
     CVarSetInteger("gEnhancements.TouchHeldAdj.EditS", 100);
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditRX", 0);
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditRY", 0);
+    CVarSetInteger("gEnhancements.TouchHeldAdj.EditRZ", 0);
     Player_TouchHeldAdjStore(idx);
 }
 
@@ -1995,14 +2004,22 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
             Matrix_Push();
             s32 touchHeldIdx = Player_TouchHeldIndex(touchHeldGid);
             f32 adjX = 0.0f, adjY = 0.0f, adjZ = 0.0f, adjS = 1.0f;
+            s16 adjRX = 0, adjRY = 0, adjRZ = 0;
             sTouchHeldLastIndex = touchHeldIdx;
             if (touchHeldIdx >= 0) {
                 adjX = (f32)Player_TouchHeldAdjGet(touchHeldIdx, "X", 0);
                 adjY = (f32)Player_TouchHeldAdjGet(touchHeldIdx, "Y", 0);
                 adjZ = (f32)Player_TouchHeldAdjGet(touchHeldIdx, "Z", 0);
                 adjS = (f32)Player_TouchHeldAdjGet(touchHeldIdx, "S", 100) / 100.0f;
+                // rotation sliders are in degrees (-180..180); 0x10000 = 360 degrees
+                adjRX = (s16)((s32)Player_TouchHeldAdjGet(touchHeldIdx, "RX", 0) * 0x10000 / 360);
+                adjRY = (s16)((s32)Player_TouchHeldAdjGet(touchHeldIdx, "RY", 0) * 0x10000 / 360);
+                adjRZ = (s16)((s32)Player_TouchHeldAdjGet(touchHeldIdx, "RZ", 0) * 0x10000 / 360);
             }
             Matrix_Translate(TOUCH_NUT_POS_X + adjX, TOUCH_NUT_POS_Y + adjY, TOUCH_NUT_POS_Z + adjZ, MTXMODE_APPLY);
+            if (adjRX != 0 || adjRY != 0 || adjRZ != 0) {
+                Matrix_RotateZYX(adjRX, adjRY, adjRZ, MTXMODE_APPLY);
+            }
             f32 touchHeldScale = Player_TouchHeldScale(touchHeldGid) * adjS;
             Matrix_Scale(touchHeldScale, touchHeldScale, touchHeldScale, MTXMODE_APPLY);
             Matrix_Get(&sTouchHeldMtx);
