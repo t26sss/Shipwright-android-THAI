@@ -3260,26 +3260,50 @@ public class MainActivity extends SDLActivity{
         if (touchEditMode || button == null) {
             return;
         }
-        button.setOnTouchListener((v, event) -> {
-            if (nativeIsUseItemToggleMode()) {
-                // Toggle mode: each tap switches A between "uses the selected item only" and normal A.
-                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    v.setPressed(nativeToggleUseItemMode());
+        button.setOnTouchListener(new View.OnTouchListener() {
+            // THAI: last finger position, to turn the aim by dragging the finger that holds Use (same as the A button)
+            private float useLastRawX, useLastRawY;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                final int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    useLastRawX = event.getRawX();
+                    useLastRawY = event.getRawY();
+                } else if (action == MotionEvent.ACTION_MOVE) {
+                    float rx = event.getRawX();
+                    float ry = event.getRawY();
+                    float stepX = rx - useLastRawX;
+                    float stepY = ry - useLastRawY;
+                    useLastRawX = rx;
+                    useLastRawY = ry;
+                    if (mIsAiming && !nativeIsGamePaused()) {
+                        final float density = getResources().getDisplayMetrics().density;
+                        nativeAddCameraDelta(stepX / density * CAMERA_DRAG_GAIN,
+                                stepY / density * CAMERA_DRAG_GAIN);
+                    }
+                    return true;
+                }
+                if (nativeIsUseItemToggleMode()) {
+                    // Toggle mode: each tap switches A between "uses the selected item only" and normal A.
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        v.setPressed(nativeToggleUseItemMode());
+                    }
+                    return true;
+                }
+                switch (action) {
+                    case MotionEvent.ACTION_DOWN:
+                        nativeSetUseItemHeld(true);
+                        v.setPressed(true);
+                        break;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        nativeSetUseItemHeld(false);
+                        v.setPressed(false);
+                        break;
                 }
                 return true;
             }
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    nativeSetUseItemHeld(true);
-                    v.setPressed(true);
-                    break;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    nativeSetUseItemHeld(false);
-                    v.setPressed(false);
-                    break;
-            }
-            return true;
         });
     }
 
