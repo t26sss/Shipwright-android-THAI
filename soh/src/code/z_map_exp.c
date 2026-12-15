@@ -1039,26 +1039,65 @@ static void Minimap_DrawEntranceIcons(PlayState* play, Color_RGB8 minimapColor) 
     CLOSE_DISPS(play->state.gfxCtx);
 }
 
-// THAI: Gold Skulltulas on the round / big minimap. Every Gold Skulltula that is currently loaded in the scene
-// (En_Sw) and has not been collected yet gets a gold dot at its position. Collected ones kill themselves when they
-// spawn (see EnSw_Init), so they are never in the list. Off-screen ones are pinned to the edge of the circle.
-static void Minimap_DrawGoldSkulltulas(PlayState* play) {
-    Actor* actor;
+// THAI: Gold Skulltulas on the round / big minimap (setting "Gold Skulltulas on Minimap").
+// 1 = only the Gold Skulltulas that are loaded in the scene right now (En_Sw) and not collected yet, gold dots.
+// 2 = every Gold Skulltula of the scene (list built in GoldSkulltulaMap.cpp), grey when it is not there right now
+//     (other time of day, still in the soil, in a crate or tree...). Collected ones are never shown.
+// Dots that fall outside the round map are pinned to its edge.
+int GoldSkulltulaMap_Count(PlayState* play);
+int GoldSkulltulaMap_Get(int i, float* x, float* z, int* idx, int* mask);
+
+static void Minimap_DrawGoldSkulltulaDot(PlayState* play, f32 wx, f32 wz, u8 cr, u8 cg, u8 cb) {
     f32 tx, ty, ox, oy;
 
-    if (CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapGoldSkulltula"), 1) == 0) {
+    Minimap_WorldToTexel(wx, wz, &tx, &ty);
+    Minimap_TexelToOffset(tx, ty, &ox, &oy);
+    Minimap_ClampOffset(&ox, &oy, MM_RADIUS - 3.5f);
+    Minimap_DrawDisc(play, ox, oy, sMMBig ? 4.0f : 3.2f, 12, 0, 0, 0, 255);
+    Minimap_DrawDisc(play, ox, oy, sMMBig ? 3.0f : 2.2f, 12, cr, cg, cb, 255);
+}
+
+static void Minimap_DrawGoldSkulltulas(PlayState* play) {
+    s32 mode = CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapGoldSkulltula"), 1);
+    Actor* actor;
+    s32 i;
+
+    if (mode <= 0) {
         return;
     }
 
-    for (actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor != NULL; actor = actor->next) {
-        if (actor->id != ACTOR_EN_SW || actor->update == NULL) {
-            continue;
+    if (mode >= 2) {
+        s32 count = GoldSkulltulaMap_Count(play);
+
+        for (i = 0; i < count; i++) {
+            f32 x, z;
+            s32 idx, mask;
+            s32 live = false;
+
+            if (!GoldSkulltulaMap_Get(i, &x, &z, &idx, &mask)) {
+                continue;
+            }
+            if (GET_GS_FLAGS(idx) & mask) {
+                continue; // collected
+            }
+            // a live En_Sw has already counted its params down (see EnSw_Init), so idx / mask match directly
+            for (actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor != NULL; actor = actor->next) {
+                if (actor->id == ACTOR_EN_SW && actor->update != NULL && ((actor->params & 0x1F00) >> 8) == idx &&
+                    (actor->params & 0xFF) == mask) {
+                    live = true;
+                    break;
+                }
+            }
+            if (!live) {
+                Minimap_DrawGoldSkulltulaDot(play, x, z, 150, 150, 150);
+            }
         }
-        Minimap_WorldToTexel(actor->world.pos.x, actor->world.pos.z, &tx, &ty);
-        Minimap_TexelToOffset(tx, ty, &ox, &oy);
-        Minimap_ClampOffset(&ox, &oy, MM_RADIUS - 3.5f);
-        Minimap_DrawDisc(play, ox, oy, sMMBig ? 4.0f : 3.2f, 12, 0, 0, 0, 255);
-        Minimap_DrawDisc(play, ox, oy, sMMBig ? 3.0f : 2.2f, 12, 255, 200, 0, 255);
+    }
+
+    for (actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor != NULL; actor = actor->next) {
+        if (actor->id == ACTOR_EN_SW && actor->update != NULL) {
+            Minimap_DrawGoldSkulltulaDot(play, actor->world.pos.x, actor->world.pos.z, 255, 200, 0);
+        }
     }
 }
 

@@ -911,13 +911,21 @@ void SohMenu::AddMenuSettings() {
                      .Tooltip(T("On (default): the round minimap with the magic and life arcs. Off: the original "
                                 "square minimap."))
                      .DefaultValue(true));
-    AddWidget(path, T("Show Gold Skulltulas on Minimap"), WIDGET_CVAR_CHECKBOX)
+    static const std::map<int32_t, const char*> touchGoldSkulltulaMap = {
+        { 0, T("Off") },
+        { 1, T("In Scene Only") },
+        { 2, T("All (Grey = Not There Now)") },
+    };
+    AddWidget(path, T("Gold Skulltulas on Minimap"), WIDGET_CVAR_COMBOBOX)
         .CVar(CVAR_ENHANCEMENT("TouchMinimapGoldSkulltula"))
         .RaceDisable(false)
-        .Options(CheckboxOptions()
-                     .Tooltip(T("On (default): a gold dot on the round minimap and the big map for every Gold "
-                                "Skulltula that is nearby and not collected yet."))
-                     .DefaultValue(true));
+        .Options(ComboboxOptions()
+                     .Tooltip(T("Gold dots on the round minimap and the big map. In Scene Only: the Gold Skulltulas "
+                                "that are loaded now and not collected yet. All: every Gold Skulltula of the scene "
+                                "that you have not collected, grey when it is not there now (other time of day, in "
+                                "the soil, crate or tree)."))
+                     .ComboMap(touchGoldSkulltulaMap)
+                     .DefaultIndex(1));
     AddWidget(path, T("Circular Minimap Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("TouchMinimapSize"))
         .RaceDisable(false)

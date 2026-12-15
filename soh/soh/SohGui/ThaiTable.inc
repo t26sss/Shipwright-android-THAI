@@ -2141,3 +2141,7 @@
 { "Drag the D-pad, the pitch bend / vibrato buttons and A as they appear while playing the Ocarina. This is separate from the normal button positions. Tap the eye button to save and exit.", "ลากย้าย D-pad ปุ่มดัดเสียง/สั่นเสียง และปุ่ม A ตามที่แสดงตอนเล่นโอคาริน่า แยกจากตำแหน่งปุ่มปกติ แตะปุ่มรูปตาเพื่อบันทึกและออก" },
 { "Show Gold Skulltulas on Minimap", "แสดงสกัลทูล่าทองคำบนมินิแมพ" },
 { "On (default): a gold dot on the round minimap and the big map for every Gold Skulltula that is nearby and not collected yet.", "เปิด (ค่าเริ่มต้น): แสดงจุดสีทองบนมินิแมพวงกลมและแผนที่ใหญ่ ตรงตำแหน่งสกัลทูล่าทองคำทุกตัวที่อยู่ใกล้และยังไม่ได้เก็บ" },
+{ "In Scene Only", "เฉพาะในฉาก" },
+{ "All (Grey = Not There Now)", "ทุกตัว (สีเทา = ตอนนี้ยังไม่มี)" },
+{ "Gold Skulltulas on Minimap", "สกัลทูล่าทองคำบนมินิแมพ" },
+{ "Gold dots on the round minimap and the big map. In Scene Only: the Gold Skulltulas that are loaded now and not collected yet. All: every Gold Skulltula of the scene that you have not collected, grey when it is not there now (other time of day, in the soil, crate or tree).", "จุดสีทองบนมินิแมพวงกลมและแผนที่ใหญ่ เฉพาะในฉาก: ตัวที่โหลดอยู่ตอนนี้และยังไม่ได้เก็บ ทุกตัว: ทุกตัวของฉากนี้ที่ยังไม่ได้เก็บ เป็นสีเทาเมื่อตอนนี้ยังไม่มี (เวลาอื่น อยู่ในดิน ลัง หรือต้นไม้)" },
