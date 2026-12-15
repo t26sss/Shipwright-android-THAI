@@ -32,6 +32,7 @@ extern int TouchActions_SingleItemSlot(void);
 
 // THAI: item box list page (see TouchActions.cpp)
 extern int TouchActions_ItemPageOpen(void);
+extern int TouchActions_MinimapBigOpen(void);
 extern int TouchActions_ItemPageSlots(int* out);
 extern int TouchActions_ItemPageCurrent(void);
 extern int TouchActions_ItemPageSelected(void);
@@ -6346,7 +6347,9 @@ void Interface_Draw(PlayState* play) {
             }
         }
 
-        if ((play->pauseCtx.state == 0) && (play->pauseCtx.debugState == 0) &&
+        // THAI: the timers (heat / countdown) also stop while the item list page or big map is open
+        if ((play->pauseCtx.state == 0) && (play->pauseCtx.debugState == 0) && !TouchActions_ItemPageOpen() &&
+            !TouchActions_MinimapBigOpen() &&
             (play->gameOverCtx.state == GAMEOVER_INACTIVE) && (msgCtx->msgMode == MSGMODE_NONE) &&
             !(player->stateFlags2 & PLAYER_STATE2_ATTEMPT_PLAY_FOR_ACTOR) &&
             (play->transitionTrigger == TRANS_TRIGGER_OFF) && (play->transitionMode == TRANS_MODE_OFF) &&
