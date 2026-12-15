@@ -1304,8 +1304,11 @@ void Message_DrawTextJPN(PlayState* play, Gfx** gfxP) {
                     case 0x8140: // THAI: word space
                         msgCtx->textPosX += 8;
                         break;
-                    case 0x8E9E: // time-unit glyph referenced from C code
-                        msgCtx->textPosX += 14;
+                    case 0x8E9E: // time-unit glyph "ชม." referenced from C code (new glyph is ~15px wide)
+                        msgCtx->textPosX += CVarGetInteger(CVAR_ENHANCEMENT("ThaiHourAdv"), 17);
+                        break;
+                    case 0x95AA: // time-unit glyph "น." referenced from C code (new glyph is ~9px wide)
+                        msgCtx->textPosX += CVarGetInteger(CVAR_ENHANCEMENT("ThaiMinuteAdv"), 11);
                         break;
                     case 0x874F: // player name character: width recorded when the name was decoded
                         msgCtx->textPosX += sThaiNameAdv[sThaiNameIdx < 64 ? sThaiNameIdx : 63];
