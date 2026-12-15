@@ -1566,16 +1566,24 @@ s32 Camera_Free(Camera* camera) {
         s32 thaiHit = Camera_BGCheckInfo(camera, at, &sp6C);
         // THAI: keep the free camera away from walls/floors. It was only pushed 1 unit off the surface, but the
         // near plane is 10 units, so the wall got clipped and you could see through it.
+        // THAI: v2 same-side check: never let the push move the camera to the other side of the player,
+        // otherwise the camera flips behind the player and turns the wrong way.
         if (thaiHit != 0) {
+            Vec3f thaiWant = { eyeNext->x - at->x, eyeNext->y - at->y, eyeNext->z - at->z };
             CamColChk pushed;
             pushed.pos.x = sp6C.pos.x + sp6C.norm.x * 20.0f;
             pushed.pos.y = sp6C.pos.y + sp6C.norm.y * 20.0f;
             pushed.pos.z = sp6C.pos.z + sp6C.norm.z * 20.0f;
-            if (Camera_BGCheckInfo(camera, at, &pushed) == 0) {
+            Vec3f thaiNew = { pushed.pos.x - at->x, pushed.pos.y - at->y, pushed.pos.z - at->z };
+            f32 thaiWantLen = sqrtf(thaiWant.x * thaiWant.x + thaiWant.y * thaiWant.y + thaiWant.z * thaiWant.z);
+            f32 thaiNewLen = sqrtf(thaiNew.x * thaiNew.x + thaiNew.y * thaiNew.y + thaiNew.z * thaiNew.z);
+            f32 thaiDot = thaiWant.x * thaiNew.x + thaiWant.y * thaiNew.y + thaiWant.z * thaiNew.z;
+            s32 thaiSameSide = (thaiWantLen > 1.0f) && (thaiNewLen > 1.0f) && (thaiDot > 0.7f * thaiWantLen * thaiNewLen);
+            if (thaiSameSide && Camera_BGCheckInfo(camera, at, &pushed) == 0) {
                 // nothing between the player and the pushed position
                 sp6C.pos = pushed.pos;
             } else {
-                // corner: move toward the player along the view line instead
+                // too close to the wall / corner: move toward the player along the view line instead
                 VecSph thaiOff;
                 OLib_Vec3fDiffToVecSphGeo(&thaiOff, at, &sp6C.pos);
                 thaiOff.r = fmaxf(thaiOff.r - 20.0f, thaiOff.r * 0.5f);
