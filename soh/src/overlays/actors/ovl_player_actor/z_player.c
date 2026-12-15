@@ -51,6 +51,8 @@ static s32 sTouchFakeBomb = false;
 // Item with no held model in vanilla (nut, lens, spells, masks, trade items) taken out by tapping its icon:
 // z_player_lib.c draws this get-item model (GID_*) in the hand, or nothing when it returns -1
 s32 Player_TouchHeldModelGid(Player* this);
+s32 Player_TouchHeldPreviewActive(void);
+void Player_TouchHeldPreviewReset(void);
 extern int TouchActions_SelectedExplosiveGid(void);
 void Player_TouchHoldItem(PlayState* play, Player* this, s32 item);
 void Player_DestroyHookshot(Player* this);
@@ -10955,6 +10957,9 @@ static void (*sStartModeFuncs[PLAYER_START_MODE_MAX])(PlayState* play, Player* t
 static Vec3f D_80854778 = { 0.0f, 50.0f, 0.0f };
 
 void Player_Init(Actor* thisx, PlayState* play2) {
+#ifdef __ANDROID__
+    Player_TouchHeldPreviewReset(); // THAI: the freeze option never survives a new area
+#endif
     Player* this = (Player*)thisx;
     PlayState* play = play2;
     SceneTableEntry* scene = play->loadedScene;
@@ -12377,6 +12382,13 @@ void Player_Update(Actor* thisx, PlayState* play) {
     s32 dogParams;
     s32 pad;
     Input input;
+
+#ifdef __ANDROID__
+    // THAI: tuning tool - Link stands still while his held item is being adjusted (Touch Controls menu)
+    if (Player_TouchHeldPreviewActive()) {
+        return;
+    }
+#endif
 
     if (Player_UpdateNoclip(this, play)) {
         if (gSaveContext.dogParams < 0) {

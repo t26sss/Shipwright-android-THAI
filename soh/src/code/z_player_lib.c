@@ -1837,6 +1837,41 @@ static const s16 sTouchHeldGids[] = {
 };
 static s32 sTouchHeldLastIndex = -1;
 
+// THAI (temporary tuning tool): "Freeze Link and zoom to hand" (Touch Controls menu).
+// The held model records where it was drawn; while the option is on, Link stops updating and the camera looks at it.
+static Vec3f sTouchHeldWorldPos;
+static s16 sTouchHeldPlayerYaw;
+static u32 sTouchHeldFrame;
+static PlayState* sTouchHeldPlay = NULL;
+
+s32 Player_TouchHeldPreviewActive(void) {
+    if (sTouchHeldPlay == NULL || !CVarGetInteger("gEnhancements.TouchHeldAdj.Preview", 0)) {
+        return 0;
+    }
+    // the held model must have been drawn very recently (not put away, no cutscene...)
+    return (u32)(sTouchHeldPlay->gameplayFrames - sTouchHeldFrame) <= 3;
+}
+
+void Player_TouchHeldPreviewReset(void) {
+    CVarSetInteger("gEnhancements.TouchHeldAdj.Preview", 0);
+}
+
+// Fills the camera eye / at for the close-up. Returns 0 when the close-up is not active.
+s32 Player_TouchHeldPreviewView(Vec3f* eye, Vec3f* at) {
+    if (!Player_TouchHeldPreviewActive()) {
+        return 0;
+    }
+    f32 dist = (f32)CVarGetInteger("gEnhancements.TouchHeldAdj.PreviewDist", 60);
+    s16 yaw = sTouchHeldPlayerYaw + (s16)(CVarGetInteger("gEnhancements.TouchHeldAdj.PreviewAngle", 0) * 0x10000 / 360);
+    s16 pitch = (s16)(CVarGetInteger("gEnhancements.TouchHeldAdj.PreviewTilt", 10) * 0x10000 / 360);
+
+    *at = sTouchHeldWorldPos;
+    eye->x = at->x + dist * Math_CosS(pitch) * Math_SinS(yaw);
+    eye->y = at->y + dist * Math_SinS(pitch);
+    eye->z = at->z + dist * Math_CosS(pitch) * Math_CosS(yaw);
+    return 1;
+}
+
 static s32 Player_TouchHeldIndex(s32 gid) {
     for (s32 i = 0; i < (s32)ARRAY_COUNT(sTouchHeldGids); i++) {
         if (sTouchHeldGids[i] == gid) {
@@ -2023,6 +2058,14 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
             f32 touchHeldScale = Player_TouchHeldScale(touchHeldGid) * adjS;
             Matrix_Scale(touchHeldScale, touchHeldScale, touchHeldScale, MTXMODE_APPLY);
             Matrix_Get(&sTouchHeldMtx);
+            {
+                // THAI: remember where the held model is (for the "freeze Link and zoom to hand" tuning option)
+                Vec3f touchHeldOrigin = { 0.0f, 0.0f, 0.0f };
+                Matrix_MultVec3f(&touchHeldOrigin, &sTouchHeldWorldPos);
+                sTouchHeldPlayerYaw = this->actor.shape.rot.y;
+                sTouchHeldFrame = play->gameplayFrames;
+                sTouchHeldPlay = play;
+            }
             sTouchHeldGid = touchHeldGid;
             Matrix_Pop();
         }

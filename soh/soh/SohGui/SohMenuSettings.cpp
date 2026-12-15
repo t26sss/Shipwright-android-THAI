@@ -756,6 +756,26 @@ void SohMenu::AddMenuSettings() {
             }
         })
         .Options(ButtonOptions().Tooltip(T("Picks the item that was last shown in Link's hand.")));
+    AddWidget(path, T("Freeze Link and Zoom To Hand"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.Preview"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().Tooltip(
+            T("Keeps Link standing still and zooms the camera in on the item in his hand, so it is easier to adjust. Close this menu to see it fully. It turns itself off when you change area.")));
+    AddWidget(path, T("Zoom Distance: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewDist"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions().Min(20).Max(200).DefaultValue(60).ShowButtons(true).Format("").Tooltip(
+            T("How far the camera is from the item. Smaller = closer.")));
+    AddWidget(path, T("Zoom Angle: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewAngle"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Moves the camera around Link. 0 = in front of Link, 180 = behind him, plus and minus = his two sides.")));
+    AddWidget(path, T("Zoom Tilt: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewTilt"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions().Min(-80).Max(80).DefaultValue(10).ShowButtons(true).Format("").Tooltip(
+            T("Raises or lowers the camera. Positive = the camera is higher and looks down.")));
     AddWidget(path, T("Axis 1 (X): %d"), WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditX"))
         .RaceDisable(false)

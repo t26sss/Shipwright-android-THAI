@@ -14,6 +14,7 @@
 extern bool Ship_Mobile_HasTouchCameraInput(void);
 extern void Ship_Mobile_HandleTouchCamera(f32* camX, f32* camY);
 extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
+extern s32 Player_TouchHeldPreviewView(Vec3f* eye, Vec3f* at);
 #endif
 
 s16 Camera_ChangeSettingFlags(Camera* camera, s16 setting, s16 flags);
@@ -7810,6 +7811,19 @@ Vec3s Camera_Update(Camera* camera) {
     } else {
         View_SetScale(&camera->play->view, 1.0f);
     }
+#ifdef __ANDROID__
+    {
+        // THAI: close-up of the held item while the "freeze Link and zoom to hand" tuning option is on
+        Vec3f thaiEye, thaiAt;
+        if ((camera->status == CAM_STAT_ACTIVE) && Player_TouchHeldPreviewView(&thaiEye, &thaiAt)) {
+            VecSph thaiAngle;
+            viewEye = thaiEye;
+            viewAt = thaiAt;
+            OLib_Vec3fDiffToVecSphGeo(&thaiAngle, &viewEye, &viewAt);
+            Camera_CalcUpFromPitchYawRoll(&viewUp, thaiAngle.pitch, thaiAngle.yaw, 0);
+        }
+    }
+#endif
     camera->play->view.fovy = viewFov;
     func_800AA358(&camera->play->view, &viewEye, &viewAt, &viewUp);
     camera->camDir.x = eyeAtAngle.pitch;
