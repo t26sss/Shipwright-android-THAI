@@ -1039,6 +1039,29 @@ static void Minimap_DrawEntranceIcons(PlayState* play, Color_RGB8 minimapColor) 
     CLOSE_DISPS(play->state.gfxCtx);
 }
 
+// THAI: Gold Skulltulas on the round / big minimap. Every Gold Skulltula that is currently loaded in the scene
+// (En_Sw) and has not been collected yet gets a gold dot at its position. Collected ones kill themselves when they
+// spawn (see EnSw_Init), so they are never in the list. Off-screen ones are pinned to the edge of the circle.
+static void Minimap_DrawGoldSkulltulas(PlayState* play) {
+    Actor* actor;
+    f32 tx, ty, ox, oy;
+
+    if (CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapGoldSkulltula"), 1) == 0) {
+        return;
+    }
+
+    for (actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor != NULL; actor = actor->next) {
+        if (actor->id != ACTOR_EN_SW || actor->update == NULL) {
+            continue;
+        }
+        Minimap_WorldToTexel(actor->world.pos.x, actor->world.pos.z, &tx, &ty);
+        Minimap_TexelToOffset(tx, ty, &ox, &oy);
+        Minimap_ClampOffset(&ox, &oy, MM_RADIUS - 3.5f);
+        Minimap_DrawDisc(play, ox, oy, sMMBig ? 4.0f : 3.2f, 12, 0, 0, 0, 255);
+        Minimap_DrawDisc(play, ox, oy, sMMBig ? 3.0f : 2.2f, 12, 255, 200, 0, 255);
+    }
+}
+
 // Player (dot in the middle) and the bar for the spot you came in from.
 void Minimap_DrawCompassIcons(PlayState* play) {
     Player* player = GET_PLAYER(play);
@@ -1079,6 +1102,8 @@ void Minimap_DrawCompassIcons(PlayState* play) {
         }
         Minimap_SetColor(play, lastEntranceColor.r, lastEntranceColor.g, lastEntranceColor.b, 255);
         Minimap_EmitFan(play, bx, by, NULL, NULL, 4);
+
+        Minimap_DrawGoldSkulltulas(play);
 
         // Player: a dot with a thin dark outline, in the middle (on the big map: where the player is)
         Minimap_DrawDisc(play, sMMPlayerOx, sMMPlayerOy, sMMBig ? 4.2f : 3.3f, 14, 0, 0, 0, 255);

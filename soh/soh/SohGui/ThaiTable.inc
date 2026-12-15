@@ -2139,3 +2139,5 @@
 { "While playing the Ocarina, the analog stick is replaced by a D-pad. Up / Left / Right / Down play the notes (C-up / C-left / C-right / C-down) and A plays the low D. Nothing else needs to be set up.", "ตอนเล่นโอคาริน่า จะเปลี่ยนจากอนาล็อกเป็นปุ่ม D-pad ขึ้น / ซ้าย / ขวา / ลง = โน้ต C-ขึ้น / C-ซ้าย / C-ขวา / C-ล่าง และปุ่ม A = โน้ต D ต่ำ ไม่ต้องตั้งค่าปุ่มที่อื่นเพิ่ม" },
 { "Edit Ocarina Button Positions", "แก้ไขตำแหน่งปุ่มโอคาริน่า" },
 { "Drag the D-pad, the pitch bend / vibrato buttons and A as they appear while playing the Ocarina. This is separate from the normal button positions. Tap the eye button to save and exit.", "ลากย้าย D-pad ปุ่มดัดเสียง/สั่นเสียง และปุ่ม A ตามที่แสดงตอนเล่นโอคาริน่า แยกจากตำแหน่งปุ่มปกติ แตะปุ่มรูปตาเพื่อบันทึกและออก" },
+{ "Show Gold Skulltulas on Minimap", "แสดงสกัลทูล่าทองคำบนมินิแมพ" },
+{ "On (default): a gold dot on the round minimap and the big map for every Gold Skulltula that is nearby and not collected yet.", "เปิด (ค่าเริ่มต้น): แสดงจุดสีทองบนมินิแมพวงกลมและแผนที่ใหญ่ ตรงตำแหน่งสกัลทูล่าทองคำทุกตัวที่อยู่ใกล้และยังไม่ได้เก็บ" },

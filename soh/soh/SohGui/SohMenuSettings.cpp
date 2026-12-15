@@ -911,6 +911,13 @@ void SohMenu::AddMenuSettings() {
                      .Tooltip(T("On (default): the round minimap with the magic and life arcs. Off: the original "
                                 "square minimap."))
                      .DefaultValue(true));
+    AddWidget(path, T("Show Gold Skulltulas on Minimap"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapGoldSkulltula"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions()
+                     .Tooltip(T("On (default): a gold dot on the round minimap and the big map for every Gold "
+                                "Skulltula that is nearby and not collected yet."))
+                     .DefaultValue(true));
     AddWidget(path, T("Circular Minimap Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("TouchMinimapSize"))
         .RaceDisable(false)
