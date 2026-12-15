@@ -8,6 +8,10 @@
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/Enhancements/savestate_serialize.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+
+// THAI: the item list page and the big map pause the game without opening the pause menu
+extern int TouchActions_ItemPageOpen(void);
+extern int TouchActions_MinimapBigOpen(void);
 #include <libultraship/bridge/consolevariablebridge.h>
 
 typedef enum {
@@ -899,7 +903,8 @@ void Environment_Update(PlayState* play, EnvironmentContext* envCtx, LightContex
         Rumble_ClearRequests();
     }
 
-    if (pauseCtx->state == 0) {
+    // THAI: also stop the day clock / sky / environment while the item list page or big map is open
+    if (pauseCtx->state == 0 && !TouchActions_ItemPageOpen() && !TouchActions_MinimapBigOpen()) {
         if ((play->pauseCtx.state == 0) && (play->pauseCtx.debugState == 0)) {
             if (play->skyboxId == SKYBOX_NORMAL_SKY) {
                 play->skyboxCtx.rot.y -= 0.001f;
