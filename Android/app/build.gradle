@@ -1,6 +1,6 @@
 def buildAsLibrary = project.hasProperty('BUILD_AS_LIBRARY');
 def buildAsApplication = !buildAsLibrary
-def androidAppVersionName = "9.3.1-android.2"
+def androidAppVersionName = "9.3.2-ports.3"
 def sohConfigFile = (project.findProperty('sohConfigFile') ?: "shipofharkinian.json").toString()
 if (buildAsApplication) {
     apply plugin: 'com.android.application'
@@ -22,7 +22,7 @@ android {
         }
         minSdkVersion 24
         targetSdkVersion 33
-        versionCode 19
+        versionCode 24
         versionName androidAppVersionName
     }
     signingConfigs {
@@ -165,6 +165,7 @@ tasks.register("prepareAndroidSupportAssets", Sync) {
     into layout.buildDirectory.dir("generated/sohSupportAssets")
     from("../../soh/assets/yml") { into "assets" }
     from("src/main/assets/gamecontrollerdb.txt")
+    from("src/main/assets/fonts") { into "fonts" }
     from(extractorVersionFile)
     from(provider { file(supportArchive.get()) }) { rename { "soh.o2r" } }
     doFirst {

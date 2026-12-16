@@ -1,3 +1,4 @@
+#include "soh/Enhancements/controls/ControllerHud.h"
 #include "CosmeticsEditor.h"
 #include "cosmeticsTypes.h"
 #include "authenticGfxPatches.h"
@@ -1604,20 +1605,6 @@ void C_Button_Dropdown(const char* Header_Title, const char* Table_ID, const cha
             DrawScaleSlider(Slider_ID, Slider_Scale_Value);
             ImGui::EndTable();
         }
-        std::shared_ptr<Ship::Controller> controller =
-            Ship::Context::GetRawInstance()->GetControlDeck()->GetControllerByPort(0);
-        for (auto [id, mapping] : controller->GetButton(BTN_DDOWN)->GetAllButtonMappings()) {
-            controller->GetButton(BTN_CUSTOM_OCARINA_NOTE_F4)->AddButtonMapping(mapping);
-        }
-        for (auto [id, mapping] : controller->GetButton(BTN_DRIGHT)->GetAllButtonMappings()) {
-            controller->GetButton(BTN_CUSTOM_OCARINA_NOTE_A4)->AddButtonMapping(mapping);
-        }
-        for (auto [id, mapping] : controller->GetButton(BTN_DLEFT)->GetAllButtonMappings()) {
-            controller->GetButton(BTN_CUSTOM_OCARINA_NOTE_B4)->AddButtonMapping(mapping);
-        }
-        for (auto [id, mapping] : controller->GetButton(BTN_DUP)->GetAllButtonMappings()) {
-            controller->GetButton(BTN_CUSTOM_OCARINA_NOTE_D5)->AddButtonMapping(mapping);
-        }
     }
     UIWidgets::PopStyleHeader();
 }
@@ -1738,7 +1725,7 @@ void Draw_Placements() {
                       CVAR_COSMETIC("HUD.CLeftButton"), CVAR_COSMETIC("HUD.CLeftButton.PosType"), 0.87f);
     C_Button_Dropdown("C Button Right position", "tablecrbtn", "C Button Right settings", "C Button Right",
                       CVAR_COSMETIC("HUD.CRightButton"), CVAR_COSMETIC("HUD.CRightButton.PosType"), 0.87f);
-    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) && ImGui::CollapsingHeader(SohGui::T("DPad items position"))) {
+    if (ControllerHud_DpadEquipsEnabled() && ImGui::CollapsingHeader(SohGui::T("DPad items position"))) {
         if (ImGui::BeginTable("tabledpaditems", 1, FlagsTable)) {
             ImGui::TableSetupColumn(SohGui::T("DPad items settings"), FlagsCell, TablesCellsWidth);
             Table_InitHeader(false);

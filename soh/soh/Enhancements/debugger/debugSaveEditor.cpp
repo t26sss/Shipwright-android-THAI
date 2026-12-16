@@ -1,3 +1,4 @@
+#include "soh/Enhancements/controls/ControllerHud.h"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -1011,7 +1012,7 @@ void DrawInventoryTab() {
     static bool restrictToValid = true;
 
     // Check if D-pad is enabled for border coloring
-    bool dpadEnabled = CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0);
+    bool dpadEnabled = ControllerHud_DpadEquipsEnabled();
 
     static bool syncButtons = true;
     Checkbox("Keep C/D-pad buttons in sync", &syncButtons,
@@ -1302,7 +1303,7 @@ void DrawInventoryTab() {
     UIWidgets::EndCard();
 
     // D-Pad Items card (D-Pad layout - force to column 1)
-    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0)) {
+    if (ControllerHud_DpadEquipsEnabled()) {
         UIWidgets::BeginCard("dpadItemsCard", 1);
         ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", SohGui::T("D-Pad Items"));
         ImGui::Spacing();

@@ -1,3 +1,4 @@
+#include "soh/Enhancements/controls/ControllerHud.h"
 /*
  * File: z_player.c
  * Overlay: ovl_player_actor
@@ -7,6 +8,7 @@
 #include <libultraship/libultra.h>
 #include "global.h"
 #include "soh/Enhancements/ManualJump/ManualJump.h"
+#include "soh/Enhancements/controls/TouchHud.h"
 
 #include "overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
 #include "overlays/actors/ovl_Door_Shutter/z_door_shutter.h"
@@ -2488,7 +2490,7 @@ extern u8 BombArrows_GetEffectiveButtonItem(s16 buttonIndex, u8 item);
 
 s32 Player_GetItemOnButton(PlayState* play, s32 index) {
     s32 item = ITEM_NONE;
-    if (index >= ((CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) ? 8 : 4)) {
+    if (index >= ((ControllerHud_DpadEquipsEnabled() != 0) ? 8 : 4)) {
         return ITEM_NONE;
     } else if (play->bombchuBowlingStatus != 0) {
         return (play->bombchuBowlingStatus > 0) ? ITEM_BOMBCHU : ITEM_NONE;
@@ -2505,11 +2507,11 @@ s32 Player_GetItemOnButton(PlayState* play, s32 index) {
     } else if (index == 5) {
         item = DPAD_ITEM(1);
     } else if (index == 6) {
-        item = DPAD_ITEM(2);
+        item = ControllerHud_EffectiveItem(6, DPAD_ITEM(2), true);
     } else if (index == 7) {
-        item = DPAD_ITEM(3);
+        item = ControllerHud_EffectiveItem(7, DPAD_ITEM(3), true);
     }
-    return BombArrows_GetEffectiveButtonItem(index, item);
+    return BombArrows_GetEffectiveButtonItem(index, ControllerHud_EffectiveItem(index, item, true));
 }
 
 /**
@@ -2530,9 +2532,9 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
         maskItemAction = this->currentMask - 1 + PLAYER_IA_MASK_KEATON;
 
         bool hasOnDpad = false;
-        if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+        if (ControllerHud_DpadEquipsEnabled() != 0) {
             for (int buttonIndex = 0; buttonIndex < 4; buttonIndex++) {
-                hasOnDpad |= Player_ItemIsItemAction(DPAD_ITEM(buttonIndex), maskItemAction);
+                hasOnDpad |= Player_ItemIsItemAction(ControllerHud_EffectiveItem(buttonIndex + 4, DPAD_ITEM(buttonIndex), true), maskItemAction);
             }
         }
         if (!Player_ItemIsItemAction(C_BTN_ITEM(0), maskItemAction) &&
@@ -2545,7 +2547,7 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
     if (!(this->stateFlags1 & (PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_IN_CUTSCENE)) && !func_8008F128(this)) {
         if (this->itemAction >= PLAYER_IA_FISHING_POLE) {
             bool hasOnDpad = false;
-            if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+            if (ControllerHud_DpadEquipsEnabled() != 0) {
                 for (int buttonIndex = 0; buttonIndex < 4; buttonIndex++) {
                     hasOnDpad |= Player_ItemIsInUse(this, Player_GetItemOnButton(play, buttonIndex + 4));
                 }
@@ -2975,7 +2977,7 @@ int func_80834E44(PlayState* play) {
 
 int func_80834E7C(PlayState* play) {
     u16 buttonsToCheck = BTN_A | BTN_B | BTN_CUP | BTN_CLEFT | BTN_CRIGHT | BTN_CDOWN;
-    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+    if (ControllerHud_DpadEquipsEnabled() != 0) {
         buttonsToCheck |= BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT;
     }
     return (play->shootingGalleryStatus != 0) &&
@@ -4338,7 +4340,9 @@ s32 Player_TryActionHandlerList(PlayState* play, Player* this, s8* actionHandler
                 return true;
             }
         }
-        if (updateUpperBody && !sUpperBodyIsBusy &&
+        // Steady carrying keeps the upper body busy every frame. The manual-jump
+        // policy validates the carry state and still rejects action transitions.
+        if (updateUpperBody && (!sUpperBodyIsBusy || (this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR)) &&
             GameInteractor_Should(VB_PLAYER_TRY_MANUAL_JUMP, false, this, play, sControlInput)) {
             return true;
         }
@@ -6354,7 +6358,7 @@ s32 Player_ActionHandler_Talk(Player* this, PlayState* play) {
                             this->stateFlags2 |= PLAYER_STATE2_NAVI_ALERT;
                         }
 
-                        if (!CHECK_BTN_ALL(sControlInput->press.button,
+                        if (!ControllerHud_NaviPressed() && !TouchHud_NaviPressed() && !CHECK_BTN_ALL(sControlInput->press.button,
                                            CVarGetInteger(CVAR_ENHANCEMENT("NaviOnL"), 0) ? BTN_L : BTN_CUP) &&
                             !forceTalkToNavi) {
                             return 0;
@@ -7652,7 +7656,7 @@ s32 Player_CanThrowCarriedActor(Player* this, Actor* actor) {
 
 s32 Player_ActionHandler_9(Player* this, PlayState* play) {
     u16 buttonsToCheck = BTN_A | BTN_B | BTN_CLEFT | BTN_CRIGHT | BTN_CDOWN;
-    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+    if (ControllerHud_DpadEquipsEnabled() != 0) {
         buttonsToCheck |= BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT;
     }
     if (GameInteractor_Should(VB_THROW_OR_PUT_DOWN_HELD_ITEM,
@@ -9818,7 +9822,7 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
             Actor* heldActor = this->heldActor;
 
             u16 buttonsToCheck = BTN_A | BTN_B | BTN_CLEFT | BTN_CRIGHT | BTN_CDOWN;
-            if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+            if (ControllerHud_DpadEquipsEnabled() != 0) {
                 buttonsToCheck |= BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT;
             }
             if (!func_80835644(play, this, heldActor) && (heldActor->id == ACTOR_EN_NIW) &&
@@ -10640,7 +10644,7 @@ void Player_Action_80846260(Player* this, PlayState* play) {
     }
 
     u16 buttonsToCheck = BTN_A | BTN_B | BTN_CLEFT | BTN_CRIGHT | BTN_CDOWN;
-    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+    if (ControllerHud_DpadEquipsEnabled() != 0) {
         buttonsToCheck |= BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT;
     }
     if (this->av2.actionVar2 == 0) {
@@ -13003,7 +13007,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
     }
 
     u16 buttonsToCheck = BTN_A | BTN_B | BTN_R | BTN_CUP | BTN_CLEFT | BTN_CRIGHT | BTN_CDOWN;
-    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+    if (ControllerHud_DpadEquipsEnabled() != 0) {
         buttonsToCheck |= BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT;
     }
     if ((this->csAction != 0) || (this->unk_6AD == 0) || (this->unk_6AD >= 4) || Player_UpdateHostileLockOn(this) ||
@@ -14274,17 +14278,15 @@ s32 func_8084DFF4(PlayState* play, Player* this) {
         }
     } else if (equipNow && Message_ShouldAdvanceSilent(play) && Message_GetState(&play->msgCtx) == TEXT_STATE_CHOICE) {
         if (play->msgCtx.choiceIndex == 0) { // Equip now? Yes
-
             if (equipItem >= ITEM_SWORD_KOKIRI && equipItem <= ITEM_SWORD_BGS) {
                 gSaveContext.equips.buttonItems[0] = equipItem;
                 Inventory_ChangeEquipment(EQUIP_TYPE_SWORD, equipItem - ITEM_SWORD_KOKIRI + 1);
+                Flags_UnsetInfTable(INFTABLE_SWORDLESS);
                 func_808328EC(this, NA_SE_IT_SWORD_PUTAWAY);
-
             } else if (equipItem >= ITEM_SHIELD_DEKU && equipItem <= ITEM_SHIELD_MIRROR) {
                 Inventory_ChangeEquipment(EQUIP_TYPE_SHIELD, equipItem - ITEM_SHIELD_DEKU + 1);
                 func_808328EC(&this->actor, NA_SE_IT_SHIELD_REMOVE);
                 Player_SetEquipmentData(play, this);
-
             } else if (equipItem == ITEM_TUNIC_GORON || equipItem == ITEM_TUNIC_ZORA) {
                 Inventory_ChangeEquipment(EQUIP_TYPE_TUNIC, equipItem - ITEM_TUNIC_KOKIRI + 1);
                 func_808328EC(this, NA_SE_PL_CHANGE_ARMS);

@@ -8,7 +8,11 @@ void SohStatsWindow::DrawElement() {
     ImGui::PushFont(OTRGlobals::Instance->fontMonoLarger);
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
 
-#if defined(_WIN32)
+#if defined(__ANDROID__)
+    ImGui::Text("%s", SohGui::T("Platform: Android"));
+#elif defined(__TVOS__)
+    ImGui::Text("%s", SohGui::T("Platform: tvOS"));
+#elif defined(_WIN32)
     ImGui::Text("%s", SohGui::T("Platform: Windows"));
 #elif defined(__IOS__)
     ImGui::Text("%s", SohGui::T("Platform: iOS"));

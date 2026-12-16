@@ -31,6 +31,14 @@ extern "C" {
 #include <variables.h>
 }
 
+#if defined(__IOS__)
+#include "ios/SOHiCloudSync.h"
+#include "ios/SOHNearbySync.h"
+#if !defined(__TVOS__)
+#include "ios/SOHUserFolderSync.h"
+#endif
+#endif
+
 extern "C" SaveContext gSaveContext;
 using namespace std::string_literals;
 
@@ -551,6 +559,12 @@ void SaveManager::SaveRandomizer(const SaveContext& saveContext, int sectionID, 
 void SaveManager::Init() {
     // Wait on saves that snuck through the Wait in OnExitGame
     ThreadPoolWait();
+#if defined(__IOS__)
+    SOHNearbySync_PrepareSaves();
+    if (CVarGetInteger(CVAR_SETTING("iCloudSync.Saves"), 0)) {
+        SOHiCloudSync_PrepareSaves();
+    }
+#endif
     const std::filesystem::path sSavePath(Ship::Context::GetPathRelativeToAppDirectory("Save"));
     const std::filesystem::path sGlobalPath = sSavePath / std::string("global.sav");
     auto sOldSavePath = Ship::Context::GetPathRelativeToAppDirectory("oot_save.sav");
@@ -600,6 +614,9 @@ void SaveManager::Init() {
     for (int fileNum = 0; fileNum < MaxFiles; fileNum++) {
         if (std::filesystem::exists(GetFileName(fileNum))) {
             StartupCheckAndInitMeta(fileNum);
+            if (fileMetaInfo[fileNum].quest == QUEST_MASTER || fileMetaInfo[fileNum].quest == QUEST_SPEEDRUN_MASTER) {
+                gSaveContext.ship.quest.id = QUEST_MASTER;
+            }
         }
     }
     saveBlock = nlohmann::json::object();
@@ -707,8 +724,10 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
         }
         fileMetaInfo[fileNum].equipment = baseBlock["inventory"]["equipment"];
         fileMetaInfo[fileNum].upgrades = baseBlock["inventory"]["upgrades"];
-        fileMetaInfo[fileNum].isMagicAcquired = baseBlock["isMagicAcquired"];
-        fileMetaInfo[fileNum].isDoubleMagicAcquired = baseBlock["isDoubleMagicAcquired"];
+        // saves before 5.1.0 called these magicAcquired and doubleMagic
+        fileMetaInfo[fileNum].isMagicAcquired = baseBlock.value("isMagicAcquired", baseBlock.value("magicAcquired", 0));
+        fileMetaInfo[fileNum].isDoubleMagicAcquired =
+            baseBlock.value("isDoubleMagicAcquired", baseBlock.value("doubleMagic", 0));
         fileMetaInfo[fileNum].rupees = baseBlock["rupees"];
         fileMetaInfo[fileNum].gsTokens = baseBlock["inventory"]["gsTokens"];
         // base version 1 and 2 called this doubleDefense
@@ -725,7 +744,8 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
         fileMetaInfo[fileNum].health = baseBlock["health"];
 
         // isMasterQuest arrived in base version 2
-        bool isMasterQuest = baseBlock.value("isMasterQuest", false);
+        // older saves store this as a number rather than a bool
+        bool isMasterQuest = baseBlock.value("isMasterQuest", 0) != 0;
         fileMetaInfo[fileNum].requiresOriginal = !isMasterQuest;
         fileMetaInfo[fileNum].requiresMasterQuest = isMasterQuest;
 
@@ -758,7 +778,12 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
             fileMetaInfo[fileNum].requiresOriginal = randoBlock["masterQuestDungeonCount"] < 12;
         }
 
-        nlohmann::json& statsBlock = sections["sohStats"]["data"];
+        // sohStats didn't exist in older saves
+        nlohmann::json statsBlock = nlohmann::json::object();
+        if (sections.contains("sohStats") && sections["sohStats"].contains("data") &&
+            sections["sohStats"]["data"].is_object()) {
+            statsBlock = sections["sohStats"]["data"];
+        }
         fileMetaInfo[fileNum].buildVersionMajor = statsBlock.value("buildVersionMajor", 0);
         fileMetaInfo[fileNum].buildVersionMinor = statsBlock.value("buildVersionMinor", 0);
         fileMetaInfo[fileNum].buildVersionPatch = statsBlock.value("buildVersionPatch", 0);
@@ -987,7 +1012,9 @@ void SaveManager::InitFileNormal() {
     gSaveContext.ship.maskMemory = PLAYER_MASK_NONE;
 
     // Init with normal quest unless only an MQ rom is provided
-    gSaveContext.ship.quest.id = OTRGlobals::Instance->HasOriginal() ? QUEST_NORMAL : QUEST_MASTER;
+    if (gSaveContext.gameMode != GAMEMODE_TITLE_SCREEN) {
+        gSaveContext.ship.quest.id = OTRGlobals::Instance->HasOriginal() ? QUEST_NORMAL : QUEST_MASTER;
+    }
 }
 
 // Debug saves start with shuffled abilities
@@ -1303,6 +1330,14 @@ void SaveManager::SaveFileThreaded(int fileNum, const SaveContext& saveContext, 
     InitMeta(fileNum);
     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnSaveFile>(fileNum, sectionID);
     SPDLOG_INFO("Save File Finish - fileNum: {}", fileNum);
+#if defined(__IOS__) && !defined(__TVOS__)
+    SOHUserFolderSync_Changed();
+#endif
+#if defined(__IOS__)
+    if (CVarGetInteger(CVAR_SETTING("iCloudSync.Saves"), 0)) {
+        SOHiCloudSync_LocalSaveChanged(GetFileName(fileNum).string().c_str());
+    }
+#endif
 }
 
 // SaveSection creates a copy of gSaveContext to prevent mid-save data modification, and passes its reference to
@@ -1341,7 +1376,14 @@ void SaveManager::SaveGlobal() {
     const std::filesystem::path sSavePath(Ship::Context::GetPathRelativeToAppDirectory("Save"));
     const std::filesystem::path sGlobalPath = sSavePath / std::string("global.sav");
 
-    WriteFileSafely(sGlobalPath, globalBlock.dump(1));
+    const bool saved = WriteFileSafely(sGlobalPath, globalBlock.dump(1));
+#if defined(__IOS__)
+    if (saved && CVarGetInteger(CVAR_SETTING("iCloudSync.Saves"), 0)) {
+        SOHiCloudSync_LocalSaveChanged(sGlobalPath.string().c_str());
+    }
+#else
+    (void)saved;
+#endif
 }
 
 void SaveManager::LoadFile(int fileNum) {
@@ -2505,17 +2547,28 @@ void SaveManager::CopyZeldaFile(int from, int to) {
     std::filesystem::copy_file(GetFileName(from), GetFileName(to));
 #endif
     fileMetaInfo[to] = fileMetaInfo[from];
+#if defined(__IOS__)
+    if (CVarGetInteger(CVAR_SETTING("iCloudSync.Saves"), 0)) {
+        SOHiCloudSync_LocalSaveChanged(GetFileName(to).string().c_str());
+    }
+#endif
 }
 
 void SaveManager::DeleteZeldaFile(int fileNum) {
-    if (std::filesystem::exists(GetFileName(fileNum))) {
-        std::filesystem::remove(GetFileName(fileNum));
+    const std::filesystem::path fileName = GetFileName(fileNum);
+    if (std::filesystem::exists(fileName)) {
+        std::filesystem::remove(fileName);
     }
     fileMetaInfo[fileNum].valid = false;
     fileMetaInfo[fileNum].quest = QUEST_NORMAL;
     fileMetaInfo[fileNum].requiresMasterQuest = false;
     fileMetaInfo[fileNum].requiresOriginal = false;
     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnDeleteFile>(fileNum);
+#if defined(__IOS__)
+    if (CVarGetInteger(CVAR_SETTING("iCloudSync.Saves"), 0)) {
+        SOHiCloudSync_LocalSaveDeleted(fileName.string().c_str());
+    }
+#endif
 }
 
 bool SaveManager::IsRandoFile() {

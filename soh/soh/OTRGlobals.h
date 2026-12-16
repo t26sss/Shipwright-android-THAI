@@ -45,6 +45,14 @@ class Context;
 
 struct ImFont;
 
+#if defined(__IOS__)
+const float minImGuiScale = 0.35f;
+const float maxImGuiScale = 1.0f;
+#else
+const float minImGuiScale = 0.65f;
+const float maxImGuiScale = 2.5f;
+#endif
+
 class OTRGlobals {
   public:
     static OTRGlobals* Instance;

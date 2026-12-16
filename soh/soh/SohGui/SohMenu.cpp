@@ -3,6 +3,9 @@
 
 #include "SohMenu.h"
 #include "ThaiText.h"
+#if defined(__IOS__) && !defined(__TVOS__)
+#include "ios/SOHiOSTouchControls.h"
+#endif
 
 extern "C" {
 extern PlayState* gPlayState;
@@ -167,7 +170,15 @@ void SohMenu::InitElement() {
 }
 
 void SohMenu::UpdateElement() {
+#if defined(__IOS__) && !defined(__TVOS__)
+    if (SOHiOS_ConsumeMenuToggleRequest()) {
+        ToggleVisibility();
+    }
+#endif
     Ship::Menu::UpdateElement();
+#if defined(__IOS__) && !defined(__TVOS__)
+    SOHiOS_SetTouchControlsMenuVisible(IsVisible());
+#endif
 }
 
 void SohMenu::Draw() {

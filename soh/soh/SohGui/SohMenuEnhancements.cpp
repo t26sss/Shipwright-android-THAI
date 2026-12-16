@@ -15,6 +15,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <soh/ResourceManagerHelpers.h>
 #include "soh/ShipInit.hpp"
+#include "soh/Enhancements/ManualJump/ManualJump.h"
 
 extern "C" {
 #include "functions.h"
@@ -372,6 +373,15 @@ void SohMenu::AddMenuEnhancements() {
         .Options(CheckboxOptions().Tooltip(
             T("Butterflies will transform into a fairy as soon as you approach them with a Deku Stick, "
             "skipping the need to stand still and let the butterfly land on your stick.")));
+
+    AddWidget(path, T("Manual Jump"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("ManualJump"))
+        .Callback([](WidgetInfo&) { ManualJump_EnsureDefaultBinding(); })
+        .Options(CheckboxOptions().Tooltip(
+            T("Enable experimental manual jumping instead of automatic ledge jumps. "
+              "For physical controllers, defaults to left-stick click (L3) when no Jump binding exists. "
+              "Change the controller binding and vaulting options under Settings > Controls > Manual Jump. "
+              "Configure touch Jump assignments under Settings > Touch Controls.")));
 
     AddWidget(path, T("Allow Dropping Throw-Only Objects"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("DropThrowOnlyObjects"))
@@ -1397,11 +1407,14 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("QuickBongoKill"))
         .Options(CheckboxOptions().Tooltip(
             T("Restore a bug from NTSC 1.0 that allows bypassing Bongo Bongo's intro cutscene to quickly kill him.")));
-    AddWidget(path, T("Early Eyeball Frog"), WIDGET_CVAR_CHECKBOX)
+    AddWidget(path, T("1.0 King Zora"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("EarlyEyeballFrog"))
-        .Options(CheckboxOptions().Tooltip(
-            T("Restores a bug from NTSC 1.0/1.1 that allows you to obtain the eyeball frog from King Zora "
-            "instead of the Zora Tunic by Holding Shield.")));
+        .Options(CheckboxOptions().Tooltip(T("Restores King Zora to his NTSC 1.0/1.1 functionality.\n"
+                                           "This allows for multiple glitches including \"Early Eyeball Frog\" "
+                                           "(which allows you to obtain the eyeball frog from King Zora instead of the "
+                                           "Zora Tunic by Holding Shield) and Text Transfer Glitch.\n"
+                                           "However this reintroduces harmful glitches with King Zora as well that "
+                                           "cause him to temporaraly become non-functional.")));
     AddWidget(path, T("Child Hookshot Softlock"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("ChildHookshotSoftlock"))
         .Options(CheckboxOptions().Tooltip(T("Using the Hookshot as child softlocks.")));
