@@ -1202,10 +1202,16 @@ public class MainActivity extends SDLActivity{
         mIsAiming = active;
     }
 
+    // SDL keeps the process alive after the game quits (Apply & Close in the mod menu, the Quit button). The native
+    // code's statics are then stale and the next launch in that same process crashes, so the game had to be opened
+    // twice. End the process once the activity is really finishing; the next launch starts clean.
     @Override
     protected void onDestroy() {
         activitySetupGate.close();
         super.onDestroy();
+        if (isFinishing()) {
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
     }
 
     @Override
@@ -3123,17 +3129,6 @@ public class MainActivity extends SDLActivity{
             }
         }
         if (buttonMinimapTap.getVisibility() != View.VISIBLE) buttonMinimapTap.setVisibility(View.VISIBLE);
-    }
-
-    // SDL keeps the process alive after the game quits (Apply & Close in the mod menu, the Quit button). The native
-    // code's statics are then stale and the next launch in that same process crashes, so the game had to be opened
-    // twice. End the process once the activity is really finishing; the next launch starts clean.
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (isFinishing()) {
-            android.os.Process.killProcess(android.os.Process.myPid());
-        }
     }
 
     // Slots only exist while the "Tap item icons" option is on (or while editing the layout).
