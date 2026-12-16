@@ -6,7 +6,7 @@
 
 namespace TouchHud {
 // Only used when no layout preference has been saved.
-constexpr int DefaultStyle = 3;
+constexpr int DefaultStyle = 0;
 // Kept in sync with Android's TouchBindings. These are game actions, not SDL
 // controller bindings; changing them must never edit ControlDeck mappings.
 enum Action { Disabled, ActionA, SwordB, Target, Shield, Navi, ItemLeft, ItemDown,
