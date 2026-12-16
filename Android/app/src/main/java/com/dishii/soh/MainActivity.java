@@ -1342,6 +1342,8 @@ public class MainActivity extends SDLActivity{
     private boolean touchEditMode = false;
     private float leftStickDefaultX = Float.NaN;
     private float leftStickDefaultY = Float.NaN;
+    private float leftStickFixedX = Float.NaN;
+    private float leftStickFixedY = Float.NaN;
 
     private static class MoveGroup {
         final String name;
