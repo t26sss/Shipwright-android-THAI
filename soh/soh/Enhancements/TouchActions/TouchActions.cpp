@@ -76,6 +76,15 @@ static bool TouchRecenterEnabled() {
     return ChangesAllowed() && !CVarGetInteger(CVAR_Z_RECENTERS_CAMERA, 0);
 }
 
+// Boss Rush runs in file 0xFE, which GameInteractor::IsSaveLoaded() does not count as a loaded save, so the item box
+// would never turn on there. Treat a running Boss Rush file as loaded too.
+static bool SaveLoadedForTouch() {
+    if (GameInteractor::IsSaveLoaded()) {
+        return true;
+    }
+    return gPlayState != nullptr && gSaveContext.gameMode == GAMEMODE_NORMAL && gSaveContext.fileNum == 0xFE;
+}
+
 // THAI: item box. One big item icon: tap its left / right side to switch item, tap the middle to open the item list
 // page (the game pauses). It uses the single item slot HUD, and turns "Tap Item Icons, A Uses Item" on by itself.
 static bool ItemBoxEnabled() {
@@ -256,7 +265,7 @@ extern "C" int TouchActions_ItemBoxRect(float* cx, float* cy, float* size) {
 
 // True while the item box mode is on (used to hide the C button circles even before the box rect arrives).
 extern "C" int TouchActions_ItemBoxMode(void) {
-    return (GameInteractor::IsSaveLoaded() && gPlayState != nullptr && gPlayState->pauseCtx.state == 0 && ItemBoxEnabled() && SingleItemEnabled()) ? 1 : 0;
+    return (SaveLoadedForTouch() && gPlayState != nullptr && gPlayState->pauseCtx.state == 0 && ItemBoxEnabled() && SingleItemEnabled()) ? 1 : 0;
 }
 
 // Used by the HUD (z_parameter.c): the slot whose item the single icon shows, or -1 for the normal HUD
@@ -1506,7 +1515,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetUseI
 
 // THAI: item box (see TouchActions_ItemPage* above)
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeIsItemBoxMode(JNIEnv*, jobject) {
-    return (GameInteractor::IsSaveLoaded() && gPlayState != nullptr && ItemBoxEnabled() && SingleItemEnabled()) ? JNI_TRUE : JNI_FALSE;
+    return (SaveLoadedForTouch() && gPlayState != nullptr && ItemBoxEnabled() && SingleItemEnabled()) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeOpenItemPage(JNIEnv*, jobject) {
