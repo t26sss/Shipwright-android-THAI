@@ -1144,6 +1144,14 @@ void SohMenu::AddMenuSettings() {
                                 "not shown."))
                      .ComboMap(touchGoldSkulltulaMap)
                      .DefaultIndex(1));
+    AddWidget(path, T("Connect Dungeon Rooms on Minimap"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapConnectRooms"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions()
+                     .Tooltip(T("On (default): in dungeons the minimap and the big map also show the rooms you have "
+                                "visited on the same floor, joined to the room you are in. The big map has + and - "
+                                "buttons to zoom out. Off: only the room you are in."))
+                     .DefaultValue(true));
     AddWidget(path, T("Circular Minimap Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("TouchMinimapSize"))
         .RaceDisable(false)
