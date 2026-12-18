@@ -1367,7 +1367,7 @@ void MapperWindow::DrawDiagram() {
                                ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
         const bool hovered = ImGui::IsItemHovered();
         if (hovered && !mSession.IsActive() && mJoystick != nullptr) {
-            Tooltip("Click to map this control. Right-click to clear it.");
+            Tooltip(SohGui::T("Click to map this control. Right-click to clear it."));
             if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
                 StartSession({ entry.binding });
             } else if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && bound) {
@@ -1504,7 +1504,7 @@ void MapperWindow::DrawActionButtons() {
     }
     PopStyleInput();
     ImGui::EndDisabled();
-    Tooltip("Name saved into usergamepadmappings.txt for this device. Commas are replaced with spaces.");
+    Tooltip(SohGui::T("Name saved into usergamepadmappings.txt for this device. Commas are replaced with spaces."));
 
     ImGui::BeginDisabled(busy || !haveDevice);
     PushStyleButton(THEME_COLOR);
@@ -1564,7 +1564,7 @@ void MapperWindow::DrawActionButtons() {
     }
     PopStyleButton();
     ImGui::EndDisabled();
-    Tooltip("Discards unsaved changes and reloads the mapping SDL is using for this device.");
+    Tooltip(SohGui::T("Discards unsaved changes and reloads the mapping SDL is using for this device."));
 
     ImGui::SameLine();
     ImGui::BeginDisabled(busy || !haveDevice);
@@ -1592,7 +1592,7 @@ void MapperWindow::DrawActionButtons() {
     }
     PopStyleButton();
     ImGui::EndDisabled();
-    Tooltip("SDL keeps the mapping in memory until the game restarts, so the device stays usable this session.");
+    Tooltip(SohGui::T("SDL keeps the mapping in memory until the game restarts, so the device stays usable this session."));
 
     ImGui::SameLine();
     ImGui::BeginDisabled(busy);
@@ -1615,8 +1615,8 @@ void MapperWindow::DrawActionButtons() {
     Checkbox("Include extra buttons", &mIncludeExtraButtons,
              CheckboxOptions()
                  .Color(THEME_COLOR)
-                 .Tooltip("Adds Guide, Misc and paddle/touchpad buttons - which most pads do not have - to the "
-                          "diagram and the Map All walk."));
+                 .Tooltip(SohGui::T("Adds Guide, Misc and paddle/touchpad buttons - which most pads do not have - to the "
+                          "diagram and the Map All walk.")));
     ImGui::EndDisabled();
 }
 
@@ -1682,8 +1682,8 @@ static void RegisterMapperWidgets() {
         .WindowName("Gamepad Mapper")
         .HideInSearch(true)
         .Options(WindowButtonOptions()
-                     .Tooltip("Build an SDL mapping for a gamepad the game does not recognize, or fix one that is "
-                              "mapped wrong. Saves to usergamepadmappings.txt.")
+                     .Tooltip(SohGui::T("Build an SDL mapping for a gamepad the game does not recognize, or fix one that is "
+                              "mapped wrong. Saves to usergamepadmappings.txt."))
                      .EmbedWindow(false));
 }
 

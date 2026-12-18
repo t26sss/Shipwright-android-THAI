@@ -121,24 +121,24 @@ static void HeldAdjSave() {
 
 #if defined(__ANDROID__) || (defined(__IOS__) && !defined(__TVOS__))
 static const std::map<int32_t, const char*> touchStyleMap = {
-    { 0, "Classic" }, { 1, "N64" }, { 2, "GameCube" }, { 3, "Modern" },
+    { 0, SohGui::T("Classic") }, { 1, "N64" }, { 2, SohGui::T("GameCube") }, { 3, SohGui::T("Modern") },
 };
 
 static const std::map<int32_t, const char*> touchActionMap = {
-    {TouchHud::Disabled, "Disabled"}, {TouchHud::ActionA, "Action / A"},
-    {TouchHud::SwordB, "Sword / B"}, {TouchHud::Target, "Target / N64 Z"},
-    {TouchHud::Shield, "Shield / R"}, {TouchHud::Navi, "Navi"},
-    {TouchHud::ItemLeft, "Left item / C-left"}, {TouchHud::ItemDown, "Down item / C-down"},
-    {TouchHud::ItemRight, "Right item / C-right"}, {TouchHud::ExtraL, "Extra / N64 L"},
-    {TouchHud::FirstPerson, "First-person / C-up"}, {TouchHud::Pause, "Pause / Start"},
-    {TouchHud::DpadUp, "Extra Item 1 / D-pad Up"}, {TouchHud::DpadDown, "Extra Item 2 / D-pad Down"},
-    {TouchHud::DpadLeft, "Extra Item 3 / D-pad Left"}, {TouchHud::DpadRight, "Extra Item 4 / D-pad Right"},
-    {TouchHud::ToggleMap, "Toggle minimap"},
-    {TouchHud::Modifier1, "Modifier 1 / M1"},
-    {TouchHud::Modifier2, "Modifier 2 / M2 (reset by default)"},
+    {TouchHud::Disabled, SohGui::T("Disabled")}, {TouchHud::ActionA, SohGui::T("Action / A")},
+    {TouchHud::SwordB, SohGui::T("Sword / B")}, {TouchHud::Target, SohGui::T("Target / N64 Z")},
+    {TouchHud::Shield, SohGui::T("Shield / R")}, {TouchHud::Navi, SohGui::T("Navi")},
+    {TouchHud::ItemLeft, SohGui::T("Left item / C-left")}, {TouchHud::ItemDown, SohGui::T("Down item / C-down")},
+    {TouchHud::ItemRight, SohGui::T("Right item / C-right")}, {TouchHud::ExtraL, SohGui::T("Extra / N64 L")},
+    {TouchHud::FirstPerson, SohGui::T("First-person / C-up")}, {TouchHud::Pause, SohGui::T("Pause / Start")},
+    {TouchHud::DpadUp, SohGui::T("Extra Item 1 / D-pad Up")}, {TouchHud::DpadDown, SohGui::T("Extra Item 2 / D-pad Down")},
+    {TouchHud::DpadLeft, SohGui::T("Extra Item 3 / D-pad Left")}, {TouchHud::DpadRight, SohGui::T("Extra Item 4 / D-pad Right")},
+    {TouchHud::ToggleMap, SohGui::T("Toggle minimap")},
+    {TouchHud::Modifier1, SohGui::T("Modifier 1 / M1")},
+    {TouchHud::Modifier2, SohGui::T("Modifier 2 / M2 (reset by default)")},
 };
 static const std::map<int32_t, const char*> touchNaviLocationMap = {
-    {0, "Fairy button (default)"}, {1, "D-pad Up"}, {2, "Z"}, {3, "Custom assignment"}
+    {0, SohGui::T("Fairy button (default)")}, {1, SohGui::T("D-pad Up")}, {2, "Z"}, {3, SohGui::T("Custom assignment")}
 };
 static std::array<std::array<int, TouchHud::BindingCount>, 4> touchBindingSnapshot;
 
@@ -406,12 +406,12 @@ void SohMenu::AddMenuSettings() {
 
     // General - Settings
     AddWidget(path, T("Menu Settings"), WIDGET_SEPARATOR_TEXT);
-    static const std::map<int32_t, const char*> uiLanguageOptions = { { 0, "English" }, { 1, "ไทย (Thai)" } };
-    AddWidget(path, "Menu Language / ภาษาเมนู", WIDGET_CVAR_COMBOBOX)
+    static const std::map<int32_t, const char*> uiLanguageOptions = { { 0, SohGui::T("English") }, { 1, SohGui::T("ไทย (Thai)") } };
+    AddWidget(path, SohGui::T("Menu Language / ภาษาเมนู"), WIDGET_CVAR_COMBOBOX)
         .CVar("gSettings.UILanguage")
         .RaceDisable(false)
         .Options(ComboboxOptions()
-                     .Tooltip("Restart the game to apply the new language.\nต้องเปิดเกมใหม่เพื่อเปลี่ยนภาษาเมนู")
+                     .Tooltip(SohGui::T("Restart the game to apply the new language.\nต้องเปิดเกมใหม่เพื่อเปลี่ยนภาษาเมนู"))
                      .ComboMap(uiLanguageOptions)
                      .DefaultIndex(0));
     AddWidget(path, T("Menu Theme"), WIDGET_CVAR_COMBOBOX)
@@ -498,9 +498,9 @@ void SohMenu::AddMenuSettings() {
         .Options(ButtonOptions().Tooltip(T("Opens the folder that contains the save and mods folders, etc.")));
 #endif
 #if defined(__IOS__)
-    AddWidget(path, "Save Conflicts", WIDGET_SEPARATOR_TEXT);
-    AddWidget(path, "Incoming Save Review", WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
-        ImGui::TextWrapped("Choose separately for each slot. Choices return to file select without saving current gameplay. Save your game first.");
+    AddWidget(path, SohGui::T("Save Conflicts"), WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, SohGui::T("Incoming Save Review"), WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
+        ImGui::TextWrapped("%s", SohGui::T("Choose separately for each slot. Choices return to file select without saving current gameplay. Save your game first."));
         bool any = false;
         for (int slot = 0; slot < 4; ++slot) {
             char summary[1024] = {};
@@ -509,25 +509,25 @@ void SohMenu::AddMenuSettings() {
             any = true;
             ImGui::PushID(slot);
             ImGui::TextWrapped("%s", summary);
-            if (versions == 1 && ImGui::Button("Use Incoming for This Slot")) SOHNearbySync_ChooseSlot(slot, 1);
-            if (versions > 1) ImGui::TextWrapped("Multiple incoming versions: keep local, then receive again from your preferred source.");
-            if (ImGui::Button("Keep Local for This Slot")) SOHNearbySync_ChooseSlot(slot, 0);
+            if (versions == 1 && ImGui::Button(SohGui::T("Use Incoming for This Slot"))) SOHNearbySync_ChooseSlot(slot, 1);
+            if (versions > 1) ImGui::TextWrapped("%s", SohGui::T("Multiple incoming versions: keep local, then receive again from your preferred source."));
+            if (ImGui::Button(SohGui::T("Keep Local for This Slot"))) SOHNearbySync_ChooseSlot(slot, 0);
             ImGui::PopID();
         }
         if (!any) ImGui::TextUnformatted("No incoming saves need review.");
     });
 #if !defined(__TVOS__)
-    AddWidget(path, "SOH in iCloud Drive", WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
+    AddWidget(path, SohGui::T("SOH in iCloud Drive"), WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
         char status[512] = {};
         SOHUserFolderSync_GetStatus(status, sizeof(status));
         ImGui::TextWrapped("%s", status);
-        ImGui::TextWrapped("User files sync automatically. External JSON and resource changes apply next launch. Local copies remain available offline.");
-        if (!SOHUserFolderSync_HasNativeFolder() && ImGui::Button("Choose Fallback Folder")) SOHUserFolderSync_ChooseFallback();
+        ImGui::TextWrapped("%s", SohGui::T("User files sync automatically. External JSON and resource changes apply next launch. Local copies remain available offline."));
+        if (!SOHUserFolderSync_HasNativeFolder() && ImGui::Button(SohGui::T("Choose Fallback Folder"))) SOHUserFolderSync_ChooseFallback();
     });
 #endif
 
-    AddWidget(path, "iCloud Save Sync", WIDGET_SEPARATOR_TEXT);
-    AddWidget(path, "Sync Saves with iCloud", WIDGET_CVAR_CHECKBOX)
+    AddWidget(path, SohGui::T("iCloud Save Sync"), WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, SohGui::T("Sync Saves with iCloud"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_SETTING("iCloudSync.Saves"))
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) {
@@ -537,9 +537,9 @@ void SohMenu::AddMenuSettings() {
         })
         .Options(CheckboxOptions()
                      .DefaultValue(0)
-                     .Tooltip("Synchronizes the three save slots and global save through the private iCloud account. "
-                              "On iOS, user files also mirror to the visible SOH folder in iCloud Drive. Apple TV uses its IP-address page for mods and other files."));
-    AddWidget(path, "Sync Saves Now", WIDGET_BUTTON)
+                     .Tooltip(SohGui::T("Synchronizes the three save slots and global save through the private iCloud account. "
+                              "On iOS, user files also mirror to the visible SOH folder in iCloud Drive. Apple TV uses its IP-address page for mods and other files.")));
+    AddWidget(path, SohGui::T("Sync Saves Now"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) {
             if (CVarGetInteger(CVAR_SETTING("iCloudSync.Saves"), 0)) {
@@ -547,8 +547,8 @@ void SohMenu::AddMenuSettings() {
             }
         })
         .Options(ButtonOptions().Tooltip(
-            "Checks for cloud changes and uploads newer local saves. A newer cloud save is loaded safely on restart."));
-    AddWidget(path, "iCloud Save Status", WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
+            SohGui::T("Checks for cloud changes and uploads newer local saves. A newer cloud save is loaded safely on restart.")));
+    AddWidget(path, SohGui::T("iCloud Save Status"), WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
         char status[384] = {};
         SOHiCloudSync_GetStatus(status, sizeof(status));
         ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x);
@@ -561,23 +561,23 @@ void SohMenu::AddMenuSettings() {
     });
 #endif
 #if defined(__TVOS__)
-    AddWidget(path, "Apple TV File Transfer", WIDGET_SEPARATOR_TEXT);
-    AddWidget(path, "File Transfer Status", WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
+    AddWidget(path, SohGui::T("Apple TV File Transfer"), WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, SohGui::T("File Transfer Status"), WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
         char status[512] = {};
         SOHTVOSFileServer_GetStatus(status, sizeof(status));
         ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x);
         ImGui::TextUnformatted(status);
         ImGui::PopTextWrapPos();
     });
-    AddWidget(path, "Start File Transfer", WIDGET_BUTTON)
+    AddWidget(path, SohGui::T("Start File Transfer"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) { SOHTVOSFileServer_Start(); })
         .Options(ButtonOptions().Tooltip(
-            "Starts a private web page for uploading game archives, legal ROMs, and mods from your home network."));
-    AddWidget(path, "Stop File Transfer", WIDGET_BUTTON)
+            SohGui::T("Starts a private web page for uploading game archives, legal ROMs, and mods from your home network.")));
+    AddWidget(path, SohGui::T("Stop File Transfer"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) { SOHTVOSFileServer_Stop(); })
-        .Options(ButtonOptions().Tooltip("Stops the local-network upload page."));
+        .Options(ButtonOptions().Tooltip(SohGui::T("Stops the local-network upload page.")));
 #endif
 
     AddWidget(path, T("Boot"), WIDGET_SEPARATOR_TEXT);
@@ -867,7 +867,7 @@ void SohMenu::AddMenuSettings() {
     path.sidebarName = "Controller HUD";
     path.column = SECTION_COLUMN_1;
     AddSidebarEntry("Settings", path.sidebarName, 1);
-    AddWidget(path, "Controller HUD Settings", WIDGET_CUSTOM)
+    AddWidget(path, SohGui::T("Controller HUD Settings"), WIDGET_CUSTOM)
         .CustomFunction([](WidgetInfo&) { DrawControllerHudOptions(); });
 
 #if defined(__ANDROID__) || (defined(__IOS__) && !defined(__TVOS__))
@@ -1223,30 +1223,30 @@ void SohMenu::AddMenuSettings() {
               "This is the existing shared item-unequip enhancement.")));
 
     path.column = SECTION_COLUMN_2;
-    AddWidget(path, "Touch Button Assignments", WIDGET_SEPARATOR_TEXT)
+    AddWidget(path, SohGui::T("Touch Button Assignments"), WIDGET_SEPARATOR_TEXT)
         .PreFunc([](WidgetInfo& info) { info.isHidden = CVarGetInteger(CVAR_SETTING("TouchControls.Style"), TouchHud::DefaultStyle) == 0; });
-    static const std::map<int32_t,const char*> touchCStickModes = {{0,"C-buttons"},{1,"Camera"}};
-    AddWidget(path,"C-stick Mode",WIDGET_CVAR_COMBOBOX)
+    static const std::map<int32_t,const char*> touchCStickModes = {{0,SohGui::T("C-buttons")},{1,SohGui::T("Camera")}};
+    AddWidget(path,SohGui::T("C-stick Mode"),WIDGET_CVAR_COMBOBOX)
         .CVar(CVAR_SETTING("TouchControls.GameCubeStickCamera"))
         .PreFunc([](WidgetInfo& info) { info.isHidden = CVarGetInteger(CVAR_SETTING("TouchControls.Style"), TouchHud::DefaultStyle) != 2; })
         .Callback([](WidgetInfo&) { SetMobileIntegratedTouch(); })
         .Options(ComboboxOptions().DefaultIndex(0).ComboMap(touchCStickModes).Tooltip(
-            "C-buttons or camera, never both. Camera requires Free Camera in Controls. "
-            "During ocarina play, follows Right Stick Ocarina Playback."));
-    AddWidget(path, "Enable Manual Jump (Experimental)", WIDGET_CVAR_CHECKBOX)
+            SohGui::T("C-buttons or camera, never both. Camera requires Free Camera in Controls. "
+            "During ocarina play, follows Right Stick Ocarina Playback.")));
+    AddWidget(path, SohGui::T("Enable Manual Jump (Experimental)"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("ManualJump"))
         .PreFunc([](WidgetInfo& info) { info.isHidden = CVarGetInteger(CVAR_SETTING("TouchControls.Style"), TouchHud::DefaultStyle) == 0; })
         .Callback([](WidgetInfo&) { SetMobileIntegratedTouch(); })
         .Options(CheckboxOptions().Tooltip(
-            "The existing Manual Jump enhancement. Enables grounded jumps and disables automatic ledge jumps. "
-            "Touch button choices below are separate from physical controller bindings."));
+            SohGui::T("The existing Manual Jump enhancement. Enables grounded jumps and disables automatic ledge jumps. "
+            "Touch button choices below are separate from physical controller bindings.")));
     static const std::map<int32_t,const char*> touchJumpButtons[3] = {
-        {{0,"Off"},{1,"C-left"},{2,"C-down"},{3,"C-right"}},
-        {{0,"Off"},{1,"X"},{2,"Y"},{3,"Z"}},
-        {{0,"Off"},{1,"X"},{2,"Y"},{3,"ZR"}}
+        {{0,SohGui::T("Off")},{1,SohGui::T("C-left")},{2,SohGui::T("C-down")},{3,SohGui::T("C-right")}},
+        {{0,SohGui::T("Off")},{1,"X"},{2,"Y"},{3,"Z"}},
+        {{0,SohGui::T("Off")},{1,"X"},{2,"Y"},{3,SohGui::T("ZR")}}
     };
     for (int style=1; style<=3; ++style) {
-        AddWidget(path,"Jump Button##TouchJump"+std::to_string(style),WIDGET_CVAR_COMBOBOX)
+        AddWidget(path,SohGui::T("Jump Button##TouchJump")+std::to_string(style),WIDGET_CVAR_COMBOBOX)
             .CVar(TouchHud::JumpCvar(style))
             .PreFunc([style](WidgetInfo& info) { info.isHidden = CVarGetInteger(CVAR_SETTING("TouchControls.Style"), TouchHud::DefaultStyle) != style; })
             .RaceDisable(false)
@@ -1255,19 +1255,19 @@ void SohMenu::AddMenuSettings() {
                 Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
             })
             .Options(ComboboxOptions().DefaultIndex(0).ComboMap(touchJumpButtons[style-1]).Tooltip(
-                "Manual Jump takes priority over this touch button's item assignment while enabled. "
+                SohGui::T("Manual Jump takes priority over this touch button's item assignment while enabled. "
                 "Off restores its saved assignment. If this button was Navi, Navi returns to the Fairy/C-up control. "
-                "Physical controller bindings are unchanged."));
+                "Physical controller bindings are unchanged.")));
     }
-    static const std::map<int32_t,const char*> touchVaultModes = {{0,"Automatic"},{1,"Manual"}};
-    AddWidget(path,"Vaulting Mode",WIDGET_CVAR_COMBOBOX)
+    static const std::map<int32_t,const char*> touchVaultModes = {{0,SohGui::T("Automatic")},{1,SohGui::T("Manual")}};
+    AddWidget(path,SohGui::T("Vaulting Mode"),WIDGET_CVAR_COMBOBOX)
         .CVar(CVAR_ENHANCEMENT("ManualJumpVaultMode"))
         .PreFunc([](WidgetInfo& info) { info.isHidden = CVarGetInteger(CVAR_SETTING("TouchControls.Style"), TouchHud::DefaultStyle) == 0; })
         .Options(ComboboxOptions().DefaultIndex(1).ComboMap(touchVaultModes).Tooltip(
-            "The shared Manual Jump gameplay option: Automatic keeps native vaults and short step-ups. "
+            SohGui::T("The shared Manual Jump gameplay option: Automatic keeps native vaults and short step-ups. "
             "Manual requires Jump while moving into these obstacles, with a 180 ms buffer. "
-            "Tall climbs and A-button climbing remain unchanged. Manual Jump must be enabled."));
-    AddWidget(path, "Navi Button", WIDGET_CVAR_COMBOBOX)
+            "Tall climbs and A-button climbing remain unchanged. Manual Jump must be enabled.")));
+    AddWidget(path, SohGui::T("Navi Button"), WIDGET_CVAR_COMBOBOX)
         .CVar(CVAR_SETTING("TouchControls.GameCubeNaviLocation"))
         .PreFunc([](WidgetInfo& info) { info.isHidden = CVarGetInteger(CVAR_SETTING("TouchControls.Style"), TouchHud::DefaultStyle) != 2; })
         .RaceDisable(false)
@@ -1288,8 +1288,8 @@ void SohMenu::AddMenuSettings() {
             Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
         })
         .Options(ComboboxOptions().DefaultIndex(0).ComboMap(touchNaviLocationMap).Tooltip(
-            "Defaults to the small Fairy button. D-pad Up and Z swap their current function with Navi, "
-            "so no item input is lost. Physical controllers are unchanged."));
+            SohGui::T("Defaults to the small Fairy button. D-pad Up and Z swap their current function with Navi, "
+            "so no item input is lost. Physical controllers are unchanged.")));
     static const char* labels[3][TouchHud::BindingCount] = {
         {"A", "B", "C-left", "C-down", "C-right", "C-up", "Z", "L", "R", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Start", "Fairy / utility", "Map"},
         {"A", "B", "Y", "Z", "X", "C-up", "L", "Extra", "R", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Start", "Fairy / utility", "Map"},
@@ -1320,12 +1320,12 @@ void SohMenu::AddMenuSettings() {
                 Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
             })
             .Options(ComboboxOptions().DefaultIndex(TouchHud::DefaultAction(style, i)).ComboMap(touchActionMap).Tooltip(
-                "Touch-only assignment for this preset. Selecting an assigned action swaps the two touch buttons. "
+                SohGui::T("Touch-only assignment for this preset. Selecting an assigned action swaps the two touch buttons. "
                 "Item icons and prompts follow these assignments. Physical controller bindings are unchanged. "
                 "M1/M2 use the existing shared modifier effects. Warning: M2 resets the game by default; "
-                "check Settings > General > Reset Button Combination before assigning it."));
+                "check Settings > General > Reset Button Combination before assigning it.")));
     }
-    AddWidget(path, "Restore Default Assignments", WIDGET_BUTTON)
+    AddWidget(path, SohGui::T("Restore Default Assignments"), WIDGET_BUTTON)
         .PreFunc([](WidgetInfo& info) { info.isHidden = CVarGetInteger(CVAR_SETTING("TouchControls.Style"), TouchHud::DefaultStyle) == 0; })
         .RaceDisable(false)
         .Callback([](WidgetInfo&) {
@@ -1335,7 +1335,7 @@ void SohMenu::AddMenuSettings() {
             CVarSetInteger(TouchHud::JumpCvar(style), 0);
             SetMobileIntegratedTouch();
             Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-        }).Options(ButtonOptions().Tooltip("Restores only this preset's touch assignments. Positions, sizes and physical controllers are unchanged."));
+        }).Options(ButtonOptions().Tooltip(SohGui::T("Restores only this preset's touch assignments. Positions, sizes and physical controllers are unchanged.")));
 
     // Keep the platform's persisted overlay state aligned with the native CVars after relaunches.
     SetMobileTouchFaceButtonLayout(CVarGetInteger(CVAR_SETTING("TouchControls.FaceButtonLayout"), 0));

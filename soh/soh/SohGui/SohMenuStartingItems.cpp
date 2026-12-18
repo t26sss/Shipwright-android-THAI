@@ -157,7 +157,7 @@ void DrawStartingItemsMenu(WidgetInfo& info) {
     bool disableEditingRandoSettings = generating || CVarGetInteger(CVAR_GENERAL("OnFileSelectNameEntry"), 0);
     ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0) || disableEditingRandoSettings);
 
-    ImGui::SeparatorText("Equipment");
+    ImGui::SeparatorText(SohGui::T("Equipment"));
     StartingItemToggle(RSK_STARTING_KOKIRI_SWORD, ITEM_SWORD_KOKIRI);
     ImGui::SameLine();
     StartingItemToggle(RSK_STARTING_MASTER_SWORD, ITEM_SWORD_MASTER);
@@ -214,7 +214,7 @@ void DrawStartingItemsMenu(WidgetInfo& info) {
         ImGui::SetTooltip("%s", T("Disabled because Shuffle Child's Wallet is on."));
     }
 
-    ImGui::SeparatorText("Items");
+    ImGui::SeparatorText(SohGui::T("Items"));
     bool stickBagShuffled =
         CVarGetInteger(Rando::Settings::GetInstance()->GetOption(RSK_SHUFFLE_DEKU_STICK_BAG).GetCVarName().c_str(),
                        0) != 0;
@@ -335,7 +335,7 @@ void DrawStartingItemsMenu(WidgetInfo& info) {
     ImGui::SameLine();
     StartingItemToggle(RSK_STARTING_MASK_OF_TRUTH, ITEM_MASK_TRUTH);
 
-    ImGui::SeparatorText("Songs");
+    ImGui::SeparatorText(SohGui::T("Songs"));
     StartingSongToggle(RSK_STARTING_ZELDAS_LULLABY, QUEST_SONG_LULLABY);
     ImGui::SameLine();
     StartingSongToggle(RSK_STARTING_EPONAS_SONG, QUEST_SONG_EPONA);
@@ -362,7 +362,7 @@ void DrawStartingItemsMenu(WidgetInfo& info) {
     ImGui::SameLine();
     StartingSongToggle(RSK_STARTING_SCARECROWS_SONG, "RG_SCARECROWS_SONG", "RG_SCARECROWS_SONG_Faded");
 
-    ImGui::SeparatorText("Other");
+    ImGui::SeparatorText(SohGui::T("Other"));
     StartingItemCombobox(RSK_LINKS_POCKET);
     // The reward type only applies when Link's Pocket grants a dungeon reward.
     if (CVarGetInteger(Rando::Settings::GetInstance()->GetOption(RSK_LINKS_POCKET).GetCVarName().c_str(),

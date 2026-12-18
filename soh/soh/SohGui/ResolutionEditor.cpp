@@ -32,13 +32,13 @@ namespace SohGui {
 extern std::shared_ptr<SohMenu> mSohMenu;
 enum setting { UPDATE_aspectRatioX, UPDATE_aspectRatioY, UPDATE_verticalPixelCount };
 
-std::map<int32_t, const char*> aspectRatioPresetLabels = { { 0, "Off" },
-                                                           { 1, "Custom" },
-                                                           { 2, "Original (4:3)" },
-                                                           { 3, "Widescreen (16:9)" },
-                                                           { 4, "Nintendo 3DS (5:3)" },
+std::map<int32_t, const char*> aspectRatioPresetLabels = { { 0, SohGui::T("Off") },
+                                                           { 1, SohGui::T("Custom") },
+                                                           { 2, SohGui::T("Original (4:3)") },
+                                                           { 3, SohGui::T("Widescreen (16:9)") },
+                                                           { 4, SohGui::T("Nintendo 3DS (5:3)") },
                                                            { 5, "16:10 (8:5)" },
-                                                           { 6, "Ultrawide (21:9)" } };
+                                                           { 6, SohGui::T("Ultrawide (21:9)") } };
 const float aspectRatioPresetsX[] = { 0.0f, 16.0f, 4.0f, 16.0f, 5.0f, 16.0f, 21.0f };
 const float aspectRatioPresetsY[] = { 0.0f, 9.0f, 3.0f, 9.0f, 3.0f, 10.0f, 9.0f };
 const int default_aspectRatio = 1; // Default combo list option
@@ -105,7 +105,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
         SohGui::T("Set fixed vertical resolution (disables resolution slider)"),
         CVAR_PREFIX_ADVANCED_RESOLUTION ".VerticalResolutionToggle",
         UIWidgets::CheckboxOptions({ { .disabled = disabled_everything } })
-            .Tooltip("Override the resolution scale slider and use the settings below, irrespective of window size.")
+            .Tooltip(SohGui::T("Override the resolution scale slider and use the settings below, irrespective of window size."))
             .Color(THEME_COLOR));
     // if (disabled_pixelCount || disabled_everything) { // Hide pixel count controls.
     //     UIWidgets::DisableComponent(ImGui::GetStyle().Alpha * 0.5f);
@@ -188,7 +188,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
         UIWidgets::CVarCheckbox(
             SohGui::T("Pixel Perfect Mode"), CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode",
             UIWidgets::CheckboxOptions({ { .disabled = disabled_pixelCount || disabled_everything } })
-                .Tooltip("Don't scale image to fill window.")
+                .Tooltip(SohGui::T("Don't scale image to fill window."))
                 .Color(THEME_COLOR));
         if (disabled_pixelCount && CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode", 0)) {
             CVarSetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".PixelPerfectMode", 0);
@@ -205,7 +205,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
                 .Min(1)
                 .Max(max_integerScaleFactor)
                 .DefaultValue(1)
-                .Tooltip("Integer scales the image. Only available in Pixel Perfect Mode.")
+                .Tooltip(SohGui::T("Integer scales the image. Only available in Pixel Perfect Mode."))
                 .Color(THEME_COLOR));
         // Display warning if size is being clamped or if framebuffer is larger than viewport.
         if (!disabled_pixelPerfectMode &&
@@ -221,7 +221,7 @@ void ResolutionCustomWidget(WidgetInfo& info) {
             UIWidgets::CheckboxOptions({ { .disabled = disabled_pixelPerfectMode } })
                 .DefaultValue(true)
                 .Color(THEME_COLOR)
-                .Tooltip("Automatically sets scale factor to fit window. Only available in Pixel Perfect Mode."));
+                .Tooltip(SohGui::T("Automatically sets scale factor to fit window. Only available in Pixel Perfect Mode.")));
         if (CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.FitAutomatically", 0)) {
             // This is just here to update the value shown on the slider.
             // The function in LUS to handle this setting will ignore IntegerScaleFactor while active.
@@ -294,13 +294,13 @@ void ResolutionCustomWidget(WidgetInfo& info) {
                     "(Makes screen bounds take priority over specified factor.)"),
                     CVAR_PREFIX_ADVANCED_RESOLUTION ".IntegerScale.NeverExceedBounds",
                     UIWidgets::CheckboxOptions({ { .disabled = disabled_neverExceedBounds } })
-                        .Tooltip("Prevents integer scaling factor from exceeding screen bounds.\n\n"
+                        .Tooltip(std::string(SohGui::T("Prevents integer scaling factor from exceeding screen bounds.\n\n"
                                  "Enabled: Will clamp the scaling factor and display a gentle warning in the "
                                  "resolution editor.\n"
                                  "Disabled: Will allow scaling to exceed screen bounds, for users who want to crop "
-                                 "overscan.\n\n"
-                                 " " ICON_FA_INFO_CIRCLE
-                                 " Please note that exceeding screen bounds may show a scroll bar on-screen.")
+                                 "overscan.\n\n")) +
+                                 " " ICON_FA_INFO_CIRCLE " " +
+                                 SohGui::T("Please note that exceeding screen bounds may show a scroll bar on-screen."))
                         .Color(THEME_COLOR)
                         .DefaultValue(true))) {
 

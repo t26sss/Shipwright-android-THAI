@@ -254,7 +254,7 @@ void SohInputEditorWindow::DrawButtonLineAddMappingButton(uint8_t port, N64Butto
 
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
-        ImGui::Text("Press any button,\nmove any axis,\nor press any key\nto add mapping");
+        ImGui::Text("%s", SohGui::T("Press any button,\nmove any axis,\nor press any key\nto add mapping"));
         if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
@@ -318,7 +318,7 @@ void SohInputEditorWindow::DrawButtonLineEditMappingButton(uint8_t port, N64Butt
 
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
-        ImGui::Text("Press any button,\nmove any axis,\nor press any key\nto edit mapping");
+        ImGui::Text("%s", SohGui::T("Press any button,\nmove any axis,\nor press any key\nto edit mapping"));
         if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
@@ -360,8 +360,8 @@ void SohInputEditorWindow::DrawButtonLineEditMappingButton(uint8_t port, N64Butt
 
         if (ImGui::BeginPopup(popupId.c_str())) {
             mInputEditorPopupOpen = true;
-            ImGui::Text("Axis Threshold\n\nThe extent to which the joystick\nmust be moved or the trigger\npressed to "
-                        "initiate the assigned\nbutton action.");
+            ImGui::Text("%s", SohGui::T("Axis Threshold\n\nThe extent to which the joystick\nmust be moved or the trigger\npressed to "
+                        "initiate the assigned\nbutton action."));
 
             auto globalSettings = Ship::Context::GetRawInstance()->GetControlDeck()->GetGlobalSDLDeviceSettings();
 
@@ -497,7 +497,7 @@ void SohInputEditorWindow::DrawStickDirectionLineAddMappingButton(uint8_t port, 
 
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
-        ImGui::Text("Press any button,\nmove any axis,\nor press any key\nto add mapping");
+        ImGui::Text("%s", SohGui::T("Press any button,\nmove any axis,\nor press any key\nto add mapping"));
         if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
@@ -583,7 +583,7 @@ void SohInputEditorWindow::DrawStickDirectionLineEditMappingButton(uint8_t port,
 
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
-        ImGui::Text("Press any button,\nmove any axis,\nor press any key\nto edit mapping");
+        ImGui::Text("%s", SohGui::T("Press any button,\nmove any axis,\nor press any key\nto edit mapping"));
         if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
@@ -863,7 +863,7 @@ void SohInputEditorWindow::DrawAddRumbleMappingButton(uint8_t port) {
 
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
-        ImGui::Text("Press any button\nor move any axis\nto add rumble device");
+        ImGui::Text("%s", SohGui::T("Press any button\nor move any axis\nto add rumble device"));
         if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
@@ -1046,7 +1046,7 @@ void SohInputEditorWindow::DrawAddLEDMappingButton(uint8_t port) {
 
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
-        ImGui::Text("Press any button\nor move any axis\nto add LED device");
+        ImGui::Text("%s", SohGui::T("Press any button\nor move any axis\nto add LED device"));
         if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
@@ -1105,11 +1105,11 @@ void SohInputEditorWindow::DrawLEDSection(uint8_t port) {
                     UIWidgets::ComboboxOptions()
                         .Color(THEME_COLOR)
                         .DefaultIndex(LED_SOURCE_TUNIC_ORIGINAL)
-                        .Tooltip("Health\n- Red when health critical (13-20% depending on max health)\n- Yellow when "
+                        .Tooltip(SohGui::T("Health\n- Red when health critical (13-20% depending on max health)\n- Yellow when "
                                  "health < 40%. Green otherwise.\n\n"
                                  "Tunics: colors will mirror currently equipped tunic, whether original or the current "
                                  "values in Cosmetics Editor.\n\n"
-                                 "Custom: single, solid color"));
+                                 "Custom: single, solid color")));
                 if (CVarGetInteger(CVAR_SETTING("LEDColorSource"), 1) == LED_SOURCE_CUSTOM) {
                     UIWidgets::Spacer(3);
                     auto port1Color = CVarGetColor24(CVAR_SETTING("LEDPort1Color"), { 255, 255, 255 });
@@ -1134,7 +1134,7 @@ void SohInputEditorWindow::DrawLEDSection(uint8_t port) {
                                     .Max(1.0f)
                                     .DefaultValue(1.0f)
                                     .ShowButtons(true)
-                                    .Tooltip("Sets the brightness of controller LEDs. 0% brightness = LEDs off."));
+                                    .Tooltip(SohGui::T("Sets the brightness of controller LEDs. 0% brightness = LEDs off.")));
                 CVarCheckbox(
                     SohGui::T("Critical Health Override"), CVAR_SETTING("LEDCriticalOverride"),
                     CheckboxOptions({ { .disabled = CVarGetInteger(CVAR_SETTING("LEDColorSource"),
@@ -1142,7 +1142,7 @@ void SohInputEditorWindow::DrawLEDSection(uint8_t port) {
                                         .disabledTooltip = "Override redundant for health source." } })
                         .DefaultValue(true)
                         .Tooltip(
-                            "Shows red color when health is critical, otherwise displays according to color source."));
+                            SohGui::T("Shows red color when health is critical, otherwise displays according to color source.")));
             }
             ImGui::TreePop();
         }
@@ -1175,7 +1175,7 @@ void SohInputEditorWindow::DrawAddGyroMappingButton(uint8_t port) {
 
     if (ImGui::BeginPopup(popupId.c_str())) {
         mInputEditorPopupOpen = true;
-        ImGui::Text("Press any button\nor move any axis\nto add gyro device");
+        ImGui::Text("%s", SohGui::T("Press any button\nor move any axis\nto add gyro device"));
         if (ImGui::Button(SohGui::T("Cancel"))) {
             mInputEditorPopupOpen = false;
             ImGui::CloseCurrentPopup();
@@ -1197,7 +1197,7 @@ void SohInputEditorWindow::DrawGyroSection(uint8_t port) {
 #if defined(__ANDROID__) || defined(__IOS__) || defined(__TVOS__)
     MobileGyro::Ensure(port);
     bool enabled = MobileGyro::Enabled(port);
-    if (ImGui::Checkbox("Enable Gyro", &enabled))
+    if (ImGui::Checkbox(SohGui::T("Enable Gyro"), &enabled))
         MobileGyro::Enable(port, enabled);
     if (!enabled)
         return;
@@ -1209,7 +1209,7 @@ void SohInputEditorWindow::DrawGyroSection(uint8_t port) {
 #endif
     ImGui::SetNextItemWidth(SCALE_IMGUI_SIZE(180));
     if (showSourceSelector && ImGui::BeginCombo("Gyro Source", MobileGyro::SelectedName(port).c_str())) {
-        if (MobileGyro::BuiltinAvailable() && ImGui::Selectable("Built-in gyro", !MobileGyro::UsesController(port)))
+        if (MobileGyro::BuiltinAvailable() && ImGui::Selectable(SohGui::T("Built-in gyro"), !MobileGyro::UsesController(port)))
             MobileGyro::Select(port, nullptr);
         const auto sources = MobileGyro::Sources();
         for (const auto& entry : sources) {
@@ -1337,7 +1337,7 @@ void SohInputEditorWindow::DrawGyroSection(uint8_t port) {
         ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPos().x, ImGui::GetCursorPos().y - SCALE_IMGUI_SIZE(8)));
     } else {
 #ifdef __ANDROID__
-        if (ImGui::Button("Enable gyro")) {
+        if (ImGui::Button(SohGui::T("Enable gyro"))) {
             auto gyro = Ship::Context::GetRawInstance()->GetControlDeck()->GetControllerByPort(port)->GetGyro();
             auto newMapping = std::make_shared<Ship::SDLGyroMapping>(port, 1.0f, 0.0f, 0.0f, 0.0f);
             gyro->SetGyroMapping(newMapping);
@@ -1471,34 +1471,34 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
     CVarCheckbox(SohGui::T("Right Stick Aiming"), CVAR_SETTING("Controls.RightStickAim"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
-                     .Tooltip("Allows for aiming with the right stick in:\n-First-Person/C-Up view\n-Weapon Aiming"));
+                     .Tooltip(SohGui::T("Allows for aiming with the right stick in:\n-First-Person/C-Up view\n-Weapon Aiming")));
     CVarCheckbox(SohGui::T("Allow moving while in first-person mode"), CVAR_SETTING("MoveInFirstPerson"),
                  CheckboxOptions({ { .disabled = !CVarGetInteger(CVAR_SETTING("Controls.RightStickAim"), 0),
                                      .disabledTooltip = "Forced off because Right Stick Aiming is disabled." } })
                      .Color(THEME_COLOR)
-                     .Tooltip("Changes the left stick to move the player while in first-person mode"));
+                     .Tooltip(SohGui::T("Changes the left stick to move the player while in first-person mode")));
     CVarCheckbox(SohGui::T("Invert Aiming X Axis"), CVAR_SETTING("Controls.InvertAimingXAxis"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
-                     .Tooltip("Inverts the Camera X Axis in:\n-First-Person/C-Up view\n-Weapon Aiming"));
+                     .Tooltip(SohGui::T("Inverts the Camera X Axis in:\n-First-Person/C-Up view\n-Weapon Aiming")));
     CVarCheckbox(SohGui::T("Invert Aiming Y Axis"), CVAR_SETTING("Controls.InvertAimingYAxis"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .DefaultValue(true)
-                     .Tooltip("Inverts the Camera Y Axis in:\n-First-Person/C-Up view\n-Weapon Aiming"));
+                     .Tooltip(SohGui::T("Inverts the Camera Y Axis in:\n-First-Person/C-Up view\n-Weapon Aiming")));
     CVarCheckbox(SohGui::T("Invert Shield Aiming X Axis"), CVAR_SETTING("Controls.InvertShieldAimingXAxis"),
-                 CheckboxOptions().Color(THEME_COLOR).DefaultValue(true).Tooltip("Inverts the Shield Aiming X Axis"));
+                 CheckboxOptions().Color(THEME_COLOR).DefaultValue(true).Tooltip(SohGui::T("Inverts the Shield Aiming X Axis")));
     CVarCheckbox(SohGui::T("Invert Shield Aiming Y Axis"), CVAR_SETTING("Controls.InvertShieldAimingYAxis"),
-                 CheckboxOptions().Color(THEME_COLOR).Tooltip("Inverts the Shield Aiming Y Axis"));
+                 CheckboxOptions().Color(THEME_COLOR).Tooltip(SohGui::T("Inverts the Shield Aiming Y Axis")));
     CVarCheckbox(SohGui::T("Invert Z-Weapon Aiming Y Axis"), CVAR_SETTING("Controls.InvertZAimingYAxis"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .DefaultValue(true)
-                     .Tooltip("Inverts the Camera Y Axis in:\n-Z-Weapon Aiming"));
+                     .Tooltip(SohGui::T("Inverts the Camera Y Axis in:\n-Z-Weapon Aiming")));
     CVarCheckbox(SohGui::T("Disable Auto-Centering in First-Person View"), CVAR_SETTING("DisableFirstPersonAutoCenterView"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
-                     .Tooltip("Prevents the C-Up view from auto-centering, allowing for Gyro Aiming"));
+                     .Tooltip(SohGui::T("Prevents the C-Up view from auto-centering, allowing for Gyro Aiming")));
     if (CVarCheckbox(SohGui::T("Enable Custom Aiming/First-Person sensitivity"),
                      CVAR_SETTING("FirstPersonCameraSensitivity.Enabled"), CheckboxOptions().Color(THEME_COLOR))) {
         if (!CVarGetInteger(CVAR_SETTING("FirstPersonCameraSensitivity.Enabled"), 0)) {
@@ -1535,10 +1535,10 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
 
     SohGui::mSohMenu->MenuDrawItem(freeLook, THEME_COLOR);
     CVarCheckbox(SohGui::T("Invert Camera X Axis"), CVAR_SETTING("FreeLook.InvertXAxis"),
-                 CheckboxOptions().Color(THEME_COLOR).Tooltip("Inverts the Camera X Axis in:\n-Free look"));
+                 CheckboxOptions().Color(THEME_COLOR).Tooltip(SohGui::T("Inverts the Camera X Axis in:\n-Free look")));
     CVarCheckbox(
         SohGui::T("Invert Camera Y Axis"), CVAR_SETTING("FreeLook.InvertYAxis"),
-        CheckboxOptions().Color(THEME_COLOR).DefaultValue(true).Tooltip("Inverts the Camera Y Axis in:\n-Free look"));
+        CheckboxOptions().Color(THEME_COLOR).DefaultValue(true).Tooltip(SohGui::T("Inverts the Camera Y Axis in:\n-Free look")));
     CVarSliderFloat(SohGui::T("Third-Person Horizontal Sensitivity: %.0f %%"), CVAR_SETTING("FreeLook.CameraSensitivity.X"),
                     FloatSliderOptions()
                         .Color(THEME_COLOR)
@@ -1558,8 +1558,8 @@ void SohInputEditorWindow::DrawCameraControlPanel() {
     CVarCheckbox(SohGui::T("Follow Default Camera Distance"), CVAR_SETTING("FreeLook.UseGameDistance"),
                  CheckboxOptions()
                      .Color(THEME_COLOR)
-                     .Tooltip("Lets the free camera pull in and out using the game's default distance for the "
-                              "current situation instead of a fixed distance."));
+                     .Tooltip(SohGui::T("Lets the free camera pull in and out using the game's default distance for the "
+                              "current situation instead of a fixed distance.")));
     if (!CVarGetInteger(CVAR_SETTING("FreeLook.UseGameDistance"), 0)) {
         CVarSliderInt(SohGui::T("Camera Distance: %d"), CVAR_SETTING("FreeLook.MaxCameraDistance"),
                       IntSliderOptions().Color(THEME_COLOR).Min(100).Max(900).DefaultValue(185).ShowButtons(true));
@@ -1584,7 +1584,7 @@ void SohInputEditorWindow::DrawDpadControlPanel() {
                  CheckboxOptions()
                      .Color(THEME_COLOR)
                      .DefaultValue(true)
-                     .Tooltip("The cursor will only move a single space no matter how long a D-pad direction is held"));
+                     .Tooltip(SohGui::T("The cursor will only move a single space no matter how long a D-pad direction is held")));
 
     if (!CVarGetInteger(CVAR_SETTING("DPadOnPause"), 0) && !CVarGetInteger(CVAR_SETTING("DpadInText"), 0)) {
         ImGui::EndDisabled();
@@ -1740,17 +1740,17 @@ void SohInputEditorWindow::DrawLinkTab() {
         if (mOpenManualJumpMenu) {
             ImGui::SetNextItemOpen(true);
         }
-        if (ImGui::CollapsingHeader("Manual Jump")) {
+        if (ImGui::CollapsingHeader(SohGui::T("Manual Jump"))) {
             ImGui::BeginDisabled(CVarGetInteger(CVAR_SETTING("DisableChanges"), 0));
-            ImGui::TextWrapped("Enable Manual Jump in Enhancements > Quality of Life.");
+            ImGui::TextWrapped("%s", SohGui::T("Enable Manual Jump in Enhancements > Quality of Life."));
             DrawButtonLine("Jump", portIndex, BTN_CUSTOM_JUMP);
             static std::vector<const char*> vaultModes = { "Automatic", "Manual" };
             CVarCombobox("Vaulting Mode", CVAR_ENHANCEMENT("ManualJumpVaultMode"), vaultModes,
                          UIWidgets::ComboboxOptions().DefaultIndex(1).Tooltip(
-                             "Automatic keeps native vaults and short step-ups. Manual requires Jump while moving "
+                             SohGui::T("Automatic keeps native vaults and short step-ups. Manual requires Jump while moving "
                              "into these obstacles, with a 180 ms buffer. Tall climbs and A-button climbing remain "
-                             "unchanged. Manual Jump must be enabled."));
-            ImGui::TextWrapped("Default: left-stick click (L3). Use + to change the Jump binding.");
+                             "unchanged. Manual Jump must be enabled.")));
+            ImGui::TextWrapped("%s", SohGui::T("Default: left-stick click (L3). Use + to change the Jump binding."));
             ImGui::EndDisabled();
         }
         if (mOpenManualJumpMenu) {
@@ -1873,7 +1873,7 @@ void SohInputEditorWindow::DrawClearAllButton(uint8_t portIndex) {
         if (ImGui::Button(SohGui::T("Cancel"))) {
             ImGui::CloseCurrentPopup();
         }
-        if (ImGui::Button("Clear All")) {
+        if (ImGui::Button(SohGui::T("Clear All"))) {
             Ship::Context::GetRawInstance()->GetControlDeck()->GetControllerByPort(portIndex)->ClearAllMappings();
             ImGui::CloseCurrentPopup();
         }
@@ -1906,7 +1906,7 @@ void SohInputEditorWindow::DrawSetDefaultsButton(uint8_t portIndex) {
                 shouldClose = true;
                 ImGui::CloseCurrentPopup();
             }
-            if (ImGui::Button("Set defaults")) {
+            if (ImGui::Button(SohGui::T("Set defaults"))) {
                 Ship::Context::GetRawInstance()
                     ->GetControlDeck()
                     ->GetControllerByPort(portIndex)
@@ -1936,7 +1936,7 @@ void SohInputEditorWindow::DrawSetDefaultsButton(uint8_t portIndex) {
                 shouldClose = true;
                 ImGui::CloseCurrentPopup();
             }
-            if (ImGui::Button("Set defaults")) {
+            if (ImGui::Button(SohGui::T("Set defaults"))) {
                 Ship::Context::GetRawInstance()
                     ->GetControlDeck()
                     ->GetControllerByPort(portIndex)
@@ -1989,10 +1989,10 @@ void RegisterInputEditorWidgets() {
             CheckboxOptions()
                 .Color(THEME_COLOR)
                 .Tooltip(
-                    "Enables free look camera control\nNote: You must remap C buttons off of the right stick in the "
+                    SohGui::T("Enables free look camera control\nNote: You must remap C buttons off of the right stick in the "
                     "controller config menu, and map the camera stick to the right stick.\n"
                     "Doesn't work in areas were the game locks the camera.\n"
-                    "Scene reload may be necessary to enable."));
+                    "Scene reload may be necessary to enable.")));
     SohGui::mSohMenu->AddSearchWidget({ freeLook, "Settings", "Controls", "Camera Controls" });
 
     mouseControl = { .name = SohGui::T("Enable Mouse Controls"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
@@ -2006,9 +2006,9 @@ void RegisterInputEditorWidgets() {
         .Options(
             CheckboxOptions()
                 .Color(THEME_COLOR)
-                .Tooltip("Allows for using the mouse to control the camera (must enable Free Look), "
+                .Tooltip(SohGui::T("Allows for using the mouse to control the camera (must enable Free Look), "
                          "aim with the shield, and perform quickspin attacks (quickly rotate the mouse then press B)\n"
-                         "Press F2 to toggle mouse capture manually."));
+                         "Press F2 to toggle mouse capture manually.")));
     SohGui::mSohMenu->AddSearchWidget({ mouseControl, "Settings", "Controls", "Camera Controls" });
 
     mouseAutoCapture = { .name = SohGui::T("Auto Capture Mouse Input"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
@@ -2021,9 +2021,9 @@ void RegisterInputEditorWidgets() {
         })
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
-                     .Tooltip("When Mouse Controls are enabled, this toggles whether the program will automatically "
+                     .Tooltip(SohGui::T("When Mouse Controls are enabled, this toggles whether the program will automatically "
                               "hide the cursor "
-                              "and capture mouse input when closing the menu."));
+                              "and capture mouse input when closing the menu.")));
     SohGui::mSohMenu->AddSearchWidget({ mouseAutoCapture, "Settings", "Controls", "Camera Controls" });
 
     mouseDisableThirdPerson = { .name = SohGui::T("Disable Third-Person Mouse Controls"),
@@ -2035,8 +2035,8 @@ void RegisterInputEditorWidgets() {
         })
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
-                     .Tooltip("Stops the mouse from moving the third-person camera and from triggering quickspins, "
-                              "while still allowing mouse control for first-person aiming and the shield."));
+                     .Tooltip(SohGui::T("Stops the mouse from moving the third-person camera and from triggering quickspins, "
+                              "while still allowing mouse control for first-person aiming and the shield.")));
     SohGui::mSohMenu->AddSearchWidget({ mouseDisableThirdPerson, "Settings", "Controls", "Camera Controls" });
 
     rightStickOcarina = { .name = SohGui::T("Right Stick Ocarina Playback"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
@@ -2047,16 +2047,16 @@ void RegisterInputEditorWidgets() {
     dpadPause.CVar(CVAR_SETTING("DPadOnPause"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
-                     .Tooltip("Navigate Pause with the D-pad\nIf used with \"D-pad as Equip Items\", you must hold "
-                              "C-Up to equip instead of navigate"));
+                     .Tooltip(SohGui::T("Navigate Pause with the D-pad\nIf used with \"D-pad as Equip Items\", you must hold "
+                              "C-Up to equip instead of navigate")));
     SohGui::mSohMenu->AddSearchWidget({ dpadPause, "Settings", "Controls", "Dpad Controls" });
 
     dpadText = { .name = SohGui::T("D-pad Support in Text Boxes"), .type = WidgetType::WIDGET_CVAR_CHECKBOX };
     dpadText.CVar(CVAR_SETTING("DpadInText"))
         .Options(CheckboxOptions()
                      .Color(THEME_COLOR)
-                     .Tooltip("Navigate choices in text boxes, shop item selection, and the file select / name entry "
-                              "screens with the D-pad"));
+                     .Tooltip(SohGui::T("Navigate choices in text boxes, shop item selection, and the file select / name entry "
+                              "screens with the D-pad")));
     SohGui::mSohMenu->AddSearchWidget({ dpadText, "Settings", "Controls", "Dpad Controls" });
 }
 

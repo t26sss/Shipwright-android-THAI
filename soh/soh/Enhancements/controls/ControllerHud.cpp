@@ -1,4 +1,5 @@
 #include "ControllerHud.h"
+#include "soh/SohGui/ThaiText.h"
 #include "ControllerHudLayout.h"
 #include "ControllerHudBindings.h"
 #include "TouchHud.h"
@@ -804,29 +805,32 @@ extern "C" int ControllerHud_NaviPressed() {
 }
 
 void DrawControllerHudOptions() {
-    const char* styles[] = { "Original", "Project Restoration", "Wind Waker HD" };
+    const char* styles[] = { SohGui::T("Original"), SohGui::T("Project Restoration"), SohGui::T("Wind Waker HD") };
     int style = std::clamp(CVarGetInteger(kStyle, 0), 0, 2);
-    if (ImGui::Combo("Controller HUD", &style, styles, 3)) {
+    if (ImGui::Combo(SohGui::T("Controller HUD"), &style, styles, 3)) {
         CVarSetInteger(kStyle, style);
         Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
     if (!style)
         return;
     {
-        const char* labels[] = { "ABXY", "BAYX", "Custom", "No letters" };
+        const char* labels[] = { "ABXY", "BAYX", SohGui::T("Custom"), SohGui::T("No letters") };
         const char* labelsKey = style == ControllerHud::WindWaker ? kWindLabels : kLabels;
         int labelsMode = std::clamp(CVarGetInteger(labelsKey, 0), 0, 3);
-        if (ImGui::Combo("Button labels", &labelsMode, labels, 4)) {
+        if (ImGui::Combo(SohGui::T("Button labels"), &labelsMode, labels, 4)) {
             CVarSetInteger(labelsKey, labelsMode);
             Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
         }
         if (labelsMode == 2) {
-            const char* names[] = { "B action", "C-left item", "C-down item", "C-right item", "A action" };
+            const char* names[] = { SohGui::T("B action"), SohGui::T("C-left item"), SohGui::T("C-down item"), SohGui::T("C-right item"), SohGui::T("A action") };
+            const char* customLabels[std::size(kCustomLabels)];
+            for (size_t i = 0; i < std::size(kCustomLabels); ++i)
+                customLabels[i] = (i < 2) ? SohGui::T(kCustomLabels[i]) : kCustomLabels[i];
             for (int index = 0; index < 5; ++index) {
                 const int slot = index == 4 ? 9 : index;
                 const auto key = LabelKey(slot);
                 int label = std::clamp(CVarGetInteger(key.c_str(), 0), 0, int(std::size(kCustomLabels)) - 1);
-                if (ImGui::Combo(names[index], &label, kCustomLabels, std::size(kCustomLabels))) {
+                if (ImGui::Combo(names[index], &label, customLabels, std::size(kCustomLabels))) {
                     CVarSetInteger(key.c_str(), label);
                     Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
                 }
@@ -834,37 +838,37 @@ void DrawControllerHudOptions() {
         }
     }
     bool preset = MatchHudBindings();
-    if (ImGui::Checkbox("Match controller buttons to HUD", &preset)) {
+    if (ImGui::Checkbox(SohGui::T("Match controller buttons to HUD"), &preset)) {
         CVarSetInteger(kPreset, preset);
         Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
     if (preset) {
         if (CVarGetInteger("gSimulatedInputLag", 0) != 0)
-            ImGui::TextWrapped("Preset bindings are inactive while simulated input lag is enabled.");
-        ImGui::TextWrapped("X/Y: items; ZL: target; right-stick click: C-up/Look/Navi. "
+            ImGui::TextWrapped("%s", SohGui::T("Preset bindings are inactive while simulated input lag is enabled."));
+        ImGui::TextWrapped("%s", SohGui::T("X/Y: items; ZL: target; right-stick click: C-up/Look/Navi. "
                            "Saved stick, gyro, modifier, and manual-jump bindings remain active. "
-                           "Each compatible controller uses the HUD bindings. Remotes and partial controllers keep their saved mappings.");
-        ImGui::TextWrapped("R: third item; ZR: shield.");
+                           "Each compatible controller uses the HUD bindings. Remotes and partial controllers keep their saved mappings."));
+        ImGui::TextWrapped("%s", SohGui::T("R: third item; ZR: shield."));
     }
     if (style == ControllerHud::Restoration) {
-        ImGui::TextWrapped("D-pad left: ocarina. Right: Navi / Look / C-up note. Up/down: assignable items. "
-                           "Saved left/right items return with the Original HUD. Pause navigation is unchanged.");
+        ImGui::TextWrapped("%s", SohGui::T("D-pad left: ocarina. Right: Navi / Look / C-up note. Up/down: assignable items. "
+                           "Saved left/right items return with the Original HUD. Pause navigation is unchanged."));
     } else if (style == ControllerHud::WindWaker) {
-        ImGui::TextWrapped("D-pad up: ocarina. Right: Navi / Look / C-up note. Left/down: assignable items. "
-                           "Saved up/right items return with the Original HUD. Pause navigation is unchanged.");
+        ImGui::TextWrapped("%s", SohGui::T("D-pad up: ocarina. Right: Navi / Look / C-up note. Left/down: assignable items. "
+                           "Saved up/right items return with the Original HUD. Pause navigation is unchanged."));
     }
     if (!preset)
-        ImGui::TextWrapped("Saved controller mappings are active. HUD letters may differ from the buttons in your input settings.");
+        ImGui::TextWrapped("%s", SohGui::T("Saved controller mappings are active. HUD letters may differ from the buttons in your input settings."));
     if (CVarGetInteger(style == ControllerHud::WindWaker ? kWindLabels : kLabels, 0) == 2)
-        ImGui::TextWrapped("Custom button labels are display-only; configure custom assignments in Controller Settings.");
+        ImGui::TextWrapped("%s", SohGui::T("Custom button labels are display-only; configure custom assignments in Controller Settings."));
 #if defined(__ANDROID__) || (defined(__IOS__) && !defined(__TVOS__))
 #ifdef __ANDROID__
     ImGui::TextWrapped(
-        "With touch controls enabled, use the bottom-right toggle to switch between the touch layout and this HUD.");
+        "%s", SohGui::T("With touch controls enabled, use the bottom-right toggle to switch between the touch layout and this HUD."));
 #else
-    ImGui::TextWrapped("Disable Touch Controls to display this controller HUD.");
+    ImGui::TextWrapped("%s", SohGui::T("Disable Touch Controls to display this controller HUD."));
 #endif
 #endif
     if (!Ready(style))
-        ImGui::TextWrapped("HUD artwork is missing. Original HUD is used until the support archive is updated.");
+        ImGui::TextWrapped("%s", SohGui::T("HUD artwork is missing. Original HUD is used until the support archive is updated."));
 }

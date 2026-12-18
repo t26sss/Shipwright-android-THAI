@@ -19,21 +19,21 @@ static Color_RGBA8 textColorDefault = { 255, 255, 255, 255 };
 static Color_RGBA8 range1ColorDefault = { 255, 178, 0, 255 };
 static Color_RGBA8 range2ColorDefault = { 0, 255, 0, 255 };
 
-static std::map<int32_t, const char*> buttonOutlineOptions = { { BUTTON_OUTLINE_ALWAYS_SHOWN, "Always Shown" },
+static std::map<int32_t, const char*> buttonOutlineOptions = { { BUTTON_OUTLINE_ALWAYS_SHOWN, SohGui::T("Always Shown") },
                                                                { BUTTON_OUTLINE_NOT_PRESSED,
-                                                                 "Shown Only While Not Pressed" },
-                                                               { BUTTON_OUTLINE_PRESSED, "Shown Only While Pressed" },
-                                                               { BUTTON_OUTLINE_ALWAYS_HIDDEN, "Always Hidden" } };
+                                                                 SohGui::T("Shown Only While Not Pressed") },
+                                                               { BUTTON_OUTLINE_PRESSED, SohGui::T("Shown Only While Pressed") },
+                                                               { BUTTON_OUTLINE_ALWAYS_HIDDEN, SohGui::T("Always Hidden") } };
 static std::map<int32_t, const char*> buttonOutlineOptionsVerbose = {
-    { BUTTON_OUTLINE_ALWAYS_SHOWN, "Outline Always Shown" },
-    { BUTTON_OUTLINE_NOT_PRESSED, "Outline Shown Only While Not Pressed" },
-    { BUTTON_OUTLINE_PRESSED, "Outline Shown Only While Pressed" },
-    { BUTTON_OUTLINE_ALWAYS_HIDDEN, "Outline Always Hidden" }
+    { BUTTON_OUTLINE_ALWAYS_SHOWN, SohGui::T("Outline Always Shown") },
+    { BUTTON_OUTLINE_NOT_PRESSED, SohGui::T("Outline Shown Only While Not Pressed") },
+    { BUTTON_OUTLINE_PRESSED, SohGui::T("Outline Shown Only While Pressed") },
+    { BUTTON_OUTLINE_ALWAYS_HIDDEN, SohGui::T("Outline Always Hidden") }
 };
 
-static std::map<int32_t, const char*> stickModeOptions = { { STICK_MODE_ALWAYS_SHOWN, "Always" },
-                                                           { STICK_MODE_HIDDEN_IN_DEADZONE, "While In Use" },
-                                                           { STICK_MODE_ALWAYS_HIDDEN, "Never" } };
+static std::map<int32_t, const char*> stickModeOptions = { { STICK_MODE_ALWAYS_SHOWN, SohGui::T("Always") },
+                                                           { STICK_MODE_HIDDEN_IN_DEADZONE, SohGui::T("While In Use") },
+                                                           { STICK_MODE_ALWAYS_HIDDEN, SohGui::T("Never") } };
 
 InputViewer::~InputViewer() {
     SPDLOG_TRACE("destruct input viewer");
@@ -416,7 +416,7 @@ void InputViewerSettingsWindow::DrawElement() {
                         .Min(0.1f)
                         .Max(5.0f)
                         .ShowButtons(true)
-                        .Tooltip("Sets the on screen size of the input viewer"));
+                        .Tooltip(SohGui::T("Sets the on screen size of the input viewer")));
 
     // gInputViewer.EnableDragging
     CVarCheckbox(SohGui::T("Enable Dragging"), CVAR_INPUT_VIEWER("EnableDragging"),
@@ -440,8 +440,8 @@ void InputViewerSettingsWindow::DrawElement() {
                                 .disabledTooltip = "Disabled because Global Button Outline is off" } })
                 .Color(THEME_COLOR)
                 .DefaultIndex(BUTTON_OUTLINE_NOT_PRESSED)
-                .Tooltip("Sets the desired visibility behavior for the button outline/background layers. Useful for "
-                         "custom input viewers."));
+                .Tooltip(SohGui::T("Sets the desired visibility behavior for the button outline/background layers. Useful for "
+                         "custom input viewers.")));
 
         // gInputViewer.UseGlobalButtonOutlineMode
         CVarCheckbox(SohGui::T("Use for all buttons"), CVAR_INPUT_VIEWER("UseGlobalButtonOutlineMode"),
@@ -580,7 +580,7 @@ void InputViewerSettingsWindow::DrawElement() {
                 .Color(THEME_COLOR)
                 .DefaultIndex(STICK_MODE_ALWAYS_SHOWN)
                 .Tooltip(
-                    "Determines the conditions under which the moving layer of the analog stick texture is visible."));
+                    SohGui::T("Determines the conditions under which the moving layer of the analog stick texture is visible.")));
 
         // gInputViewer.AnalogStick.OutlineMode
         CVarCombobox(
@@ -590,7 +590,7 @@ void InputViewerSettingsWindow::DrawElement() {
                 .Color(THEME_COLOR)
                 .DefaultIndex(STICK_MODE_ALWAYS_SHOWN)
                 .Tooltip(
-                    "Determines the conditions under which the analog stick outline/background texture is visible."));
+                    SohGui::T("Determines the conditions under which the analog stick outline/background texture is visible.")));
 
         // gInputViewer.AnalogStick.Movement
         CVarSliderInt(SohGui::T("Analog Stick Movement: %dpx"), CVAR_INPUT_VIEWER("AnalogStick.Movement"),
@@ -600,8 +600,8 @@ void InputViewerSettingsWindow::DrawElement() {
                           .Max(200)
                           .DefaultValue(12)
                           .ShowButtons(true)
-                          .Tooltip("Sets the distance to move the analog stick in the input viewer. Useful for custom "
-                                   "input viewers."));
+                          .Tooltip(SohGui::T("Sets the distance to move the analog stick in the input viewer. Useful for custom "
+                                   "input viewers.")));
         UIWidgets::PaddedSeparator(true, true);
     }
 
@@ -613,7 +613,7 @@ void InputViewerSettingsWindow::DrawElement() {
                 .Color(THEME_COLOR)
                 .DefaultIndex(STICK_MODE_ALWAYS_HIDDEN)
                 .Tooltip(
-                    "Determines the conditions under which the moving layer of the right stick texture is visible."));
+                    SohGui::T("Determines the conditions under which the moving layer of the right stick texture is visible.")));
 
         // gInputViewer.RightStick.OutlineMode
         CVarCombobox(
@@ -622,7 +622,7 @@ void InputViewerSettingsWindow::DrawElement() {
                 .Color(THEME_COLOR)
                 .DefaultIndex(STICK_MODE_ALWAYS_HIDDEN)
                 .Tooltip(
-                    "Determines the conditions under which the right stick outline/background texture is visible."));
+                    SohGui::T("Determines the conditions under which the right stick outline/background texture is visible.")));
 
         // gInputViewer.RightStick.Movement
         CVarSliderInt(
@@ -634,7 +634,7 @@ void InputViewerSettingsWindow::DrawElement() {
                 .DefaultValue(7)
                 .ShowButtons(true)
                 .Tooltip(
-                    "Sets the distance to move the right stick in the input viewer. Useful for custom input viewers."));
+                    SohGui::T("Sets the distance to move the right stick in the input viewer. Useful for custom input viewers.")));
         UIWidgets::PaddedSeparator(true, true);
     }
 
@@ -642,7 +642,7 @@ void InputViewerSettingsWindow::DrawElement() {
         // gAnalogAngles
         CVarCheckbox(
             SohGui::T("Show Analog Stick Angle Values"), CVAR_INPUT_VIEWER("AnalogAngles.Enabled"),
-            CheckboxOptions().Color(THEME_COLOR).Tooltip("Displays analog stick angle values in the input viewer"));
+            CheckboxOptions().Color(THEME_COLOR).Tooltip(SohGui::T("Displays analog stick angle values in the input viewer")));
         if (CVarGetInteger(CVAR_INPUT_VIEWER("AnalogAngles.Enabled"), 0)) {
             // gInputViewer.AnalogAngles.TextColor
             CVarColorPicker(SohGui::T("Text Color"), CVAR_INPUT_VIEWER("AnalogAngles.TextColor"), textColorDefault, true,
@@ -664,8 +664,8 @@ void InputViewerSettingsWindow::DrawElement() {
                               .Max(400)
                               .DefaultValue(0)
                               .ShowButtons(true)
-                              .Tooltip("Sets the distance to move the right stick in the input viewer. Useful for "
-                                       "custom input viewers."));
+                              .Tooltip(SohGui::T("Sets the distance to move the right stick in the input viewer. Useful for "
+                                       "custom input viewers.")));
             UIWidgets::PaddedSeparator(true, true);
             // gInputViewer.AnalogAngles.Range1.Enabled
             CVarCheckbox(
@@ -673,7 +673,7 @@ void InputViewerSettingsWindow::DrawElement() {
                 CheckboxOptions()
                     .Color(THEME_COLOR)
                     .Tooltip(
-                        "Highlights the angle value text when the analog stick is in ESS position (on flat ground)"));
+                        SohGui::T("Highlights the angle value text when the analog stick is in ESS position (on flat ground)")));
             if (CVarGetInteger(CVAR_INPUT_VIEWER("AnalogAngles.Range1.Enabled"), 0)) {
                 // gInputViewer.AnalogAngles.Range1.Color
                 CVarColorPicker(SohGui::T("ESS Color"), CVAR_INPUT_VIEWER("AnalogAngles.Range1.Color"), range1ColorDefault, true,
@@ -685,9 +685,9 @@ void InputViewerSettingsWindow::DrawElement() {
             CVarCheckbox(SohGui::T("Highlight Walking Speed Angles"), CVAR_INPUT_VIEWER("AnalogAngles.Range2.Enabled"),
                          CheckboxOptions()
                              .Color(THEME_COLOR)
-                             .Tooltip("Highlights the angle value text when the analog stick is at an angle that would "
+                             .Tooltip(SohGui::T("Highlights the angle value text when the analog stick is at an angle that would "
                                       "produce a walking speed (on flat ground)\n\n"
-                                      "Useful for 1.0 Empty Jumpslash Quick Put Away"));
+                                      "Useful for 1.0 Empty Jumpslash Quick Put Away")));
             if (CVarGetInteger(CVAR_INPUT_VIEWER("AnalogAngles.Range2.Enabled"), 0)) {
                 // gInputViewer.AnalogAngles.Range2.Color
                 CVarColorPicker(SohGui::T("Walking Speed Color"), CVAR_INPUT_VIEWER("AnalogAngles.Range2.Color"),
