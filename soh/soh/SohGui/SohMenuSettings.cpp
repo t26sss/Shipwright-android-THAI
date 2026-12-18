@@ -1133,6 +1133,17 @@ void SohMenu::AddMenuSettings() {
                                 "the soil, crate or tree)."))
                      .ComboMap(touchGoldSkulltulaMap)
                      .DefaultIndex(1));
+    AddWidget(path, T("Heart Pieces on Minimap"), WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapHeartPiece"))
+        .RaceDisable(false)
+        .Options(ComboboxOptions()
+                     .Tooltip(T("Piece of Heart pictures on the round minimap and the big map. In Scene Only: the "
+                                "Pieces of Heart that are loaded now (on the ground, or in a chest that is not opened "
+                                "yet). All: every Piece of Heart of the scene that you have not collected, grey when "
+                                "it is not loaded now. Pieces of Heart that people give you (minigames and so on) are "
+                                "not shown."))
+                     .ComboMap(touchGoldSkulltulaMap)
+                     .DefaultIndex(1));
     AddWidget(path, T("Circular Minimap Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("TouchMinimapSize"))
         .RaceDisable(false)

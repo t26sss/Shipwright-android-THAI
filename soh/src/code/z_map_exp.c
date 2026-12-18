@@ -4,6 +4,7 @@
 #include "textures/parameter_static/parameter_static.h"
 #include "textures/map_i_static/map_i_static.h"
 #include "textures/map_grand_static/map_grand_static.h"
+#include "textures/icon_item_24_static/icon_item_24_static.h"
 #include <assert.h>
 #include <libultraship/bridge/resourcebridge.h>
 #include "soh/OTRGlobals.h"
@@ -1040,22 +1041,44 @@ static void Minimap_DrawEntranceIcons(PlayState* play, Color_RGB8 minimapColor) 
     CLOSE_DISPS(play->state.gfxCtx);
 }
 
-// THAI: Gold Skulltulas on the round / big minimap (setting "Gold Skulltulas on Minimap").
-// 1 = only the Gold Skulltulas that are loaded in the scene right now (En_Sw) and not collected yet, gold dots.
-// 2 = every Gold Skulltula of the scene (list built in GoldSkulltulaMap.cpp), grey when it is not there right now
-//     (other time of day, still in the soil, in a crate or tree...). Collected ones are never shown.
-// Dots that fall outside the round map are pinned to its edge.
+// THAI: Gold Skulltulas and Pieces of Heart on the round / big minimap, drawn as little pictures (the quest status
+// icons of the Gold Skulltula token and the Piece of Heart).
+// Setting "Gold Skulltulas on Minimap":
+//   1 = only the Gold Skulltulas that are loaded in the scene right now (En_Sw) and not collected yet.
+//   2 = every Gold Skulltula of the scene (list built in GoldSkulltulaMap.cpp), grey when it is not there right now
+//       (other time of day, still in the soil, in a crate or tree...). Collected ones are never shown.
+// Setting "Heart Pieces on Minimap" (list built in HeartPieceMap.cpp):
+//   1 = only the Pieces of Heart that are loaded right now (on the ground, or in a chest that is still closed).
+//   2 = every one of the scene that you have not collected, grey when it is not loaded right now.
+// Pictures that fall outside the round map are pinned to its edge.
 int GoldSkulltulaMap_Count(PlayState* play);
 int GoldSkulltulaMap_Get(int i, float* x, float* z, int* idx, int* mask);
+int HeartPieceMap_Count(PlayState* play);
+int HeartPieceMap_Get(int i, float* x, float* z, int* kind, int* flag);
 
-static void Minimap_DrawGoldSkulltulaDot(PlayState* play, f32 wx, f32 wz, u8 cr, u8 cg, u8 cb) {
+// A 24x24 RGBA32 picture, centred on a world position. cr / cg / cb tint it (255 = as it is).
+static void Minimap_DrawWorldIcon(PlayState* play, const void* tex, f32 wx, f32 wz, u8 cr, u8 cg, u8 cb, u8 ca) {
     f32 tx, ty, ox, oy;
+    f32 size = sMMBig ? 11.0f : 9.0f;
+    s32 left4, top4, size4;
 
     Minimap_WorldToTexel(wx, wz, &tx, &ty);
     Minimap_TexelToOffset(tx, ty, &ox, &oy);
-    Minimap_ClampOffset(&ox, &oy, MM_RADIUS - 3.5f);
-    Minimap_DrawDisc(play, ox, oy, sMMBig ? 4.0f : 3.2f, 12, 0, 0, 0, 255);
-    Minimap_DrawDisc(play, ox, oy, sMMBig ? 3.0f : 2.2f, 12, cr, cg, cb, 255);
+    Minimap_ClampOffset(&ox, &oy, MM_RADIUS - size * 0.5f - 0.5f);
+    left4 = (s32)((sMM.cx + ox - size * 0.5f) * 4.0f);
+    top4 = (s32)((sMM.cy + oy - size * 0.5f) * 4.0f);
+    size4 = (s32)(size * 4.0f);
+
+    OPEN_DISPS(play->state.gfxCtx);
+
+    Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cr, cg, cb, MM_ALPHA(ca));
+    gDPLoadTextureBlock(OVERLAY_DISP++, tex, G_IM_FMT_RGBA, G_IM_SIZ_32b, 24, 24, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                        G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+    gSPWideTextureRectangle(OVERLAY_DISP++, left4, top4, left4 + size4, top4 + size4, G_TX_RENDERTILE, 0, 0,
+                            (s32)((24.0f / size) * 1024.0f), (s32)((24.0f / size) * 1024.0f));
+
+    CLOSE_DISPS(play->state.gfxCtx);
 }
 
 static void Minimap_DrawGoldSkulltulas(PlayState* play) {
@@ -1090,14 +1113,80 @@ static void Minimap_DrawGoldSkulltulas(PlayState* play) {
                 }
             }
             if (!live) {
-                Minimap_DrawGoldSkulltulaDot(play, x, z, 150, 150, 150);
+                Minimap_DrawWorldIcon(play, gQuestIconGoldSkulltulaTex, x, z, 110, 110, 110, 210);
             }
         }
     }
 
     for (actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor != NULL; actor = actor->next) {
         if (actor->id == ACTOR_EN_SW && actor->update != NULL) {
-            Minimap_DrawGoldSkulltulaDot(play, actor->world.pos.x, actor->world.pos.z, 255, 200, 0);
+            Minimap_DrawWorldIcon(play, gQuestIconGoldSkulltulaTex, actor->world.pos.x, actor->world.pos.z, 255, 255,
+                                  255, 255);
+        }
+    }
+}
+
+// kind 0: a Piece of Heart on the ground, kind 1: a chest with a Piece of Heart that is not opened yet
+static s32 Minimap_HeartPieceIsLive(PlayState* play, f32 x, f32 z, s32 kind) {
+    Actor* actor;
+
+    if (kind == 0) {
+        for (actor = play->actorCtx.actorLists[ACTORCAT_MISC].head; actor != NULL; actor = actor->next) {
+            if (actor->id == ACTOR_EN_ITEM00 && actor->update != NULL && actor->params == ITEM00_HEART_PIECE &&
+                fabsf(actor->world.pos.x - x) < 24.0f && fabsf(actor->world.pos.z - z) < 24.0f) {
+                return true;
+            }
+        }
+    } else {
+        for (actor = play->actorCtx.actorLists[ACTORCAT_CHEST].head; actor != NULL; actor = actor->next) {
+            if (actor->id == ACTOR_EN_BOX && actor->update != NULL && ((actor->params >> 5) & 0x7F) == GI_HEART_PIECE &&
+                fabsf(actor->world.pos.x - x) < 24.0f && fabsf(actor->world.pos.z - z) < 24.0f) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static void Minimap_DrawHeartPieces(PlayState* play) {
+    s32 mode = CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapHeartPiece"), 1);
+    Actor* actor;
+    s32 i;
+
+    if (mode <= 0) {
+        return;
+    }
+
+    if (mode >= 2) {
+        s32 count = HeartPieceMap_Count(play);
+
+        for (i = 0; i < count; i++) {
+            f32 x, z;
+            s32 kind, flag;
+
+            if (!HeartPieceMap_Get(i, &x, &z, &kind, &flag)) {
+                continue;
+            }
+            if (kind == 0 ? Flags_GetCollectible(play, flag) : Flags_GetTreasure(play, flag)) {
+                continue; // collected
+            }
+            if (!Minimap_HeartPieceIsLive(play, x, z, kind)) {
+                Minimap_DrawWorldIcon(play, gQuestIconHeartPieceTex, x, z, 110, 110, 110, 210);
+            }
+        }
+    }
+
+    for (actor = play->actorCtx.actorLists[ACTORCAT_MISC].head; actor != NULL; actor = actor->next) {
+        if (actor->id == ACTOR_EN_ITEM00 && actor->update != NULL && actor->params == ITEM00_HEART_PIECE) {
+            Minimap_DrawWorldIcon(play, gQuestIconHeartPieceTex, actor->world.pos.x, actor->world.pos.z, 255, 255,
+                                  255, 255);
+        }
+    }
+    for (actor = play->actorCtx.actorLists[ACTORCAT_CHEST].head; actor != NULL; actor = actor->next) {
+        if (actor->id == ACTOR_EN_BOX && actor->update != NULL && ((actor->params >> 5) & 0x7F) == GI_HEART_PIECE &&
+            !Flags_GetTreasure(play, actor->params & 0x1F)) {
+            Minimap_DrawWorldIcon(play, gQuestIconHeartPieceTex, actor->world.pos.x, actor->world.pos.z, 255, 255,
+                                  255, 255);
         }
     }
 }
@@ -1144,6 +1233,12 @@ void Minimap_DrawCompassIcons(PlayState* play) {
         Minimap_EmitFan(play, bx, by, NULL, NULL, 4);
 
         Minimap_DrawGoldSkulltulas(play);
+        Minimap_DrawHeartPieces(play);
+
+        // the pictures use texture mode, go back to flat colours for the player dot
+        Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+        Minimap_SetFlatMode(play);
+        Minimap_SetMatrix(play);
 
         // Player: a dot with a thin dark outline, in the middle (on the big map: where the player is)
         Minimap_DrawDisc(play, sMMPlayerOx, sMMPlayerOy, sMMBig ? 4.2f : 3.3f, 14, 0, 0, 0, 255);
