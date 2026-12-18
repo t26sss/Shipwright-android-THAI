@@ -901,7 +901,7 @@ static s32 Minimap_ClipEdge(const f32* inX, const f32* inY, s32 n, f32* outX, f3
 }
 
 // The part of the map texture that is inside the circle, drawn as one polygon.
-static void Minimap_DrawMapPolygonAt(PlayState* play, f32 rdx, f32 rdy) {
+static void Minimap_DrawMapPolygonAt(PlayState* play, f32 rdx, f32 rdy, f32 crop) {
     f32 ax[40], ay[40], bx[40], by[40];
     f32 ox[40], oy[40];
     f32 m = sMM.mirror ? -1.0f : 1.0f;
@@ -917,19 +917,19 @@ static void Minimap_DrawMapPolygonAt(PlayState* play, f32 rdx, f32 rdy) {
         ay[i] = sMM.pTy + sy / MM_ZOOM - rdy;
     }
 
-    n = Minimap_ClipEdge(ax, ay, n, bx, by, 0, 0.0f, 1);
+    n = Minimap_ClipEdge(ax, ay, n, bx, by, 0, crop, 1);
     if (n < 3) {
         return;
     }
-    n = Minimap_ClipEdge(bx, by, n, ax, ay, 0, (f32)sMM.mapW, 0);
+    n = Minimap_ClipEdge(bx, by, n, ax, ay, 0, (f32)sMM.mapW - crop, 0);
     if (n < 3) {
         return;
     }
-    n = Minimap_ClipEdge(ax, ay, n, bx, by, 1, 0.0f, 1);
+    n = Minimap_ClipEdge(ax, ay, n, bx, by, 1, crop, 1);
     if (n < 3) {
         return;
     }
-    n = Minimap_ClipEdge(bx, by, n, ax, ay, 1, (f32)sMM.mapH, 0);
+    n = Minimap_ClipEdge(bx, by, n, ax, ay, 1, (f32)sMM.mapH - crop, 0);
     if (n < 3 || n > 32) {
         return;
     }
@@ -941,7 +941,7 @@ static void Minimap_DrawMapPolygonAt(PlayState* play, f32 rdx, f32 rdy) {
 }
 
 static void Minimap_DrawMapPolygon(PlayState* play) {
-    Minimap_DrawMapPolygonAt(play, 0.0f, 0.0f);
+    Minimap_DrawMapPolygonAt(play, 0.0f, 0.0f, 0.0f);
 }
 
 // THAI: connected dungeon rooms. Every dungeon room has its own 96x85 map picture and a compass offset (the same
@@ -996,9 +996,62 @@ static s32 Minimap_GetStitchedRooms(PlayState* play, MinimapRoom* out, s32 max) 
     return n;
 }
 
+// THAI: the room pictures have a square frame drawn on their own edge. It is cut off before drawing: the outer
+// rings of the 96x85 I4 picture are checked (up to 4 texels), and every ring that is lit all the way round is a frame.
+// Pictures without a frame (or in another format) get 0, so nothing is cut.
+#define MM_FRAME_CACHE 192
+#define MM_PX(d, x, y) ((((d)[(y) * 48 + ((x) >> 1)]) >> (((x) & 1) ? 0 : 4)) & 0xF)
+
+static f32 Minimap_FrameCrop(const char* tex) {
+    static const char* sTex[MM_FRAME_CACHE];
+    static u8 sCrop[MM_FRAME_CACHE];
+    static s32 sCount = 0;
+    const u8* data;
+    s32 crop = 0;
+    s32 i, k;
+
+    if (tex == NULL) {
+        return 0.0f;
+    }
+    for (i = 0; i < sCount; i++) {
+        if (sTex[i] == tex) {
+            return (f32)sCrop[i];
+        }
+    }
+    data = (const u8*)ResourceGetDataByName(tex);
+    if (data == NULL) {
+        return 0.0f;
+    }
+    for (k = 0; k < 4; k++) {
+        s32 lit = 0;
+        s32 total = 0;
+        s32 x, y;
+
+        for (x = k; x < 96 - k; x++) {
+            total += 2;
+            lit += (MM_PX(data, x, k) != 0) + (MM_PX(data, x, 84 - k) != 0);
+        }
+        for (y = k + 1; y < 84 - k; y++) {
+            total += 2;
+            lit += (MM_PX(data, k, y) != 0) + (MM_PX(data, 95 - k, y) != 0);
+        }
+        if (lit * 100 < total * 95) {
+            break;
+        }
+        crop = k + 1;
+    }
+    if (sCount < MM_FRAME_CACHE) {
+        sTex[sCount] = tex;
+        sCrop[sCount] = (u8)crop;
+        sCount++;
+    }
+    return (f32)crop;
+}
+
 // One room picture, moved by (rdx, rdy) texels. Small map: the part inside the circle. Big map: the whole picture.
 static void Minimap_DrawRoomTex(PlayState* play, const char* tex, f32 rdx, f32 rdy, Color_RGB8 color, s32 alpha) {
     f32 x[4], y[4], u[4], v[4];
+    f32 c = Minimap_FrameCrop(tex);
     s32 i;
 
     OPEN_DISPS(play->state.gfxCtx);
@@ -1011,16 +1064,16 @@ static void Minimap_DrawRoomTex(PlayState* play, const char* tex, f32 rdx, f32 r
                            G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
     Minimap_SetMatrix(play);
     if (sMMBig) {
-        u[0] = 0.0f;  v[0] = 0.0f;
-        u[1] = 96.0f; v[1] = 0.0f;
-        u[2] = 96.0f; v[2] = 85.0f;
-        u[3] = 0.0f;  v[3] = 85.0f;
+        u[0] = c;        v[0] = c;
+        u[1] = 96.0f - c; v[1] = c;
+        u[2] = 96.0f - c; v[2] = 85.0f - c;
+        u[3] = c;        v[3] = 85.0f - c;
         for (i = 0; i < 4; i++) {
             Minimap_TexelToOffset(u[i] + rdx, v[i] + rdy, &x[i], &y[i]);
         }
         Minimap_EmitFan(play, x, y, u, v, 4);
     } else {
-        Minimap_DrawMapPolygonAt(play, rdx, rdy);
+        Minimap_DrawMapPolygonAt(play, rdx, rdy, c);
     }
 
     CLOSE_DISPS(play->state.gfxCtx);
@@ -1457,7 +1510,8 @@ static void Minimap_DrawCircle(PlayState* play, s32 isDungeon, Color_RGB8 minima
                                sMM.mapW, sMM.mapH, 0, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP,
                                G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         Minimap_SetMatrix(play);
-        Minimap_DrawMapPolygon(play);
+        Minimap_DrawMapPolygonAt(play, 0.0f, 0.0f,
+                                 isDungeon ? Minimap_FrameCrop(interfaceCtx->mapSegmentName[0]) : 0.0f);
     }
 
     // magic + life arcs
@@ -1636,10 +1690,14 @@ static void Minimap_DrawBig(PlayState* play, s32 isDungeon, Color_RGB8 minimapCo
                                sMM.mapW, sMM.mapH, 0, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP,
                                G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         Minimap_SetMatrix(play);
-        u[0] = 0.0f;              v[0] = 0.0f;
-        u[1] = (f32)sMM.mapW;     v[1] = 0.0f;
-        u[2] = (f32)sMM.mapW;     v[2] = (f32)sMM.mapH;
-        u[3] = 0.0f;              v[3] = (f32)sMM.mapH;
+        {
+            f32 c = isDungeon ? Minimap_FrameCrop(interfaceCtx->mapSegmentName[0]) : 0.0f;
+
+            u[0] = c;                  v[0] = c;
+            u[1] = (f32)sMM.mapW - c;  v[1] = c;
+            u[2] = (f32)sMM.mapW - c;  v[2] = (f32)sMM.mapH - c;
+            u[3] = c;                  v[3] = (f32)sMM.mapH - c;
+        }
         for (i = 0; i < 4; i++) {
             Minimap_TexelToOffset(u[i], v[i], &x[i], &y[i]);
         }
