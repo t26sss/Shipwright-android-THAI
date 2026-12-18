@@ -441,6 +441,9 @@ void SohMenu::AddMenuEnhancements() {
     path.column = SECTION_COLUMN_1;
 
     AddWidget(path, T("Cutscenes"), WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, T("Cutscene Skip/Fast-Forward Buttons"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("CutsceneControl"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(T("Shows a Fast-Forward button (x2/x4) and a Skip button on screen while a cutscene is playing. Both run the cutscene faster instead of cutting it, so story progress is kept.")));
     AddWidget(path, T("All##Skips"), WIDGET_BUTTON)
         .Options(ButtonOptions().Size(Sizes::Inline))
         .Callback([](WidgetInfo& info) {

@@ -2500,3 +2500,5 @@
 { "Poe Collector will just give you the item instead with 0 big poes.", "นักสะสมโพจะให้ไอเทมทันทีเมื่อใช้บิ๊กโพ 0 ตัว" },
 { "This option has been disabled because No Logic is enabled.", "ตัวเลือกนี้ถูกปิดเพราะเปิด No Logic อยู่" },
 { "This option has been disabled because only one type of O2R has been loaded", "ตัวเลือกนี้ถูกปิดเพราะโหลด O2R เพียงชนิดเดียว" },
+{ "Cutscene Skip/Fast-Forward Buttons", "ปุ่มข้าม/เร่งคัตซีน" },
+{ "Shows a Fast-Forward button (x2/x4) and a Skip button on screen while a cutscene is playing. Both run the cutscene faster instead of cutting it, so story progress is kept.", "แสดงปุ่มเร่ง (x2/x4) และปุ่มข้ามบนหน้าจอระหว่างคัตซีน ทั้งสองปุ่มทำให้คัตซีนเล่นเร็วขึ้นแทนการตัดทิ้ง จึงไม่กระทบความคืบหน้าของเนื้อเรื่อง" },

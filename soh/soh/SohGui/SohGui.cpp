@@ -20,6 +20,7 @@
 #include "soh/Enhancements/debugger/MessageViewer.h"
 #include "soh/Notification/Notification.h"
 #include "soh/Enhancements/TimeDisplay/TimeDisplay.h"
+#include "soh/Enhancements/TimeSavers/SkipCutscene/CutsceneControl.h"
 #include "soh/Enhancements/mod_menu.h"
 #include "soh/Network/Anchor/Anchor.h"
 #include "soh/Enhancements/audio/AudioEditor.h"
@@ -113,6 +114,7 @@ std::shared_ptr<Notification::Window> mNotificationWindow;
 std::shared_ptr<TimeDisplayWindow> mTimeDisplayWindow;
 std::shared_ptr<AnchorRoomWindow> mAnchorRoomWindow;
 std::shared_ptr<TouchSceneSelectWindow> mTouchSceneSelectWindow;
+std::shared_ptr<CutsceneControlWindow> mCutsceneControlWindow;
 
 UIWidgets::Colors GetMenuThemeColor() {
     return mSohMenu->GetMenuThemeColor();
@@ -156,6 +158,7 @@ std::vector<std::shared_ptr<Ship::GuiWindow>> GetAllGuiWindows() {
         mTimeDisplayWindow,
         mAnchorRoomWindow,
         mTouchSceneSelectWindow,
+        mCutsceneControlWindow,
         // Registered outside SohGui.
         gui->GetGuiWindow("Configure Controller"),
         gui->GetGuiWindow("Console"),
@@ -277,6 +280,9 @@ void SetupGuiElements() {
     mTouchSceneSelectWindow = std::make_shared<TouchSceneSelectWindow>(CVAR_WINDOW("TouchSceneSelect"), "Touch Scene Select");
     gui->AddGuiWindow(mTouchSceneSelectWindow);
     mTouchSceneSelectWindow->Show();
+    mCutsceneControlWindow = std::make_shared<CutsceneControlWindow>(CVAR_WINDOW("CutsceneControl"), "Cutscene Control");
+    gui->AddGuiWindow(mCutsceneControlWindow);
+    mCutsceneControlWindow->Show();
 }
 
 void Destroy() {
@@ -315,6 +321,7 @@ void Destroy() {
     mTimeDisplayWindow = nullptr;
     mAnchorRoomWindow = nullptr;
     mTouchSceneSelectWindow = nullptr;
+    mCutsceneControlWindow = nullptr;
 }
 
 void RegisterPopup(std::string title, std::string message, std::string button1, std::string button2,

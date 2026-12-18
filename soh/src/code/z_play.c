@@ -1654,6 +1654,8 @@ time_t Play_GetRealTime() {
     return t1 - t2;
 }
 
+void CutsceneControl_RunExtraUpdates(PlayState* play);
+
 void Play_Main(GameState* thisx) {
     PlayState* play = (PlayState*)thisx;
 
@@ -1686,6 +1688,7 @@ void Play_Main(GameState* thisx) {
     }
 
     if ((HREG(80) != 10) || (HREG(81) != 0)) {
+        CutsceneControl_RunExtraUpdates(play);
         Play_Update(play);
     }
 
