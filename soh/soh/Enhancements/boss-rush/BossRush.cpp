@@ -666,6 +666,10 @@ static void* sSavePromptNoChoiceTexs[] = {
 };
 
 void BossRush_OnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_list originalArgs) {
+    // Hooks stay registered when a new file is started without a load, so only act in a Boss Rush file.
+    if (!IS_BOSS_RUSH) {
+        return;
+    }
     va_list args;
     va_copy(args, originalArgs);
 
@@ -820,6 +824,9 @@ void BossRush_OnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_li
 }
 
 void BossRush_OnSceneInitHandler(s16 sceneNum) {
+    if (!IS_BOSS_RUSH) {
+        return;
+    }
     // Unpause the timer when the scene loaded isn't the Chamber of Sages.
     if (sceneNum != SCENE_CHAMBER_OF_THE_SAGES) {
         gSaveContext.ship.quest.data.bossRush.isPaused = false;
@@ -827,10 +834,16 @@ void BossRush_OnSceneInitHandler(s16 sceneNum) {
 }
 
 void BossRush_OnBossDefeatHandler(void* refActor) {
+    if (!IS_BOSS_RUSH) {
+        return;
+    }
     BossRush_HandleCompleteBoss(gPlayState);
 }
 
 void BossRush_OnBlueWarpUpdate(void* actor) {
+    if (!IS_BOSS_RUSH) {
+        return;
+    }
     DoorWarp1* blueWarp = static_cast<DoorWarp1*>(actor);
 
     if (blueWarp->warpTimer > 160) {
@@ -843,6 +856,9 @@ void RegisterBossRush() {
         ShipInit::Init("IS_BOSS_RUSH");
 
         COND_ID_HOOK(OnActorInit, ACTOR_DEMO_SA, IS_BOSS_RUSH, [](void* actorPtr) {
+            if (!IS_BOSS_RUSH) {
+                return;
+            }
             BossRush_SpawnBlueWarps(gPlayState);
             Actor_Kill((Actor*)actorPtr);
             GET_PLAYER(gPlayState)->actor.world.rot.y = 27306;
@@ -850,13 +866,25 @@ void RegisterBossRush() {
         });
 
         // Remove bushes, used in Gohma's arena
-        COND_ID_HOOK(OnActorInit, ACTOR_EN_KUSA, IS_BOSS_RUSH, [](void* actorPtr) { Actor_Kill((Actor*)actorPtr); });
+        COND_ID_HOOK(OnActorInit, ACTOR_EN_KUSA, IS_BOSS_RUSH, [](void* actorPtr) {
+            if (IS_BOSS_RUSH) {
+                Actor_Kill((Actor*)actorPtr);
+            }
+        });
 
         // Remove pots, used in Barinade's and Ganondorf's arenas
-        COND_ID_HOOK(OnActorInit, ACTOR_OBJ_TSUBO, IS_BOSS_RUSH, [](void* actorPtr) { Actor_Kill((Actor*)actorPtr); });
+        COND_ID_HOOK(OnActorInit, ACTOR_OBJ_TSUBO, IS_BOSS_RUSH, [](void* actorPtr) {
+            if (IS_BOSS_RUSH) {
+                Actor_Kill((Actor*)actorPtr);
+            }
+        });
 
         // Remove chests, mainly for the chest in King Dodongo's boss room
-        COND_ID_HOOK(OnActorInit, ACTOR_EN_BOX, IS_BOSS_RUSH, [](void* actorPtr) { Actor_Kill((Actor*)actorPtr); });
+        COND_ID_HOOK(OnActorInit, ACTOR_EN_BOX, IS_BOSS_RUSH, [](void* actorPtr) {
+            if (IS_BOSS_RUSH) {
+                Actor_Kill((Actor*)actorPtr);
+            }
+        });
 
         COND_HOOK(OnVanillaBehavior, IS_BOSS_RUSH, BossRush_OnVanillaBehaviorHandler);
 
