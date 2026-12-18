@@ -5,6 +5,7 @@
 #include "static_data.h"
 #include "soh/SohGui/SohMenu.h"
 #include "soh/Enhancements/Lang/Lang.h"
+#include "soh/SohGui/ThaiText.h"
 #include <soh/cvar_prefixes.h>
 
 namespace SohGui {
@@ -234,7 +235,7 @@ Option::Option(size_t key_, std::vector<std::string> options_, OptionCategory ca
     contextSelection = defaultOption;
     hidden = defaultHidden;
     for (size_t i = 0; i < options.size(); i++) {
-        optionsMap.emplace(static_cast<int32_t>(i), options[i].c_str());
+        optionsMap.emplace(static_cast<int32_t>(i), SohGui::T(options[i].c_str())); // THAI: option values
     }
     UIWidgets::LabelPositions labelPosition;
     switch (widgetType) {
@@ -268,7 +269,7 @@ Option::Option(size_t key_, std::vector<std::string> options_, OptionCategory ca
                                                                   .Tooltip(this->GetDescription())
                                                                   .Min(0)
                                                                   .Max(static_cast<int32_t>(options.size() - 1))
-                                                                  .Format(options[defaultOption].c_str())
+                                                                  .Format(SohGui::T(options[defaultOption].c_str()))
                                                                   .LabelPosition(labelPosition));
             break;
         default:
@@ -283,7 +284,7 @@ void Option::AddWidget(WidgetPath& path) {
                       .PreFunc([this](WidgetInfo& info) {
                           info.isHidden = this->IsHidden();
                           info.options->disabled = this->disabled;
-                          info.options->disabledTooltip = this->disabledText.c_str();
+                          info.options->disabledTooltip = SohGui::T(this->disabledText.c_str());
                           info.options->tooltip = this->GetDescription();
                           if (info.type == WIDGET_CVAR_SLIDER_INT) {
                               UIWidgets::IntSliderOptions* sliderOpts =
@@ -297,7 +298,7 @@ void Option::AddWidget(WidgetPath& path) {
                               if (this->GetOptionIndex() > maxIndex) {
                                   CVarSetInteger(cvarName.c_str(), static_cast<int32_t>(maxIndex));
                               }
-                              sliderOpts->Format(this->GetOptionText(this->GetOptionIndex()).c_str());
+                              sliderOpts->Format(SohGui::T(this->GetOptionText(this->GetOptionIndex()).c_str()));
                           }
                       })
                       .CVar(cvarName.c_str())
@@ -436,7 +437,7 @@ void OptionGroup::AddWidgets(WidgetPath& path) const {
     }
     if (mContainerType == WidgetContainerType::SECTION || mContainerType == WidgetContainerType::COLUMN) {
         if (!mName.empty()) {
-            SohGui::mSohMenu->AddWidget(path, mName.c_str(), WIDGET_SEPARATOR_TEXT);
+            SohGui::mSohMenu->AddWidget(path, SohGui::T(mName.c_str()), WIDGET_SEPARATOR_TEXT);
         }
     }
     if (mContainsType == OptionGroupType::SUBGROUP) {

@@ -51,13 +51,46 @@ std::variant<std::reference_wrapper<const std::string>, Lang::Error> Lang::TryTr
 
     std::string stringPath = std::string(path);
 
-    if (cache.contains(stringPath)) {
-        return cache[stringPath];
+    // THAI: when the UI language is Thai (gSettings.UILanguage = 1) try th_TH first, then fall back to the
+    // selected language (en_US) for any path that has no Thai text yet.
+    const bool thaiUi = CVarGetInteger("gSettings.UILanguage", 0) == 1 && langs.contains("th_TH");
+    const std::string cacheKey = (thaiUi ? "th|" : "xx|") + stringPath;
+
+    if (cache.contains(cacheKey)) {
+        return cache[cacheKey];
     }
 
-    const nlohmann::json* currentLangData = &langs.at(currentLang);
-
     std::vector<std::string> segments = SohUtils::StringSplit(stringPath, ".");
+    const nlohmann::json* currentLangData = nullptr;
+    if (thaiUi) {
+        const nlohmann::json* node = &langs.at("th_TH");
+        bool found = true;
+        for (size_t i = 0; i < segments.size(); i++) {
+            if (!node->is_object() || !node->contains(segments[i])) {
+                found = false;
+                break;
+            }
+            node = &node->at(segments[i]);
+        }
+        if (found && (node->is_string() || node->is_array())) {
+            std::string thai;
+            if (node->is_string()) {
+                thai = node->get<std::string>();
+            } else {
+                for (const auto& item : *node) {
+                    if (item.is_string()) {
+                        thai += item.get_ref<const std::string&>();
+                    }
+                }
+            }
+            if (!thai.empty()) {
+                cache[cacheKey] = thai;
+                return cache[cacheKey];
+            }
+        }
+    }
+
+    currentLangData = &langs.at(currentLang);
 
     std::string lastSegment = segments[segments.size() - 1];
 
@@ -77,8 +110,8 @@ std::variant<std::reference_wrapper<const std::string>, Lang::Error> Lang::TryTr
 
     if (currentLangData->at(lastSegment).is_string()) {
         const std::string& translatedString = currentLangData->at(lastSegment).get_ref<const std::string&>();
-        cache[stringPath] = translatedString;
-        return cache[stringPath];
+        cache[cacheKey] = translatedString;
+        return cache[cacheKey];
     }
 
     if (currentLangData->at(lastSegment).is_array()) {
@@ -92,8 +125,8 @@ std::variant<std::reference_wrapper<const std::string>, Lang::Error> Lang::TryTr
             translatedString += item.get_ref<const std::string&>();
         }
 
-        cache[stringPath] = translatedString;
-        return cache[stringPath];
+        cache[cacheKey] = translatedString;
+        return cache[cacheKey];
     }
 
     return Lang::Error::PathInvalidValue;
