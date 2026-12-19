@@ -1130,6 +1130,7 @@
 { "Touch Controls", "ควบคุมแบบสัมผัส" },
 { "Touch Face Buttons", "ปุ่มหลักแบบสัมผัส" },
 { "Held Item Position (temporary)", "ตำแหน่งไอเทมในมือ (ชั่วคราว)" },
+{ "Held Item Position", "ตำแหน่งไอเทมในมือ" },
 { "Held Item", "ไอเทมในมือ" },
 { "Pick the item whose position in Link's hand you want to change. The values below belong to this item only.", "เลือกไอเทมที่ต้องการปรับตำแหน่งในมือลิงก์ ค่าด้านล่างเป็นของไอเทมนี้เท่านั้น" },
 { "Select Item In Hand", "เลือกไอเทมที่ถืออยู่" },

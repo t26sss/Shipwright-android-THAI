@@ -435,6 +435,44 @@ void SohMenu::AddMenuEnhancements() {
         })
         .Options(CheckboxOptions().Tooltip(T("Allow Link to enter Jabu-Jabu without feeding him a fish.")));
 
+#if defined(__ANDROID__) || (defined(__IOS__) && !defined(__TVOS__))
+    AddWidget(path, T("Minimap"), WIDGET_SEPARATOR_TEXT);
+    static const std::map<int32_t, const char*> touchGoldSkulltulaMap = {
+        { 0, T("Off") },
+        { 1, T("In Scene Only") },
+        { 2, T("All (Grey = Not There Now)") },
+    };
+    AddWidget(path, T("Gold Skulltulas on Minimap"), WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapGoldSkulltula"))
+        .RaceDisable(false)
+        .Options(ComboboxOptions()
+                     .Tooltip(T("Gold dots on the round minimap and the big map. In Scene Only: the Gold Skulltulas "
+                                "that are loaded now and not collected yet. All: every Gold Skulltula of the scene "
+                                "that you have not collected, grey when it is not there now (other time of day, in "
+                                "the soil, crate or tree)."))
+                     .ComboMap(touchGoldSkulltulaMap)
+                     .DefaultIndex(1));
+    AddWidget(path, T("Heart Pieces on Minimap"), WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapHeartPiece"))
+        .RaceDisable(false)
+        .Options(ComboboxOptions()
+                     .Tooltip(T("Piece of Heart pictures on the round minimap and the big map. In Scene Only: the "
+                                "Pieces of Heart that are loaded now (on the ground, or in a chest that is not opened "
+                                "yet). All: every Piece of Heart of the scene that you have not collected, grey when "
+                                "it is not loaded now. Pieces of Heart that people give you (minigames and so on) are "
+                                "not shown."))
+                     .ComboMap(touchGoldSkulltulaMap)
+                     .DefaultIndex(1));
+    AddWidget(path, T("Connect Dungeon Rooms on Minimap"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapConnectRooms"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions()
+                     .Tooltip(T("On (default): in dungeons the minimap and the big map also show the rooms you have "
+                                "visited on the same floor, joined to the room you are in. The big map has + and - "
+                                "buttons to zoom out. Off: only the room you are in."))
+                     .DefaultValue(true));
+#endif
+
     // Skips & Speed-ups
     path.sidebarName = "Skips & Speed-ups";
     AddSidebarEntry("Enhancements", path.sidebarName, 3);

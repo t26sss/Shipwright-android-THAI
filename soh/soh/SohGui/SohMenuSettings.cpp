@@ -941,97 +941,6 @@ void SohMenu::AddMenuSettings() {
                      .DefaultIndex(0)
                      .Tooltip(T("The touch button that aims in the Shooting Gallery. Hold it and drag the same finger "
                                 "to turn the aim, let go to fire.")));
-    AddWidget(path, T("Held Item Position (temporary)"), WIDGET_SEPARATOR_TEXT);
-    AddWidget(path, T("Held Item"), WIDGET_CVAR_COMBOBOX)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) {
-            Player_TouchHeldAdjLoad(CVarGetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), 0));
-        })
-        .Options(ComboboxOptions()
-                     .ComboMap(touchHeldItemMap)
-                     .DefaultIndex(0)
-                     .Tooltip(T("Pick the item whose position in Link's hand you want to change. The values below "
-                                "belong to this item only.")));
-    AddWidget(path, T("Select Item In Hand"), WIDGET_BUTTON)
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) {
-            const int idx = Player_TouchHeldLastIndex();
-            if (idx >= 0) {
-                CVarSetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), idx);
-                Player_TouchHeldAdjLoad(idx);
-            }
-        })
-        .Options(ButtonOptions().Tooltip(T("Picks the item that was last shown in Link's hand.")));
-    AddWidget(path, T("Freeze Link and Zoom To Hand"), WIDGET_CVAR_CHECKBOX)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.Preview"))
-        .RaceDisable(false)
-        .Options(CheckboxOptions().Tooltip(
-            T("Keeps Link standing still and zooms the camera in on the item in his hand, so it is easier to adjust. Close this menu to see it fully. It turns itself off when you change area.")));
-    AddWidget(path, T("Zoom Distance: %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewDist"))
-        .RaceDisable(false)
-        .Options(IntSliderOptions().Min(20).Max(200).DefaultValue(60).ShowButtons(true).Format("").Tooltip(
-            T("How far the camera is from the item. Smaller = closer.")));
-    AddWidget(path, T("Zoom Angle: %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewAngle"))
-        .RaceDisable(false)
-        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
-            T("Moves the camera around Link. 0 = in front of Link, 180 = behind him, plus and minus = his two sides.")));
-    AddWidget(path, T("Zoom Tilt: %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewTilt"))
-        .RaceDisable(false)
-        .Options(IntSliderOptions().Min(-80).Max(80).DefaultValue(10).ShowButtons(true).Format("").Tooltip(
-            T("Raises or lowers the camera. Positive = the camera is higher and looks down.")));
-    AddWidget(path, T("Axis 1 (X): %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditX"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
-        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
-            T("Moves the held item along the hand's first axis. 0 = original place.")));
-    AddWidget(path, T("Axis 2 (Y): %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditY"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
-        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
-            T("Moves the held item along the hand's second axis. 0 = original place.")));
-    AddWidget(path, T("Axis 3 (Z): %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditZ"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
-        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
-            T("Moves the held item along the hand's third axis. 0 = original place.")));
-    AddWidget(path, T("Rotate X: %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRX"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
-        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
-            T("Turns the held item around the hand's first axis, in degrees. 0 = original angle.")));
-    AddWidget(path, T("Rotate Y: %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRY"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
-        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
-            T("Turns the held item around the hand's second axis, in degrees. 0 = original angle.")));
-    AddWidget(path, T("Rotate Z: %d"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRZ"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
-        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
-            T("Turns the held item around the hand's third axis, in degrees. 0 = original angle.")));
-    AddWidget(path, T("Held Item Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditS"))
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
-        .Options(IntSliderOptions().Min(20).Max(300).DefaultValue(100).ShowButtons(true).Format("").Tooltip(
-            T("Makes the held item bigger or smaller. 100 = original size.")));
-    AddWidget(path, T("Reset This Item"), WIDGET_BUTTON)
-        .RaceDisable(false)
-        .Callback([](WidgetInfo& info) {
-            Player_TouchHeldAdjReset(CVarGetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), 0));
-            Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-        })
-        .Options(ButtonOptions().Tooltip(T("Puts this item back to its original place, angle and size.")));
     AddWidget(path, T("Edit Touch Button Positions"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) {
@@ -1117,40 +1026,6 @@ void SohMenu::AddMenuSettings() {
         .Options(CheckboxOptions()
                      .Tooltip(T("On (default): the round minimap with the magic and life arcs. Off: the original "
                                 "square minimap."))
-                     .DefaultValue(true));
-    static const std::map<int32_t, const char*> touchGoldSkulltulaMap = {
-        { 0, T("Off") },
-        { 1, T("In Scene Only") },
-        { 2, T("All (Grey = Not There Now)") },
-    };
-    AddWidget(path, T("Gold Skulltulas on Minimap"), WIDGET_CVAR_COMBOBOX)
-        .CVar(CVAR_ENHANCEMENT("TouchMinimapGoldSkulltula"))
-        .RaceDisable(false)
-        .Options(ComboboxOptions()
-                     .Tooltip(T("Gold dots on the round minimap and the big map. In Scene Only: the Gold Skulltulas "
-                                "that are loaded now and not collected yet. All: every Gold Skulltula of the scene "
-                                "that you have not collected, grey when it is not there now (other time of day, in "
-                                "the soil, crate or tree)."))
-                     .ComboMap(touchGoldSkulltulaMap)
-                     .DefaultIndex(1));
-    AddWidget(path, T("Heart Pieces on Minimap"), WIDGET_CVAR_COMBOBOX)
-        .CVar(CVAR_ENHANCEMENT("TouchMinimapHeartPiece"))
-        .RaceDisable(false)
-        .Options(ComboboxOptions()
-                     .Tooltip(T("Piece of Heart pictures on the round minimap and the big map. In Scene Only: the "
-                                "Pieces of Heart that are loaded now (on the ground, or in a chest that is not opened "
-                                "yet). All: every Piece of Heart of the scene that you have not collected, grey when "
-                                "it is not loaded now. Pieces of Heart that people give you (minigames and so on) are "
-                                "not shown."))
-                     .ComboMap(touchGoldSkulltulaMap)
-                     .DefaultIndex(1));
-    AddWidget(path, T("Connect Dungeon Rooms on Minimap"), WIDGET_CVAR_CHECKBOX)
-        .CVar(CVAR_ENHANCEMENT("TouchMinimapConnectRooms"))
-        .RaceDisable(false)
-        .Options(CheckboxOptions()
-                     .Tooltip(T("On (default): in dungeons the minimap and the big map also show the rooms you have "
-                                "visited on the same floor, joined to the room you are in. The big map has + and - "
-                                "buttons to zoom out. Off: only the room you are in."))
                      .DefaultValue(true));
     AddWidget(path, T("Circular Minimap Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("TouchMinimapSize"))
@@ -1390,6 +1265,101 @@ void SohMenu::AddMenuSettings() {
                            CVarGetInteger(CVAR_SETTING("TouchControls.ButtonOpacity"), 100));
 #endif
     SetMobileTouchControlsDisabled(CVarGetInteger(CVAR_SETTING("TouchControls.Disabled"), 0) != 0);
+
+    // THAI: Held Item Position (temporary) has its own page in Settings
+    path.sidebarName = "Held Item Position";
+    path.column = SECTION_COLUMN_1;
+    AddSidebarEntry("Settings", path.sidebarName, 1);
+    AddWidget(path, T("Held Item"), WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) {
+            Player_TouchHeldAdjLoad(CVarGetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), 0));
+        })
+        .Options(ComboboxOptions()
+                     .ComboMap(touchHeldItemMap)
+                     .DefaultIndex(0)
+                     .Tooltip(T("Pick the item whose position in Link's hand you want to change. The values below "
+                                "belong to this item only.")));
+    AddWidget(path, T("Select Item In Hand"), WIDGET_BUTTON)
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) {
+            const int idx = Player_TouchHeldLastIndex();
+            if (idx >= 0) {
+                CVarSetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), idx);
+                Player_TouchHeldAdjLoad(idx);
+            }
+        })
+        .Options(ButtonOptions().Tooltip(T("Picks the item that was last shown in Link's hand.")));
+    AddWidget(path, T("Freeze Link and Zoom To Hand"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.Preview"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().Tooltip(
+            T("Keeps Link standing still and zooms the camera in on the item in his hand, so it is easier to adjust. Close this menu to see it fully. It turns itself off when you change area.")));
+    AddWidget(path, T("Zoom Distance: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewDist"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions().Min(20).Max(200).DefaultValue(60).ShowButtons(true).Format("").Tooltip(
+            T("How far the camera is from the item. Smaller = closer.")));
+    AddWidget(path, T("Zoom Angle: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewAngle"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Moves the camera around Link. 0 = in front of Link, 180 = behind him, plus and minus = his two sides.")));
+    AddWidget(path, T("Zoom Tilt: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.PreviewTilt"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions().Min(-80).Max(80).DefaultValue(10).ShowButtons(true).Format("").Tooltip(
+            T("Raises or lowers the camera. Positive = the camera is higher and looks down.")));
+    AddWidget(path, T("Axis 1 (X): %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditX"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Moves the held item along the hand's first axis. 0 = original place.")));
+    AddWidget(path, T("Axis 2 (Y): %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditY"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Moves the held item along the hand's second axis. 0 = original place.")));
+    AddWidget(path, T("Axis 3 (Z): %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditZ"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-300).Max(300).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Moves the held item along the hand's third axis. 0 = original place.")));
+    AddWidget(path, T("Rotate X: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRX"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Turns the held item around the hand's first axis, in degrees. 0 = original angle.")));
+    AddWidget(path, T("Rotate Y: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRY"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Turns the held item around the hand's second axis, in degrees. 0 = original angle.")));
+    AddWidget(path, T("Rotate Z: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditRZ"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(-180).Max(180).DefaultValue(0).ShowButtons(true).Format("").Tooltip(
+            T("Turns the held item around the hand's third axis, in degrees. 0 = original angle.")));
+    AddWidget(path, T("Held Item Size: %d %%"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchHeldAdj.EditS"))
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) { HeldAdjSave(); })
+        .Options(IntSliderOptions().Min(20).Max(300).DefaultValue(100).ShowButtons(true).Format("").Tooltip(
+            T("Makes the held item bigger or smaller. 100 = original size.")));
+    AddWidget(path, T("Reset This Item"), WIDGET_BUTTON)
+        .RaceDisable(false)
+        .Callback([](WidgetInfo& info) {
+            Player_TouchHeldAdjReset(CVarGetInteger(CVAR_ENHANCEMENT("TouchHeldAdj.EditItem"), 0));
+            Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+        })
+        .Options(ButtonOptions().Tooltip(T("Puts this item back to its original place, angle and size.")));
 #endif
 
     // Input Viewer
