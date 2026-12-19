@@ -2054,6 +2054,9 @@ void SohMenu::AddMenuEnhancements() {
     AddWidget(path, T("No Clip"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_CHEAT("NoClip"))
         .Options(CheckboxOptions().Tooltip(T("Allows you to walk through walls.")));
+    AddWidget(path, T("One Hit Kill"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_CHEAT("OneHitKill"))
+        .Options(CheckboxOptions().Tooltip(T("Any hit that damages an enemy or boss kills it instantly.")));
     AddWidget(path, T("Climb Everything"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_CHEAT("ClimbEverything"))
         .Options(CheckboxOptions().Tooltip(T("Makes every surface in the game climbable.")));

@@ -1,0 +1,47 @@
+--- a/soh/src/code/z_actor.c
++++ b/soh/src/code/z_actor.c
+@@ -18,6 +18,7 @@
+ #include "soh/ActorDB.h"
+ #include "soh/OTRGlobals.h"
+ #include "soh/ShipUtils.h"
++#include "soh/cvar_prefixes.h"
+ 
+ #include <string.h>
+ #include <stdlib.h>
+@@ -4774,6 +4775,13 @@
+ }
+ 
+ u8 Actor_ApplyDamage(Actor* actor) {
++    // Cheat: One Hit Kill - any damage dealt to an enemy or boss kills it outright
++    if (CVarGetInteger(CVAR_CHEAT("OneHitKill"), 0) && actor->colChkInfo.damage > 0 &&
++        (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS)) {
++        actor->colChkInfo.health = 0;
++        return actor->colChkInfo.health;
++    }
++
+     if (actor->colChkInfo.damage >= actor->colChkInfo.health) {
+         actor->colChkInfo.health = 0;
+     } else {
+--- a/soh/soh/SohGui/SohMenuEnhancements.cpp
++++ b/soh/soh/SohGui/SohMenuEnhancements.cpp
+@@ -2054,6 +2054,9 @@
+     AddWidget(path, T("No Clip"), WIDGET_CVAR_CHECKBOX)
+         .CVar(CVAR_CHEAT("NoClip"))
+         .Options(CheckboxOptions().Tooltip(T("Allows you to walk through walls.")));
++    AddWidget(path, T("One Hit Kill"), WIDGET_CVAR_CHECKBOX)
++        .CVar(CVAR_CHEAT("OneHitKill"))
++        .Options(CheckboxOptions().Tooltip(T("Any hit that damages an enemy or boss kills it instantly.")));
+     AddWidget(path, T("Climb Everything"), WIDGET_CVAR_CHECKBOX)
+         .CVar(CVAR_CHEAT("ClimbEverything"))
+         .Options(CheckboxOptions().Tooltip(T("Makes every surface in the game climbable.")));
+--- a/soh/soh/SohGui/ThaiTable.inc
++++ b/soh/soh/SohGui/ThaiTable.inc
+@@ -715,6 +715,8 @@
+ { "Mods", "ม็อด" },
+ { "Money", "เงิน" },
+ { "Moon Jump on L", "กระโดดดวงจันทร์ด้วย L" },
++{ "One Hit Kill", "ตีครั้งเดียวตาย" },
++{ "Any hit that damages an enemy or boss kills it instantly.", "โจมตีโดนศัตรูหรือบอสเพียงครั้งเดียวก็ตายทันที" },
+ { "More Info", "ข้อมูลเพิ่มเติม" },
+ { "More Info in File Select", "ข้อมูลเพิ่มเติมในหน้าเลือกไฟล์" },
+ { "Multi-viewports not supported", "ไม่รองรับหลายวิวพอร์ต" },

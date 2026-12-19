@@ -715,6 +715,8 @@
 { "Mods", "ม็อด" },
 { "Money", "เงิน" },
 { "Moon Jump on L", "กระโดดดวงจันทร์ด้วย L" },
+{ "One Hit Kill", "ตีครั้งเดียวตาย" },
+{ "Any hit that damages an enemy or boss kills it instantly.", "โจมตีโดนศัตรูหรือบอสเพียงครั้งเดียวก็ตายทันที" },
 { "More Info", "ข้อมูลเพิ่มเติม" },
 { "More Info in File Select", "ข้อมูลเพิ่มเติมในหน้าเลือกไฟล์" },
 { "Multi-viewports not supported", "ไม่รองรับหลายวิวพอร์ต" },

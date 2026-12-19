@@ -18,6 +18,7 @@
 #include "soh/ActorDB.h"
 #include "soh/OTRGlobals.h"
 #include "soh/ShipUtils.h"
+#include "soh/cvar_prefixes.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -4774,6 +4775,13 @@ u8 func_800355E4(PlayState* play, Collider* collider) {
 }
 
 u8 Actor_ApplyDamage(Actor* actor) {
+    // Cheat: One Hit Kill - any damage dealt to an enemy or boss kills it outright
+    if (CVarGetInteger(CVAR_CHEAT("OneHitKill"), 0) && actor->colChkInfo.damage > 0 &&
+        (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS)) {
+        actor->colChkInfo.health = 0;
+        return actor->colChkInfo.health;
+    }
+
     if (actor->colChkInfo.damage >= actor->colChkInfo.health) {
         actor->colChkInfo.health = 0;
     } else {
