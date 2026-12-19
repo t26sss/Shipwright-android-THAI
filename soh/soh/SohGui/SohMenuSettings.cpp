@@ -1156,6 +1156,28 @@ void SohMenu::AddMenuSettings() {
         .CVar(CVAR_ENHANCEMENT("TouchMinimapSize"))
         .RaceDisable(false)
         .Options(IntSliderOptions().Min(50).Max(200).DefaultValue(100).ShowButtons(true).Format(""));
+    AddWidget(path, T("Big Map + / - Buttons Left-Right: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapBigBtnX"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions()
+                     .Min(-300)
+                     .Max(300)
+                     .DefaultValue(124)
+                     .ShowButtons(true)
+                     .Format("")
+                     .Tooltip(T("Where the + and - zoom buttons of the big map are, measured from the middle of the "
+                                "screen: negative = left, positive = right. Default 124.")));
+    AddWidget(path, T("Big Map + / - Buttons Up-Down: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TouchMinimapBigBtnY"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions()
+                     .Min(20)
+                     .Max(210)
+                     .DefaultValue(100)
+                     .ShowButtons(true)
+                     .Format("")
+                     .Tooltip(T("Height of the + button of the big map (the - button is just below it). Small = "
+                                "higher up. Default 100.")));
     AddWidget(path, T("Item Tap Areas Follow HUD"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("TouchItemFollowHud"))
         .Options(CheckboxOptions().Tooltip(

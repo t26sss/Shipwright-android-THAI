@@ -667,12 +667,6 @@ typedef struct {
 
 static MinimapCircle sMM;
 
-// THAI: the part of a map picture that is really drawn, in texels (x1 / y1 are exclusive edges). Used to cut off the
-// rectangle frames some room pictures have, see Minimap_FrameCrop.
-typedef struct {
-    f32 x0, y0, x1, y1;
-} MinimapCrop;
-
 static void Minimap_CalcCenter(f32* outX, f32* outY) {
     s32 posType = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.PosType"), 0);
     s32 useMargins = CVarGetInteger(CVAR_COSMETIC("HUD.Minimap.UseMargins"), 0) != 0;
@@ -907,7 +901,7 @@ static s32 Minimap_ClipEdge(const f32* inX, const f32* inY, s32 n, f32* outX, f3
 }
 
 // The part of the map texture that is inside the circle, drawn as one polygon.
-static void Minimap_DrawMapPolygonAt(PlayState* play, f32 rdx, f32 rdy, const MinimapCrop* crop) {
+static void Minimap_DrawMapPolygonAt(PlayState* play, f32 rdx, f32 rdy, f32 crop) {
     f32 ax[40], ay[40], bx[40], by[40];
     f32 ox[40], oy[40];
     f32 m = sMM.mirror ? -1.0f : 1.0f;
@@ -923,19 +917,19 @@ static void Minimap_DrawMapPolygonAt(PlayState* play, f32 rdx, f32 rdy, const Mi
         ay[i] = sMM.pTy + sy / MM_ZOOM - rdy;
     }
 
-    n = Minimap_ClipEdge(ax, ay, n, bx, by, 0, crop->x0, 1);
+    n = Minimap_ClipEdge(ax, ay, n, bx, by, 0, crop, 1);
     if (n < 3) {
         return;
     }
-    n = Minimap_ClipEdge(bx, by, n, ax, ay, 0, crop->x1, 0);
+    n = Minimap_ClipEdge(bx, by, n, ax, ay, 0, (f32)sMM.mapW - crop, 0);
     if (n < 3) {
         return;
     }
-    n = Minimap_ClipEdge(ax, ay, n, bx, by, 1, crop->y0, 1);
+    n = Minimap_ClipEdge(ax, ay, n, bx, by, 1, crop, 1);
     if (n < 3) {
         return;
     }
-    n = Minimap_ClipEdge(bx, by, n, ax, ay, 1, crop->y1, 0);
+    n = Minimap_ClipEdge(bx, by, n, ax, ay, 1, (f32)sMM.mapH - crop, 0);
     if (n < 3 || n > 32) {
         return;
     }
@@ -947,9 +941,7 @@ static void Minimap_DrawMapPolygonAt(PlayState* play, f32 rdx, f32 rdy, const Mi
 }
 
 static void Minimap_DrawMapPolygon(PlayState* play) {
-    MinimapCrop full = { 0.0f, 0.0f, (f32)sMM.mapW, (f32)sMM.mapH };
-
-    Minimap_DrawMapPolygonAt(play, 0.0f, 0.0f, &full);
+    Minimap_DrawMapPolygonAt(play, 0.0f, 0.0f, 0.0f);
 }
 
 // THAI: connected dungeon rooms. Every dungeon room has its own 96x85 map picture and a compass offset (the same
@@ -958,9 +950,12 @@ static void Minimap_DrawMapPolygon(PlayState* play) {
 // Only the rooms of the current floor that you have already visited are drawn, a bit fainter than the current room.
 #define MM_MAX_ROOMS 24
 #define MM_BIG_STEPS 3 // zoom-out steps of the big map
-#define MM_BTN_X 284.0f // zoom buttons of the big map (320x240 screen units)
-#define MM_BTN_PLUS_Y 100.0f
-#define MM_BTN_MINUS_Y 132.0f
+// zoom buttons of the big map (320x240 screen units). The position can be set in the menu (Touch settings):
+// enhancements.TouchMinimapBigBtnX = distance from the middle of the screen (default 124 = the old 284),
+// enhancements.TouchMinimapBigBtnY = height of the "+" button (default 100), the "-" button sits 32 below it.
+#define MM_BTN_X (SCREEN_WIDTH / 2.0f + (f32)CLAMP(CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapBigBtnX"), 124), -300, 300))
+#define MM_BTN_PLUS_Y ((f32)CLAMP(CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapBigBtnY"), 100), 20, 210))
+#define MM_BTN_MINUS_Y (MM_BTN_PLUS_Y + 32.0f)
 #define MM_BTN_R 12.0f
 
 typedef struct {
@@ -1004,131 +999,62 @@ static s32 Minimap_GetStitchedRooms(PlayState* play, MinimapRoom* out, s32 max) 
     return n;
 }
 
-// THAI: many dungeon room pictures are drawn inside a rectangle (a frame around the whole room). When the rooms are
-// connected those rectangles lie on top of each other and hide the real map lines. The old version only looked at the
-// very edge of the 96x85 picture, but the frame can be anywhere in the picture (and be several texels thick), so it
-// was never found. Now: take the box around everything that is lit in the picture; if all 4 sides of that box are
-// (nearly) solid lines it is a frame, so it is peeled off, one ring at a time (thick and double frames too), as long as
-// something is left inside. The picture is then drawn only inside what is left, half a texel further in so the
-// smoothing of the texture does not pull a faint line of the frame back in.
-// Pictures without such a frame (or in another format) are drawn whole. CVar enhancements.TouchMinimapCropFrames = 0
-// turns this off.
+// THAI: the room pictures have a square frame drawn on their own edge. It is cut off before drawing: the outer
+// rings of the 96x85 I4 picture are checked (up to 4 texels), and every ring that is lit all the way round is a frame.
+// Pictures without a frame (or in another format) get 0, so nothing is cut.
 #define MM_FRAME_CACHE 192
 #define MM_PX(d, x, y) ((((d)[(y) * 48 + ((x) >> 1)]) >> (((x) & 1) ? 0 : 4)) & 0xF)
-#define MM_TEX_W 96
-#define MM_TEX_H 85
-#define MM_FRAME_SOLID 75  // a side counts as a frame line when at least this many percent of it is lit
-#define MM_FRAME_MIN_LEFT 12 // never peel a frame when fewer lit texels than this would be left inside
 
-static s32 Minimap_CountLit(const u8* d, s32 x0, s32 y0, s32 x1, s32 y1) {
-    s32 n = 0;
-    s32 x, y;
-
-    for (y = y0; y <= y1; y++) {
-        for (x = x0; x <= x1; x++) {
-            n += (MM_PX(d, x, y) != 0);
-        }
-    }
-    return n;
-}
-
-// r[] = x0, y0, x1, y1 (inclusive texel numbers) of what is left after peeling the frames.
-static void Minimap_PeelFrames(const u8* d, s32* r) {
-    s32 x0 = 0, y0 = 0, x1 = MM_TEX_W - 1, y1 = MM_TEX_H - 1;
-    s32 iter;
-
-    for (iter = 0; iter < 10; iter++) {
-        s32 minX = 1000, minY = 1000, maxX = -1, maxY = -1;
-        s32 x, y, w, h;
-        s32 top = 0, bottom = 0, left = 0, right = 0;
-
-        for (y = y0; y <= y1; y++) {
-            for (x = x0; x <= x1; x++) {
-                if (MM_PX(d, x, y) != 0) {
-                    minX = MIN(minX, x);
-                    maxX = MAX(maxX, x);
-                    minY = MIN(minY, y);
-                    maxY = MAX(maxY, y);
-                }
-            }
-        }
-        if (maxX < 0) {
-            break;
-        }
-        w = maxX - minX + 1;
-        h = maxY - minY + 1;
-        if (w < 10 || h < 10) {
-            break; // too small to be a frame
-        }
-        for (x = minX; x <= maxX; x++) {
-            top += (MM_PX(d, x, minY) != 0);
-            bottom += (MM_PX(d, x, maxY) != 0);
-        }
-        for (y = minY; y <= maxY; y++) {
-            left += (MM_PX(d, minX, y) != 0);
-            right += (MM_PX(d, maxX, y) != 0);
-        }
-        if (top * 100 < w * MM_FRAME_SOLID || bottom * 100 < w * MM_FRAME_SOLID ||
-            left * 100 < h * MM_FRAME_SOLID || right * 100 < h * MM_FRAME_SOLID) {
-            break; // the outline of what is left is not a frame
-        }
-        if (Minimap_CountLit(d, minX + 1, minY + 1, maxX - 1, maxY - 1) < MM_FRAME_MIN_LEFT) {
-            break; // only the frame is there: keep it, the room would be empty otherwise
-        }
-        x0 = minX + 1;
-        y0 = minY + 1;
-        x1 = maxX - 1;
-        y1 = maxY - 1;
-    }
-    r[0] = x0;
-    r[1] = y0;
-    r[2] = x1;
-    r[3] = y1;
-}
-
-static MinimapCrop Minimap_FrameCrop(const char* tex) {
+static f32 Minimap_FrameCrop(const char* tex) {
     static const char* sTex[MM_FRAME_CACHE];
-    static MinimapCrop sCrop[MM_FRAME_CACHE];
+    static u8 sCrop[MM_FRAME_CACHE];
     static s32 sCount = 0;
-    MinimapCrop full = { 0.0f, 0.0f, (f32)MM_TEX_W, (f32)MM_TEX_H };
-    MinimapCrop out;
     const u8* data;
-    s32 r[4];
-    s32 i;
+    s32 crop = 0;
+    s32 i, k;
 
-    if (tex == NULL || !CVarGetInteger(CVAR_ENHANCEMENT("TouchMinimapCropFrames"), 1)) {
-        return full;
+    if (tex == NULL) {
+        return 0.0f;
     }
     for (i = 0; i < sCount; i++) {
         if (sTex[i] == tex) {
-            return sCrop[i];
+            return (f32)sCrop[i];
         }
     }
     data = (const u8*)ResourceGetDataByName(tex);
     if (data == NULL) {
-        return full;
+        return 0.0f;
     }
-    Minimap_PeelFrames(data, r);
-    if (r[0] == 0 && r[1] == 0 && r[2] == MM_TEX_W - 1 && r[3] == MM_TEX_H - 1) {
-        out = full; // nothing was peeled
-    } else {
-        out.x0 = r[0] + 0.5f;
-        out.y0 = r[1] + 0.5f;
-        out.x1 = r[2] + 0.5f;
-        out.y1 = r[3] + 0.5f;
+    for (k = 0; k < 4; k++) {
+        s32 lit = 0;
+        s32 total = 0;
+        s32 x, y;
+
+        for (x = k; x < 96 - k; x++) {
+            total += 2;
+            lit += (MM_PX(data, x, k) != 0) + (MM_PX(data, x, 84 - k) != 0);
+        }
+        for (y = k + 1; y < 84 - k; y++) {
+            total += 2;
+            lit += (MM_PX(data, k, y) != 0) + (MM_PX(data, 95 - k, y) != 0);
+        }
+        if (lit * 100 < total * 95) {
+            break;
+        }
+        crop = k + 1;
     }
     if (sCount < MM_FRAME_CACHE) {
         sTex[sCount] = tex;
-        sCrop[sCount] = out;
+        sCrop[sCount] = (u8)crop;
         sCount++;
     }
-    return out;
+    return (f32)crop;
 }
 
 // One room picture, moved by (rdx, rdy) texels. Small map: the part inside the circle. Big map: the whole picture.
 static void Minimap_DrawRoomTex(PlayState* play, const char* tex, f32 rdx, f32 rdy, Color_RGB8 color, s32 alpha) {
     f32 x[4], y[4], u[4], v[4];
-    MinimapCrop c = Minimap_FrameCrop(tex);
+    f32 c = Minimap_FrameCrop(tex);
     s32 i;
 
     OPEN_DISPS(play->state.gfxCtx);
@@ -1141,16 +1067,16 @@ static void Minimap_DrawRoomTex(PlayState* play, const char* tex, f32 rdx, f32 r
                            G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
     Minimap_SetMatrix(play);
     if (sMMBig) {
-        u[0] = c.x0; v[0] = c.y0;
-        u[1] = c.x1; v[1] = c.y0;
-        u[2] = c.x1; v[2] = c.y1;
-        u[3] = c.x0; v[3] = c.y1;
+        u[0] = c;        v[0] = c;
+        u[1] = 96.0f - c; v[1] = c;
+        u[2] = 96.0f - c; v[2] = 85.0f - c;
+        u[3] = c;        v[3] = 85.0f - c;
         for (i = 0; i < 4; i++) {
             Minimap_TexelToOffset(u[i] + rdx, v[i] + rdy, &x[i], &y[i]);
         }
         Minimap_EmitFan(play, x, y, u, v, 4);
     } else {
-        Minimap_DrawMapPolygonAt(play, rdx, rdy, &c);
+        Minimap_DrawMapPolygonAt(play, rdx, rdy, c);
     }
 
     CLOSE_DISPS(play->state.gfxCtx);
@@ -1587,14 +1513,8 @@ static void Minimap_DrawCircle(PlayState* play, s32 isDungeon, Color_RGB8 minima
                                sMM.mapW, sMM.mapH, 0, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP,
                                G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         Minimap_SetMatrix(play);
-        {
-            MinimapCrop crop = { 0.0f, 0.0f, (f32)sMM.mapW, (f32)sMM.mapH };
-
-            if (isDungeon) {
-                crop = Minimap_FrameCrop(interfaceCtx->mapSegmentName[0]);
-            }
-            Minimap_DrawMapPolygonAt(play, 0.0f, 0.0f, &crop);
-        }
+        Minimap_DrawMapPolygonAt(play, 0.0f, 0.0f,
+                                 isDungeon ? Minimap_FrameCrop(interfaceCtx->mapSegmentName[0]) : 0.0f);
     }
 
     // magic + life arcs
@@ -1774,15 +1694,12 @@ static void Minimap_DrawBig(PlayState* play, s32 isDungeon, Color_RGB8 minimapCo
                                G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         Minimap_SetMatrix(play);
         {
-            MinimapCrop c = { 0.0f, 0.0f, (f32)sMM.mapW, (f32)sMM.mapH };
+            f32 c = isDungeon ? Minimap_FrameCrop(interfaceCtx->mapSegmentName[0]) : 0.0f;
 
-            if (isDungeon) {
-                c = Minimap_FrameCrop(interfaceCtx->mapSegmentName[0]);
-            }
-            u[0] = c.x0; v[0] = c.y0;
-            u[1] = c.x1; v[1] = c.y0;
-            u[2] = c.x1; v[2] = c.y1;
-            u[3] = c.x0; v[3] = c.y1;
+            u[0] = c;                  v[0] = c;
+            u[1] = (f32)sMM.mapW - c;  v[1] = c;
+            u[2] = (f32)sMM.mapW - c;  v[2] = (f32)sMM.mapH - c;
+            u[3] = c;                  v[3] = (f32)sMM.mapH - c;
         }
         for (i = 0; i < 4; i++) {
             Minimap_TexelToOffset(u[i], v[i], &x[i], &y[i]);
