@@ -1458,7 +1458,6 @@ s32 Camera_Free(Camera* camera) {
     Vec3f* at = &camera->at;
     Vec3f* eyeNext = &camera->eyeNext;
     VecSph spA8;
-    CamColChk sp6C;
     Parallel1* para1 = (Parallel1*)camera->paramData;
     f32 playerHeight;
 
@@ -1563,35 +1562,73 @@ s32 Camera_Free(Camera* camera) {
 
     Camera_Vec3fVecSphGeoAdd(eyeNext, at, &spA8);
     if (camera->status == CAM_STAT_ACTIVE) {
-        sp6C.pos = *eyeNext;
-        s32 thaiHit = Camera_BGCheckInfo(camera, at, &sp6C);
-        // THAI: keep the free camera away from walls/floors. It was only pushed 1 unit off the surface, but the
-        // near plane is 10 units, so the wall got clipped and you could see through it.
-        // THAI: v2 same-side check: never let the push move the camera to the other side of the player,
-        // otherwise the camera flips behind the player and turns the wrong way.
-        if (thaiHit != 0) {
-            Vec3f thaiWant = { eyeNext->x - at->x, eyeNext->y - at->y, eyeNext->z - at->z };
-            CamColChk pushed;
-            pushed.pos.x = sp6C.pos.x + sp6C.norm.x * 20.0f;
-            pushed.pos.y = sp6C.pos.y + sp6C.norm.y * 20.0f;
-            pushed.pos.z = sp6C.pos.z + sp6C.norm.z * 20.0f;
-            Vec3f thaiNew = { pushed.pos.x - at->x, pushed.pos.y - at->y, pushed.pos.z - at->z };
-            f32 thaiWantLen = sqrtf(thaiWant.x * thaiWant.x + thaiWant.y * thaiWant.y + thaiWant.z * thaiWant.z);
-            f32 thaiNewLen = sqrtf(thaiNew.x * thaiNew.x + thaiNew.y * thaiNew.y + thaiNew.z * thaiNew.z);
-            f32 thaiDot = thaiWant.x * thaiNew.x + thaiWant.y * thaiNew.y + thaiWant.z * thaiNew.z;
-            s32 thaiSameSide = (thaiWantLen > 1.0f) && (thaiNewLen > 1.0f) && (thaiDot > 0.7f * thaiWantLen * thaiNewLen);
-            if (thaiSameSide && Camera_BGCheckInfo(camera, at, &pushed) == 0) {
-                // nothing between the player and the pushed position
-                sp6C.pos = pushed.pos;
-            } else {
-                // too close to the wall / corner: move toward the player along the view line instead
-                VecSph thaiOff;
-                OLib_Vec3fDiffToVecSphGeo(&thaiOff, at, &sp6C.pos);
-                thaiOff.r = fmaxf(thaiOff.r - 20.0f, thaiOff.r * 0.5f);
-                Camera_Vec3fVecSphGeoAdd(&sp6C.pos, at, &thaiOff);
+        // THAI v3: keep the free camera out of walls/floors/ceilings WITHOUT pushing it sideways.
+        // Old versions pushed the eye along the surface normal (and fell back to a 50% shortcut), which
+        // flipped between two branches every frame in tight spots (= jitter) and lifted the camera off the
+        // floor, so you could barely look upward. Now the camera only slides along the line from Link to the
+        // wanted eye position: it gets closer to Link when something blocks it, so the full pitch range
+        // still works. Moving closer is instant (never see through a wall), moving back out is eased.
+        static s32 sThaiLastFrame = -10;
+        static f32 sThaiSafeR = 0.0f;
+        const f32 thaiWallGap = 20.0f; // wanted distance between the eye and a wall (near plane is 10)
+        const f32 thaiMinR = 25.0f;    // never closer to Link than this
+        Vec3f thaiDir = { eyeNext->x - at->x, eyeNext->y - at->y, eyeNext->z - at->z };
+        f32 thaiWantR = sqrtf(thaiDir.x * thaiDir.x + thaiDir.y * thaiDir.y + thaiDir.z * thaiDir.z);
+
+        if (thaiWantR > 1.0f) {
+            f32 thaiR = thaiWantR;
+            s32 thaiIter;
+
+            thaiDir.x /= thaiWantR;
+            thaiDir.y /= thaiWantR;
+            thaiDir.z /= thaiWantR;
+
+            for (thaiIter = 0; (thaiIter < 5) && (thaiR > thaiMinR); thaiIter++) {
+                CamColChk thaiChk;
+                thaiChk.pos.x = at->x + thaiDir.x * thaiR;
+                thaiChk.pos.y = at->y + thaiDir.y * thaiR;
+                thaiChk.pos.z = at->z + thaiDir.z * thaiR;
+
+                if (Camera_BGCheckInfo(camera, at, &thaiChk) == 0) {
+                    break; // clear
+                }
+
+                f32 thaiDx = thaiChk.pos.x - at->x;
+                f32 thaiDy = thaiChk.pos.y - at->y;
+                f32 thaiDz = thaiChk.pos.z - at->z;
+                f32 thaiHitR = sqrtf(thaiDx * thaiDx + thaiDy * thaiDy + thaiDz * thaiDz);
+                // keep the same distance from the surface even when the view line hits it at a shallow angle
+                f32 thaiCos = -(thaiDir.x * thaiChk.norm.x + thaiDir.y * thaiChk.norm.y + thaiDir.z * thaiChk.norm.z);
+                if (thaiCos < 0.3f) {
+                    thaiCos = 0.3f;
+                } else if (thaiCos > 1.0f) {
+                    thaiCos = 1.0f;
+                }
+
+                f32 thaiNewR = thaiHitR - thaiWallGap / thaiCos;
+                if (thaiNewR > thaiR - 2.0f) {
+                    thaiNewR = thaiR * 0.85f; // always make progress
+                }
+                thaiR = fmaxf(thaiNewR, thaiMinR);
             }
+
+            s32 thaiFresh = ((curFrame - sThaiLastFrame) > 1) || (sThaiSafeR <= 0.0f);
+            sThaiLastFrame = curFrame;
+
+            if (thaiFresh || (thaiR <= sThaiSafeR)) {
+                sThaiSafeR = thaiR;
+            } else {
+                f32 thaiStep = fmaxf((thaiR - sThaiSafeR) * 0.12f, 1.5f);
+                sThaiSafeR = fminf(thaiR, sThaiSafeR + thaiStep);
+            }
+
+            eye->x = at->x + thaiDir.x * sThaiSafeR;
+            eye->y = at->y + thaiDir.y * sThaiSafeR;
+            eye->z = at->z + thaiDir.z * sThaiSafeR;
+        } else {
+            sThaiLastFrame = curFrame;
+            *eye = *eyeNext;
         }
-        *eye = sp6C.pos;
     }
 
     camera->fov = Camera_LERPCeilF(65.0f, camera->fov, camera->fovUpdateRate, 1.0f);
