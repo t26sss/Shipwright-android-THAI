@@ -18,6 +18,9 @@
 #include "soh/Enhancements/ManualJump/ManualJump.h"
 
 extern "C" {
+#include <set>
+#include <cstdint>
+#include <string>
 #include "functions.h"
 #include "variables.h"
 #include "macros.h"
@@ -195,6 +198,134 @@ static WidgetFunc HideQuestPreFunc(Quest quest) {
         }
     };
 }
+
+// ---- Cheats master switch -------------------------------------------------------------------------------------
+// When the master switch is off, the player's cheat selections are stashed under "gCheatsMaster.Saved.*" and the
+// live cheat CVars are cleared, so every cheat is off. Turning the switch back on restores the stashed selections.
+struct CheatMasterEntry {
+    const char* name;
+    bool isFloat;
+};
+
+static const CheatMasterEntry kCheatMasterEntries[] = {
+    { "InfiniteMoney", false },
+    { "InfiniteHealth", false },
+    { "InfiniteAmmo", false },
+    { "InfiniteMagic", false },
+    { "InfiniteNayru", false },
+    { "InfiniteEponaBoost", false },
+    { "TimelessEquipment", false },
+    { "NoRestrictItems", false },
+    { "SuperTunic", false },
+    { "FireproofDekuShield", false },
+    { "ShieldTwoHanded", false },
+    { "DekuStick", false },
+    { "BombTimerMultiplier", true },
+    { "HookshotEverything", false },
+    { "HookshotReachMultiplier", true },
+    { "NoClip", false },
+    { "OneHitKill", false },
+    { "ClimbEverything", false },
+    { "MoonJumpOnL", false },
+    { "NoRedeadFreeze", false },
+    { "NoKeeseGuayTarget", false },
+    { "DisableSandstorm", false },
+    { "GSTargetable", false },
+    { "EasyFrameAdvance", false },
+    { "EasyISG", false },
+    { "EasyQPA", false },
+    { "DropsDontDie", false },
+    { "NoFishDespawn", false },
+    { "NoBugsDespawn", false },
+    { "FreezeTime", false },
+    { "TimeSync", false },
+    { "SpeedModifier.AlwaysOn", false },
+    { "SpeedModifier.SpeedToggle", false },
+    { "SpeedModifier.DoesntChangeJump", false },
+    { "SpeedModifier.Value", true },
+    { "SpeedModifier.Btn", false },
+};
+
+#define CVAR_CHEATS_MASTER "gCheatsMaster.Enabled"
+#define CVAR_CHEATS_MASTER_HAS_SAVED "gCheatsMaster.HasSaved"
+
+static constexpr int32_t kCheatIntAbsent = INT32_MIN;
+static constexpr float kCheatFloatAbsent = -1.0e9f;
+
+static std::string CheatLiveName(const char* name) {
+    return std::string(CVAR_PREFIX_CHEAT) + "." + name;
+}
+
+static std::string CheatSavedName(const char* name) {
+    return std::string("gCheatsMaster.Saved.") + name;
+}
+
+static bool IsCheatMasterOn() {
+    return CVarGetInteger(CVAR_CHEATS_MASTER, 1) != 0;
+}
+
+static bool IsManagedCheatCVar(const char* cvar) {
+    static std::set<std::string> managed;
+    if (managed.empty()) {
+        for (const auto& e : kCheatMasterEntries) {
+            managed.insert(CheatLiveName(e.name));
+        }
+    }
+    return cvar != nullptr && managed.contains(cvar);
+}
+
+static void CheatsMasterApply() {
+    const bool on = IsCheatMasterOn();
+    const bool hasSaved = CVarGetInteger(CVAR_CHEATS_MASTER_HAS_SAVED, 0) != 0;
+
+    if (!on && !hasSaved) {
+        // Switching off: stash selections, then clear the live values
+        for (const auto& e : kCheatMasterEntries) {
+            const std::string live = CheatLiveName(e.name);
+            const std::string saved = CheatSavedName(e.name);
+            if (e.isFloat) {
+                float v = CVarGetFloat(live.c_str(), kCheatFloatAbsent);
+                if (v != kCheatFloatAbsent) {
+                    CVarSetFloat(saved.c_str(), v);
+                }
+            } else {
+                int32_t v = CVarGetInteger(live.c_str(), kCheatIntAbsent);
+                if (v != kCheatIntAbsent) {
+                    CVarSetInteger(saved.c_str(), v);
+                }
+            }
+            CVarClear(live.c_str());
+        }
+        CVarSetInteger(CVAR_CHEATS_MASTER_HAS_SAVED, 1);
+    } else if (on && hasSaved) {
+        // Switching on: restore the stashed selections
+        for (const auto& e : kCheatMasterEntries) {
+            const std::string live = CheatLiveName(e.name);
+            const std::string saved = CheatSavedName(e.name);
+            if (e.isFloat) {
+                float v = CVarGetFloat(saved.c_str(), kCheatFloatAbsent);
+                if (v != kCheatFloatAbsent) {
+                    CVarSetFloat(live.c_str(), v);
+                }
+            } else {
+                int32_t v = CVarGetInteger(saved.c_str(), kCheatIntAbsent);
+                if (v != kCheatIntAbsent) {
+                    CVarSetInteger(live.c_str(), v);
+                }
+            }
+            CVarClear(saved.c_str());
+        }
+        CVarClear(CVAR_CHEATS_MASTER_HAS_SAVED);
+    } else {
+        return;
+    }
+
+    for (const auto& e : kCheatMasterEntries) {
+        ShipInit::Init(CheatLiveName(e.name));
+    }
+    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+}
+// ---------------------------------------------------------------------------------------------------------------
 
 void SohMenu::AddMenuEnhancements() {
     // Add Enhancements Menu
@@ -2010,6 +2141,14 @@ void SohMenu::AddMenuEnhancements() {
     AddSidebarEntry("Enhancements", path.sidebarName, 3);
     path.column = SECTION_COLUMN_1;
 
+    AddWidget(path, T("Enable Cheats (Master Switch)"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_CHEATS_MASTER)
+        .Callback([](WidgetInfo& info) { CheatsMasterApply(); })
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            T("Off: every cheat is turned off, and the options below are locked.\n"
+              "On: the cheats you selected are active again.\n"
+              "Your selections are remembered while this is off.")));
+
     AddWidget(path, T("Infinite..."), WIDGET_SEPARATOR_TEXT);
     AddWidget(path, T("Money"), WIDGET_CVAR_CHECKBOX).CVar(CVAR_CHEAT("InfiniteMoney"));
     AddWidget(path, T("Health"), WIDGET_CVAR_CHECKBOX).CVar(CVAR_CHEAT("InfiniteHealth"));
@@ -2195,6 +2334,25 @@ void SohMenu::AddMenuEnhancements() {
         .Options(IntSliderOptions().DefaultValue(0).Min(0).Max(8).Tooltip(
             T("Set the Beta Quest world to explore. *WARNING*: Changing this will reset your game!\n"
             "Ctrl+Click to type in a value.")));
+
+    // Lock every managed cheat widget while the master switch is off
+    for (auto& column : menuEntries.at("Enhancements").sidebars.at("Cheats").columnWidgets) {
+        for (auto& widget : column) {
+            if (!IsManagedCheatCVar(widget.cVar)) {
+                continue;
+            }
+            WidgetFunc previousPreFunc = widget.preFunc;
+            widget.preFunc = [previousPreFunc](WidgetInfo& info) {
+                if (previousPreFunc != nullptr) {
+                    previousPreFunc(info);
+                }
+                if (!IsCheatMasterOn()) {
+                    info.options->disabled = true;
+                    info.options->disabledTooltip = T("Cheats are turned off by the master switch.");
+                }
+            };
+        }
+    }
 
     // Cosmetics Editor
     path.sidebarName = "Cosmetics Editor";
