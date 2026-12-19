@@ -1737,6 +1737,18 @@ void SohMenu::AddMenuEnhancements() {
     AddWidget(path, T("Hyper Enemies"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("HyperEnemies"))
         .Options(CheckboxOptions().Tooltip(T("All Regular Enemies and Mini-Bosses move and act twice as fast.")));
+    AddWidget(path, T("Enemy Health Multiplier: %dx"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("EnemyHealthMult"))
+        .Options(IntSliderOptions().Min(1).Max(10).DefaultValue(1).Format("%dx").Tooltip(
+            T("Multiplies the health of regular enemies and mini-bosses when they spawn.\n"
+              "Enemies that are already loaded keep their health, so re-enter the room after changing this.\n"
+              "Health can never go above 255.")));
+    AddWidget(path, T("Boss Health Multiplier: %dx"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("BossHealthMult"))
+        .Options(IntSliderOptions().Min(1).Max(10).DefaultValue(1).Format("%dx").Tooltip(
+            T("Multiplies the health of major bosses when the fight loads.\n"
+              "Some bosses set their own health again during the fight, so the effect can differ from boss to boss.\n"
+              "Health can never go above 255.")));
     AddWidget(path, T("Enable Visual Guard Vision"), WIDGET_CVAR_CHECKBOX).CVar(CVAR_ENHANCEMENT("GuardVision"));
     AddWidget(path, T("Leever Spawn Rate: %d seconds"), WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("LeeverSpawnRate"))
