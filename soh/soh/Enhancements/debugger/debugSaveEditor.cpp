@@ -1421,7 +1421,7 @@ static const char* GetFlagDescription(const FlagTable& flagTable, uint16_t index
         return name.empty() ? "" : name.data();
     }
     auto it = flagTable.flagDescriptions.find(index);
-    return it != flagTable.flagDescriptions.end() ? it->second : "";
+    return it != flagTable.flagDescriptions.end() ? SohGui::T(it->second) : "";
 }
 
 // Draw a flag bitfield as a grid of checkboxes
@@ -1457,7 +1457,8 @@ void DrawFlagTableArray16(const FlagTable& flagTable, uint16_t row, uint16_t& fl
             if (hasDescription) {
                 ImGui::Text("0x%02X: %s", index, UIWidgets::WrappedText(desc, 60).c_str());
             } else {
-                ImGui::Text(SohGui::T("0x%02X: %s (Bit %d)"), index, flagTable.name, flagIndex);
+                ImGui::Text(SohGui::T("0x%02X: %s (Bit %d)"), index, SohGui::T(flagTable.name), flagIndex);
+                ImGui::TextDisabled("%s", SohGui::T("No description known for this flag."));
             }
             ImGui::EndTooltip();
         }
@@ -1558,7 +1559,8 @@ static void DrawFlagTableSearchResults(const FlagTable& flagTable, ImGuiTextFilt
                 if (hasDescription) {
                     ImGui::Text("0x%02X: %s", index, UIWidgets::WrappedText(desc, 60).c_str());
                 } else {
-                    ImGui::Text(SohGui::T("0x%02X: %s (Bit %d)"), index, flagTable.name, flagIndex);
+                    ImGui::Text(SohGui::T("0x%02X: %s (Bit %d)"), index, SohGui::T(flagTable.name), flagIndex);
+                    ImGui::TextDisabled("%s", SohGui::T("No description known for this flag."));
                 }
                 ImGui::EndTooltip();
             }
@@ -1603,7 +1605,7 @@ void DrawFlagsTab() {
         }
 
         UIWidgets::BeginCard(flagTable.name, 0);
-        std::string treeNodeLabel = std::string(flagTable.name) + "##tree";
+        std::string treeNodeLabel = std::string(SohGui::T(flagTable.name)) + "##tree";
         ImGui::SetNextItemOpen(false, ImGuiCond_Once);
         if (ImGui::TreeNode(treeNodeLabel.c_str())) {
             ImGui::PushID(flagTable.name);
