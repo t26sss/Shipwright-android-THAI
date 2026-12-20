@@ -128,6 +128,7 @@ static const std::unordered_map<int, std::function<bool()>>& GetPolls() {
         { 103, [] { return Flags_GetEventChkInf(EVENTCHKINF_BOMBED_DODONGOS_CAVERN_ENTRANCE) != 0; } },
         { 105, [] { return CHECK_QUEST_ITEM(QUEST_SONG_SARIA) != 0; } },
         { 106, [] { return CUR_UPG_VALUE(UPG_STRENGTH) >= 1; } }, // Goron's Bracelet จาก Darunia
+        { 108, [] { return Flags_GetInfTable(0x141) != 0 || Flags_GetInfTable(0x142) != 0; } }, // คุย Ruto ใน/นอกคัตซีน
         { 111, [] { return Flags_GetEventChkInf(EVENTCHKINF_DRAINED_WELL_IN_KAKARIKO) != 0; } },
         { 112, [] { return CHECK_QUEST_ITEM(QUEST_SONG_NOCTURNE) != 0; } },
         { 114, [] { return CHECK_QUEST_ITEM(QUEST_SONG_REQUIEM) != 0; } },
@@ -173,6 +174,12 @@ static const std::unordered_map<int, std::function<bool()>>& GetPolls() {
         // ภารกิจพิเศษ
         { 39, [] { return (HIGH_SCORE(HS_FISHING) & HS_FISH_PRIZE_CHILD) != 0; } }, // ปลาตั้งแต่ 10 ปอนด์ (รางวัลเด็ก)
         { 41, [] { return Flags_GetEventChkInf(EVENTCHKINF_EPONA_OBTAINED) != 0; } },
+        { 42,
+          [] {
+              // ผลการแข่ง Ingo เก็บใน EventInf[0] 4 บิตล่าง: 4 = ชนะ, 6 = ชนะรอบพนัน Epona (บิต 0x02 ตามที่ Flag watcher เห็น)
+              const int state = gSaveContext.eventInf[0] & 0xF;
+              return state == 4 || state == 6;
+          } },
         { 43, [] { return Flags_GetItemGetInf(15) != 0; } }, // Horseback Archery 1,500 คะแนน
         { 45, [] { return Flags_GetEventChkInf(EVENTCHKINF_OBTAINED_SILVER_SCALE) != 0; } },
         { 46, [] { return Flags_GetEventChkInf(EVENTCHKINF_BOMBED_DODONGOS_CAVERN_ENTRANCE) != 0; } },
