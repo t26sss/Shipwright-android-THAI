@@ -3357,7 +3357,7 @@ public class MainActivity extends SDLActivity{
     // A quick tap on the screen asks the game to lock on to the target under the finger.
     private void sendTapLockOn(View area, float x, float y) {
         final long now = System.currentTimeMillis();
-        boolean isTap = !tapMoved && (now - tapDownTime) < 250 && !nativeIsGamePaused();
+        boolean isTap = !tapMoved && (now - tapDownTime) < 400 && !nativeIsGamePaused();
         if (isTap) {
             sendTapLockOnAt(area, x, y);
         }
@@ -3371,7 +3371,7 @@ public class MainActivity extends SDLActivity{
         }
         leftTapPointerId = MotionEvent.INVALID_POINTER_ID;
         final long now = System.currentTimeMillis();
-        boolean isTap = !leftTapMoved && (now - leftTapDownTime) < 250 && !ocarinaDpadActive
+        boolean isTap = !leftTapMoved && (now - leftTapDownTime) < 400 && !ocarinaDpadActive
                 && !nativeIsGamePaused();
         if (isTap) {
             sendTapLockOnAt(area, event.getX(idx), event.getY(idx));
