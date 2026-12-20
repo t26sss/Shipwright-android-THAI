@@ -1255,7 +1255,8 @@ int HeartPieceMap_Count(PlayState* play);
 int HeartPieceMap_Get(int i, float* x, float* z, int* kind, int* flag);
 
 // A 24x24 RGBA32 picture, centred on a world position. cr / cg / cb tint it (255 = as it is).
-static void Minimap_DrawWorldIcon(PlayState* play, const void* tex, f32 wx, f32 wz, u8 cr, u8 cg, u8 cb, u8 ca) {
+static void Minimap_DrawWorldIconEx(PlayState* play, const void* tex, f32 wx, f32 wz, u8 cr, u8 cg, u8 cb, u8 ca,
+                                    s32 grey) {
     f32 tx, ty, ox, oy;
     f32 size = sMMBig ? 11.0f : 9.0f;
     s32 left4, top4, size4;
@@ -1270,13 +1271,51 @@ static void Minimap_DrawWorldIcon(PlayState* play, const void* tex, f32 wx, f32 
     OPEN_DISPS(play->state.gfxCtx);
 
     Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+    if (grey) {
+        // flat colour (the tint) in the shape of the picture: colour = PRIMITIVE, alpha = TEXEL0 alpha * PRIMITIVE alpha
+        gDPSetCombineLERP(OVERLAY_DISP++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0,
+                          PRIMITIVE, 0);
+    }
     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cr, cg, cb, MM_ALPHA(ca));
     gDPLoadTextureBlock(OVERLAY_DISP++, tex, G_IM_FMT_RGBA, G_IM_SIZ_32b, 24, 24, 0, G_TX_NOMIRROR | G_TX_WRAP,
                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
     gSPWideTextureRectangle(OVERLAY_DISP++, left4, top4, left4 + size4, top4 + size4, G_TX_RENDERTILE, 0, 0,
                             (s32)((24.0f / size) * 1024.0f), (s32)((24.0f / size) * 1024.0f));
+    if (grey) {
+        Gfx_SetupDL_39Overlay(play->state.gfxCtx); // back to the normal combiner for whatever is drawn next
+    }
 
     CLOSE_DISPS(play->state.gfxCtx);
+}
+
+static void Minimap_DrawWorldIcon(PlayState* play, const void* tex, f32 wx, f32 wz, u8 cr, u8 cg, u8 cb, u8 ca) {
+    Minimap_DrawWorldIconEx(play, tex, wx, wz, cr, cg, cb, ca, false);
+}
+
+// The same picture as a flat grey shape: "not there right now".
+static void Minimap_DrawWorldIconGrey(PlayState* play, const void* tex, f32 wx, f32 wz) {
+    Minimap_DrawWorldIconEx(play, tex, wx, wz, 150, 150, 150, 225, true);
+}
+
+// A Gold Skulltula (En_Sw) that exists right now. Most are in the NPC list, but the walking kind changes to the enemy
+// category in EnSw_Init, so both lists are searched. idx < 0: any Gold Skulltula, otherwise only this token.
+static s32 Minimap_GoldSkulltulaIsLive(PlayState* play, s32 idx, s32 mask) {
+    static const u8 cats[2] = { ACTORCAT_NPC, ACTORCAT_ENEMY };
+    Actor* actor;
+    s32 c;
+
+    for (c = 0; c < 2; c++) {
+        for (actor = play->actorCtx.actorLists[cats[c]].head; actor != NULL; actor = actor->next) {
+            if (actor->id != ACTOR_EN_SW || actor->update == NULL) {
+                continue;
+            }
+            // a live En_Sw has already counted its params down (see EnSw_Init), so idx / mask match directly
+            if (idx < 0 || (((actor->params & 0x1F00) >> 8) == idx && (actor->params & 0xFF) == mask)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 static void Minimap_DrawGoldSkulltulas(PlayState* play) {
@@ -1294,7 +1333,6 @@ static void Minimap_DrawGoldSkulltulas(PlayState* play) {
         for (i = 0; i < count; i++) {
             f32 x, z;
             s32 idx, mask;
-            s32 live = false;
 
             if (!GoldSkulltulaMap_Get(i, &x, &z, &idx, &mask)) {
                 continue;
@@ -1302,24 +1340,23 @@ static void Minimap_DrawGoldSkulltulas(PlayState* play) {
             if (GET_GS_FLAGS(idx) & mask) {
                 continue; // collected
             }
-            // a live En_Sw has already counted its params down (see EnSw_Init), so idx / mask match directly
-            for (actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor != NULL; actor = actor->next) {
-                if (actor->id == ACTOR_EN_SW && actor->update != NULL && ((actor->params & 0x1F00) >> 8) == idx &&
-                    (actor->params & 0xFF) == mask) {
-                    live = true;
-                    break;
-                }
-            }
-            if (!live) {
-                Minimap_DrawWorldIcon(play, gQuestIconGoldSkulltulaTex, x, z, 110, 110, 110, 210);
+            if (!Minimap_GoldSkulltulaIsLive(play, idx, mask)) {
+                Minimap_DrawWorldIconGrey(play, gQuestIconGoldSkulltulaTex, x, z);
             }
         }
     }
 
-    for (actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor != NULL; actor = actor->next) {
-        if (actor->id == ACTOR_EN_SW && actor->update != NULL) {
-            Minimap_DrawWorldIcon(play, gQuestIconGoldSkulltulaTex, actor->world.pos.x, actor->world.pos.z, 255, 255,
-                                  255, 255);
+    {
+        static const u8 cats[2] = { ACTORCAT_NPC, ACTORCAT_ENEMY };
+        s32 c;
+
+        for (c = 0; c < 2; c++) {
+            for (actor = play->actorCtx.actorLists[cats[c]].head; actor != NULL; actor = actor->next) {
+                if (actor->id == ACTOR_EN_SW && actor->update != NULL) {
+                    Minimap_DrawWorldIcon(play, gQuestIconGoldSkulltulaTex, actor->world.pos.x, actor->world.pos.z,
+                                          255, 255, 255, 255);
+                }
+            }
         }
     }
 }
@@ -1369,7 +1406,7 @@ static void Minimap_DrawHeartPieces(PlayState* play) {
                 continue; // collected
             }
             if (!Minimap_HeartPieceIsLive(play, x, z, kind)) {
-                Minimap_DrawWorldIcon(play, gQuestIconHeartPieceTex, x, z, 110, 110, 110, 210);
+                Minimap_DrawWorldIconGrey(play, gQuestIconHeartPieceTex, x, z);
             }
         }
     }
