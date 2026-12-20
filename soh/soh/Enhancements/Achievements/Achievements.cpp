@@ -198,6 +198,7 @@ static const std::unordered_map<int, std::function<bool()>>& GetPolls() {
 static bool IsEventDriven(int num) {
     static const std::unordered_set<int> events = {
         2,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25,  26,  27, 28,
+        38, 40,
         30, 49, 51, 55, 63, 66, 67, 68, 69, 70, 71, 72, 74, 77, 93, 101, 104, 107, 109, 110,
         113, 115,
     };
@@ -1123,6 +1124,29 @@ static void RegisterAchievementHooks() {
     });
 }
 
+// จับปลาได้ (เรียกจาก z_fishing.c ตอนกด "เก็บปลา" -- ต้องรัน achievements_fishing.py เพื่อต่อสายนี้)
+// น้ำหนักปอนด์ = ความยาว^2 * 0.0036 + 0.5 (สูตรเดียวกับที่เกมใช้ชั่งปลา)
+static void OnFishCaught(int16_t isLoach, float length) {
+    if (!InGame()) {
+        return;
+    }
+    Unlock(38);
+    if (isLoach == 0) {
+        const int len = static_cast<int>(length);
+        const float weight = static_cast<float>(len) * static_cast<float>(len) * 0.0036f + 0.5f;
+        if (weight >= 10.0f) {
+            Unlock(39);
+        }
+        if (weight >= 20.0f) {
+            Unlock(40);
+        }
+    }
+}
+
 static RegisterShipInitFunc initFunc(RegisterAchievementHooks);
 
 } // namespace Achievements
+
+extern "C" void Achievements_OnFishCaught(int16_t isLoach, float length) {
+    Achievements::OnFishCaught(isLoach, length);
+}
