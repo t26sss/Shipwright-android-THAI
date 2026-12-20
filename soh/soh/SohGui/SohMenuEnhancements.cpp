@@ -1973,6 +1973,31 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("DivingGame.TimeLimit"))
         .Options(IntSliderOptions().Min(30).Max(120).DefaultValue(50).Format(T("%d seconds")));
 
+    AddWidget(path, T("Talon's Cucco Game"), WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, T("Customize Behavior##TalonCucco"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("CustomizeTalonCuccoGame"))
+        .Options(CheckboxOptions().Tooltip(T("Turn on/off changes to Talon's Cucco minigame behavior.")));
+    auto talonCuccoDisabledFunc = [](WidgetInfo& info) {
+        info.options->disabled = CVarGetInteger(CVAR_ENHANCEMENT("CustomizeTalonCuccoGame"), 0) == 0;
+        info.options->disabledTooltip = T("This option is disabled because \"Customize Behavior\" is turned off.");
+    };
+    AddWidget(path, T("Time Limit: %d seconds##TalonCucco"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TalonCuccoGameTime"))
+        .PreFunc(talonCuccoDisabledFunc)
+        .Options(IntSliderOptions()
+                     .Min(10)
+                     .Max(180)
+                     .DefaultValue(30)
+                     .Format(T("%d seconds"))
+                     .Tooltip(T("The time you have to find all of Talon's Cuccos. Takes effect the next time you "
+                                "start the game.")));
+    AddWidget(path, T("Cuccos to Find: %d"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("TalonCuccoGameCount"))
+        .PreFunc(talonCuccoDisabledFunc)
+        .Options(IntSliderOptions().Min(1).Max(3).DefaultValue(3).Format("%d").Tooltip(
+            T("The number of Cuccos Talon hides in the minigame. Fewer Cuccos makes the game easier. "
+              "Takes effect the next time you enter Talon's house.")));
+
     AddWidget(path, T("Fishing"), WIDGET_SEPARATOR_TEXT);
     AddWidget(path, T("Customize Behavior##Fishing"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("CustomizeFishing"))

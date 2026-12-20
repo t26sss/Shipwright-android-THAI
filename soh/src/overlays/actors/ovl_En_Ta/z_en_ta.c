@@ -184,15 +184,29 @@ void EnTa_Init(Actor* thisx, PlayState* play2) {
                     if (IS_DAY) {
                         this->actor.flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
                         this->superCuccoTimers[0] = this->superCuccoTimers[1] = this->superCuccoTimers[2] = 7;
+                        this->superCuccos[0] = this->superCuccos[1] = this->superCuccos[2] = NULL;
+                        // Number of Cuccos to hide (vanilla 3). Cuccos that are not spawned stay NULL, which the
+                        // game already treats as "found", so the game ends once the spawned ones are all found.
+                        s32 superCuccoSpawnCount = 3;
+                        GameInteractor_Should(VB_SET_TALON_CUCCO_GAME_COUNT, true, this, &superCuccoSpawnCount);
+                        if (superCuccoSpawnCount < 1) {
+                            superCuccoSpawnCount = 1;
+                        } else if (superCuccoSpawnCount > 3) {
+                            superCuccoSpawnCount = 3;
+                        }
                         this->superCuccos[0] = (EnNiw*)Actor_Spawn(
                             &play->actorCtx, play, ACTOR_EN_NIW, this->actor.world.pos.x + 5.0f,
                             this->actor.world.pos.y + 3.0f, this->actor.world.pos.z + 26.0f, 0, 0, 0, 0xD);
-                        this->superCuccos[1] = (EnNiw*)Actor_Spawn(
-                            &play->actorCtx, play, ACTOR_EN_NIW, this->actor.world.pos.x - 20.0f,
-                            this->actor.world.pos.y + 40.0f, this->actor.world.pos.z - 30.0f, 0, 0, 0, 0xD);
-                        this->superCuccos[2] = (EnNiw*)Actor_Spawn(
-                            &play->actorCtx, play, ACTOR_EN_NIW, this->actor.world.pos.x + 20.0f,
-                            this->actor.world.pos.y + 40.0f, this->actor.world.pos.z - 30.0f, 0, 0, 0, 0xD);
+                        if (superCuccoSpawnCount >= 2) {
+                            this->superCuccos[1] = (EnNiw*)Actor_Spawn(
+                                &play->actorCtx, play, ACTOR_EN_NIW, this->actor.world.pos.x - 20.0f,
+                                this->actor.world.pos.y + 40.0f, this->actor.world.pos.z - 30.0f, 0, 0, 0, 0xD);
+                        }
+                        if (superCuccoSpawnCount >= 3) {
+                            this->superCuccos[2] = (EnNiw*)Actor_Spawn(
+                                &play->actorCtx, play, ACTOR_EN_NIW, this->actor.world.pos.x + 20.0f,
+                                this->actor.world.pos.y + 40.0f, this->actor.world.pos.z - 30.0f, 0, 0, 0, 0xD);
+                        }
                         EnTa_SetTextForTalkInLonLonHouse(this, play);
 
                         if (gSaveContext.eventInf[0] & 0x400) {
@@ -808,7 +822,11 @@ void EnTa_StartingCuccoGame3(EnTa* this, PlayState* play) {
         Animation_Change(&this->skelAnime, &gTalonSitHandsUpAnim, 1.0f, 1.0f,
                          Animation_GetLastFrame(&gTalonSitHandsUpAnim), ANIMMODE_ONCE, 0.0f);
         this->timer = 50;
-        Interface_SetTimer(0x1E);
+        {
+            s32 cuccoGameTime = 30;
+            GameInteractor_Should(VB_SET_TALON_CUCCO_GAME_TIME, true, this, &cuccoGameTime);
+            Interface_SetTimer(cuccoGameTime);
+        }
         func_800F5ACC(NA_BGM_TIMED_MINI_GAME);
         this->stateFlags |= 0x200;
         Message_CloseTextbox(play);

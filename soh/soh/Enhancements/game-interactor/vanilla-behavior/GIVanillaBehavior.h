@@ -4222,4 +4222,12 @@ typedef enum {
     // double-tap camera re-centre. args: Player*
     VB_PLAYER_HOLD_MOVE_YAW,
 
+    // Time limit (in seconds) of Talon's Cucco minigame in the Lon Lon Ranch house (vanilla: 30).
+    // The handler may write a new value through the pointer. args: EnTa*, s32* (time limit in seconds)
+    VB_SET_TALON_CUCCO_GAME_TIME,
+
+    // Number of super Cuccos Talon hides in his Cucco minigame (vanilla: 3). The handler may write a new
+    // value (1 to 3) through the pointer. args: EnTa*, s32* (cucco count)
+    VB_SET_TALON_CUCCO_GAME_COUNT,
+
 } GIVanillaBehavior;
