@@ -243,6 +243,7 @@ static const CheatMasterEntry kCheatMasterEntries[] = {
     { "SpeedModifier.SpeedToggle", false },
     { "SpeedModifier.DoesntChangeJump", false },
     { "SpeedModifier.Value", true },
+    { "SpeedModifier.EponaValue", true },
     { "SpeedModifier.Btn", false },
 };
 
@@ -1301,6 +1302,12 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("FastBoomerang"))
         .Options(CheckboxOptions().Tooltip(T("Instantly return the Boomerang to Link by pressing its item button while "
                                            "it's in the air.")));
+    AddWidget(path, T("Free Camera While Boomerang is Thrown"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("BoomerangFreeCamera"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            T("While the Boomerang is in the air, dragging a finger on the screen turns the camera freely "
+              "instead of being stuck on the Boomerang. If you do not touch the camera it still follows the "
+              "Boomerang. Touch screen only.")));
     AddWidget(path, T("Aim Boomerang in First-Person Mode"), WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("BoomerangFirstPerson"))
         .Callback([](WidgetInfo& info) {
@@ -2288,6 +2295,17 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_CHEAT("SpeedModifier.Value"))
         .Options(FloatSliderOptions().IsPercentage().Min(0.01f).Max(5.0f).DefaultValue(1.0f).ShowButtons(true).Format(
             "%.0f%%"));
+    AddWidget(path, T("Epona Multiplier:"), WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_CHEAT("SpeedModifier.EponaValue"))
+        .Options(FloatSliderOptions()
+                     .IsPercentage()
+                     .Min(0.5f)
+                     .Max(5.0f)
+                     .DefaultValue(1.0f)
+                     .ShowButtons(true)
+                     .Format("%.0f%%")
+                     .Tooltip(T("Multiplies Epona's speed while riding (walking, trotting and galloping). 100% is "
+                                "normal. Always on, no button needed.")));
     AddWidget(path, T("Button Combination:"), WIDGET_CVAR_BTN_SELECTOR)
         .CVar(CVAR_CHEAT("SpeedModifier.Btn"))
         .Options(

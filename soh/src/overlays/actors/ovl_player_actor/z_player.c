@@ -41,6 +41,7 @@
 #include <assert.h>
 #ifdef __ANDROID__
 extern void Ship_Mobile_HandleTouchCamera(f32* camX, f32* camY);
+extern bool Ship_Mobile_HasTouchCameraInput(void);
 // Finger-drag camera movement accumulated since the last call (see TouchActions.cpp)
 extern void TouchActions_ConsumeCameraDelta(f32* camX, f32* camY);
 // Takes out / puts away the item chosen by tapping its HUD icon (see TouchActions.cpp)
@@ -11671,7 +11672,18 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
                 } else {
                     camMode = CAM_MODE_FOLLOWBOOMERANG;
                 }
-                Camera_SetParam(Play_GetCamera(play, CAM_ID_MAIN), 8, this->boomerangActor);
+#ifdef __ANDROID__
+                // THAI: the follow-boomerang camera ignores the finger-drag camera. If the finger is turning
+                // the camera (or free look is already on), use the normal free-look camera instead.
+                if (CVarGetInteger(CVAR_ENHANCEMENT("BoomerangFreeCamera"), 1) &&
+                    camMode == CAM_MODE_FOLLOWBOOMERANG &&
+                    (play->manualCamera || Ship_Mobile_HasTouchCameraInput())) {
+                    camMode = CAM_MODE_NORMAL;
+                }
+#endif
+                if (camMode == CAM_MODE_FOLLOWBOOMERANG) {
+                    Camera_SetParam(Play_GetCamera(play, CAM_ID_MAIN), 8, this->boomerangActor);
+                }
             } else if (this->stateFlags1 & (PLAYER_STATE1_HANGING_OFF_LEDGE | PLAYER_STATE1_CLIMBING_LEDGE)) {
                 if (Player_FriendlyLockOnOrParallel(this)) {
                     camMode = CAM_MODE_HANGZ;

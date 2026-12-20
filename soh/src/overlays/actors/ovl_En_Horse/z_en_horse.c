@@ -992,6 +992,9 @@ void EnHorse_UpdateSpeed(EnHorse* this, PlayState* play, f32 brakeDecel, f32 bra
     f32 temp_f12;
     f32 traction;
     s16 turn;
+    // THAI: Epona speed multiplier (Cheats > Speed Modifier). 1.0 = vanilla.
+    f32 eponaMult = CVarGetFloat(CVAR_CHEAT("SpeedModifier.EponaValue"), 1.0f);
+    f32 boostSpeed = this->boostSpeed * eponaMult;
 
     if (!EnHorse_PlayerCanMove(this, play)) {
         if (this->actor.speedXZ > 8) {
@@ -1005,7 +1008,7 @@ void EnHorse_UpdateSpeed(EnHorse* this, PlayState* play, f32 brakeDecel, f32 bra
 
     stickAnglePtr = &stickAngle;
 
-    baseSpeed *= EnHorse_SlopeSpeedMultiplier(this, play);
+    baseSpeed *= EnHorse_SlopeSpeedMultiplier(this, play) * eponaMult;
     EnHorse_StickDirection(&this->curStick, &stickMag, &stickAngle);
     if (Math_CosS(stickAngle) <= brakeAngle) {
         this->actor.speedXZ -= brakeDecel;
@@ -1026,14 +1029,14 @@ void EnHorse_UpdateSpeed(EnHorse* this, PlayState* play, f32 brakeDecel, f32 bra
 
     if (this->stateFlags & ENHORSE_BOOST) {
         if ((16 - this->boostTimer) > 0) {
-            this->actor.speedXZ = (EnHorse_SlopeSpeedMultiplier(this, play) * this->boostSpeed - this->actor.speedXZ) /
+            this->actor.speedXZ = (EnHorse_SlopeSpeedMultiplier(this, play) * boostSpeed - this->actor.speedXZ) /
                                       (16 - this->boostTimer) +
                                   this->actor.speedXZ;
         } else {
-            this->actor.speedXZ = EnHorse_SlopeSpeedMultiplier(this, play) * this->boostSpeed;
+            this->actor.speedXZ = EnHorse_SlopeSpeedMultiplier(this, play) * boostSpeed;
         }
 
-        if ((EnHorse_SlopeSpeedMultiplier(this, play) * this->boostSpeed) <= this->actor.speedXZ) {
+        if ((EnHorse_SlopeSpeedMultiplier(this, play) * boostSpeed) <= this->actor.speedXZ) {
             this->stateFlags &= ~ENHORSE_BOOST;
             this->stateFlags |= ENHORSE_BOOST_DECEL;
         }
@@ -1058,7 +1061,7 @@ void EnHorse_UpdateSpeed(EnHorse* this, PlayState* play, f32 brakeDecel, f32 bra
     }
 
     temp_f12 = *stickAnglePtr * (1 / 32236.f);
-    traction = 2.2f - (this->actor.speedXZ * (1.0f / this->boostSpeed));
+    traction = 2.2f - (this->actor.speedXZ * (1.0f / boostSpeed));
     turn = *stickAnglePtr * temp_f12 * temp_f12 * traction;
     turn = CLAMP(turn, -turnSpeed * traction, turnSpeed * traction);
     this->actor.world.rot.y += turn;
@@ -3447,7 +3450,7 @@ void EnHorse_TiltBody(EnHorse* this, PlayState* play) {
     s32 targetRoll;
     s16 turnVel;
 
-    speed = this->actor.speedXZ / this->boostSpeed;
+    speed = this->actor.speedXZ / (this->boostSpeed * CVarGetFloat(CVAR_CHEAT("SpeedModifier.EponaValue"), 1.0f));
     turnVel = this->actor.shape.rot.y - this->lastYaw;
     targetRoll = -((s16)((1820.0f * speed) * (turnVel / 480.00003f)));
     rollDiff = targetRoll - this->actor.world.rot.z;
