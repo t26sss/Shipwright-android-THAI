@@ -1156,6 +1156,7 @@ public class MainActivity extends SDLActivity{
     public native boolean nativeToggleUseItemMode();
     public native boolean nativeGetUseItemToggleOn();
     public native void nativeSetUseItemHeld(boolean held);
+    public native void nativeSetItemBoxUseHeld(boolean held);
     public native boolean nativeIsSingleItemMode();
     public native int nativeGetSingleItemSlot();
     public native int nativeCycleItem(int dir);
@@ -2881,8 +2882,28 @@ public class MainActivity extends SDLActivity{
                             singleSwipeDownX = event.getRawX();
                             singleSwipeDownY = event.getRawY();
                             singleSwiped = false;
+                            startBoxHoldTimer(v, event);
                             return true;
                         case MotionEvent.ACTION_MOVE: {
+                            if (boxUseActive) {
+                                // holding to use the item: dragging turns the aim (same as the Use / A button)
+                                float rx = event.getRawX();
+                                float ry = event.getRawY();
+                                float stepX = rx - boxUseLastX;
+                                float stepY = ry - boxUseLastY;
+                                boxUseLastX = rx;
+                                boxUseLastY = ry;
+                                if (mIsAiming && !nativeIsGamePaused()) {
+                                    final float density = getResources().getDisplayMetrics().density;
+                                    nativeAddCameraDelta(stepX / density * CAMERA_DRAG_GAIN,
+                                            stepY / density * CAMERA_DRAG_GAIN);
+                                }
+                                return true;
+                            }
+                            if (Math.hypot(event.getRawX() - singleSwipeDownX,
+                                    event.getRawY() - singleSwipeDownY) > dpToPixels(16)) {
+                                cancelBoxHoldTimer(v);
+                            }
                             float dx = event.getRawX() - singleSwipeDownX;
                             float dy = event.getRawY() - singleSwipeDownY;
                             if (Math.abs(dx) > dpToPixels(32) && Math.abs(dx) > Math.abs(dy)) {
@@ -2895,6 +2916,11 @@ public class MainActivity extends SDLActivity{
                             return true;
                         }
                         case MotionEvent.ACTION_UP:
+                            cancelBoxHoldTimer(v);
+                            if (boxUseActive) {
+                                endBoxUse(v);
+                                return true;
+                            }
                             if (!singleSwiped && Math.hypot(event.getRawX() - singleSwipeDownX,
                                     event.getRawY() - singleSwipeDownY) < dpToPixels(16)) {
                                 if (itemBoxUiActive()) {
@@ -2936,6 +2962,12 @@ public class MainActivity extends SDLActivity{
                                 }
                             }
                             return true;
+                        case MotionEvent.ACTION_CANCEL:
+                            cancelBoxHoldTimer(v);
+                            if (boxUseActive) {
+                                endBoxUse(v);
+                            }
+                            return true;
                         default:
                             return true;
                     }
@@ -2956,6 +2988,41 @@ public class MainActivity extends SDLActivity{
                 }
             });
         }
+    }
+
+    // THAI: item box long press. While an item is selected, holding the item box uses it (hold to aim, release to fire).
+    private boolean boxUseActive = false;
+    private float boxUseLastX, boxUseLastY;
+    private Runnable boxHoldRunnable;
+
+    private void startBoxHoldTimer(final View v, MotionEvent e) {
+        cancelBoxHoldTimer(v);
+        boxUseLastX = e.getRawX();
+        boxUseLastY = e.getRawY();
+        if (!itemBoxUiActive() || selectedItemSlot < 0) return;
+        boxHoldRunnable = () -> {
+            boxHoldRunnable = null;
+            if (!itemBoxUiActive() || selectedItemSlot < 0) return;
+            boxUseActive = true;
+            singleSwiped = true; // no tap action when the finger lifts
+            nativeSetItemBoxUseHeld(true);
+            v.setPressed(true);
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        };
+        v.postDelayed(boxHoldRunnable, 350);
+    }
+
+    private void cancelBoxHoldTimer(View v) {
+        if (boxHoldRunnable != null) {
+            v.removeCallbacks(boxHoldRunnable);
+            boxHoldRunnable = null;
+        }
+    }
+
+    private void endBoxUse(View v) {
+        boxUseActive = false;
+        nativeSetItemBoxUseHeld(false);
+        v.setPressed(false);
     }
 
     private void selectItemSlot(int slot) {

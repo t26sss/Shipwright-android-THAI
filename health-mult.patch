@@ -1,0 +1,84 @@
+--- /dev/null
++++ b/soh/soh/Enhancements/Difficulty/EnemyHealthMultiplier.cpp
+@@ -0,0 +1,47 @@
++#include <libultraship/bridge/consolevariablebridge.h>
++
++#include "soh/Enhancements/game-interactor/GameInteractor.h"
++#include "soh/ShipInit.hpp"
++#include "soh/cvar_prefixes.h"
++
++extern "C" {
++#include "z64.h"
++#include "macros.h"
++}
++
++#define CVAR_ENEMY_HEALTH_MULT_NAME CVAR_ENHANCEMENT("EnemyHealthMult")
++#define CVAR_BOSS_HEALTH_MULT_NAME CVAR_ENHANCEMENT("BossHealthMult")
++#define CVAR_ENEMY_HEALTH_MULT_VALUE CVarGetInteger(CVAR_ENEMY_HEALTH_MULT_NAME, 1)
++#define CVAR_BOSS_HEALTH_MULT_VALUE CVarGetInteger(CVAR_BOSS_HEALTH_MULT_NAME, 1)
++
++// Actor health is stored in a u8, so it can never go above 255.
++static void ScaleActorHealth(Actor* actor, int32_t multiplier) {
++    if (multiplier <= 1 || actor->colChkInfo.health == 0) {
++        return;
++    }
++    int32_t scaled = static_cast<int32_t>(actor->colChkInfo.health) * multiplier;
++    actor->colChkInfo.health = static_cast<uint8_t>(scaled > 255 ? 255 : scaled);
++}
++
++// Runs right after an actor's own Init, so the health it just set is the one that gets scaled.
++static void OnActorInitScaleHealth(void* refActor) {
++    Actor* actor = static_cast<Actor*>(refActor);
++
++    if (actor->category == ACTORCAT_BOSS) {
++        ScaleActorHealth(actor, CVAR_BOSS_HEALTH_MULT_VALUE);
++    } else if (actor->category == ACTORCAT_ENEMY) {
++        // Not real enemies
++        if (actor->id == ACTOR_EN_FIRE_ROCK || actor->id == ACTOR_EN_ENCOUNT2) {
++            return;
++        }
++        ScaleActorHealth(actor, CVAR_ENEMY_HEALTH_MULT_VALUE);
++    }
++}
++
++static void RegisterEnemyHealthMultiplier() {
++    COND_HOOK(OnActorInit, CVAR_ENEMY_HEALTH_MULT_VALUE > 1 || CVAR_BOSS_HEALTH_MULT_VALUE > 1,
++              OnActorInitScaleHealth);
++}
++
++static RegisterShipInitFunc initFunc(RegisterEnemyHealthMultiplier,
++                                     { CVAR_ENEMY_HEALTH_MULT_NAME, CVAR_BOSS_HEALTH_MULT_NAME });
+--- a/soh/soh/SohGui/SohMenuEnhancements.cpp
++++ b/soh/soh/SohGui/SohMenuEnhancements.cpp
+@@ -1737,6 +1737,18 @@
+     AddWidget(path, T("Hyper Enemies"), WIDGET_CVAR_CHECKBOX)
+         .CVar(CVAR_ENHANCEMENT("HyperEnemies"))
+         .Options(CheckboxOptions().Tooltip(T("All Regular Enemies and Mini-Bosses move and act twice as fast.")));
++    AddWidget(path, T("Enemy Health Multiplier: %dx"), WIDGET_CVAR_SLIDER_INT)
++        .CVar(CVAR_ENHANCEMENT("EnemyHealthMult"))
++        .Options(IntSliderOptions().Min(1).Max(10).DefaultValue(1).Format("%dx").Tooltip(
++            T("Multiplies the health of regular enemies and mini-bosses when they spawn.\n"
++              "Enemies that are already loaded keep their health, so re-enter the room after changing this.\n"
++              "Health can never go above 255.")));
++    AddWidget(path, T("Boss Health Multiplier: %dx"), WIDGET_CVAR_SLIDER_INT)
++        .CVar(CVAR_ENHANCEMENT("BossHealthMult"))
++        .Options(IntSliderOptions().Min(1).Max(10).DefaultValue(1).Format("%dx").Tooltip(
++            T("Multiplies the health of major bosses when the fight loads.\n"
++              "Some bosses set their own health again during the fight, so the effect can differ from boss to boss.\n"
++              "Health can never go above 255.")));
+     AddWidget(path, T("Enable Visual Guard Vision"), WIDGET_CVAR_CHECKBOX).CVar(CVAR_ENHANCEMENT("GuardVision"));
+     AddWidget(path, T("Leever Spawn Rate: %d seconds"), WIDGET_CVAR_SLIDER_INT)
+         .CVar(CVAR_ENHANCEMENT("LeeverSpawnRate"))
+--- a/soh/soh/SohGui/ThaiTable.inc
++++ b/soh/soh/SohGui/ThaiTable.inc
+@@ -597,6 +597,10 @@
+ { "Hurt Container Mode", "โหมดหัวใจเจ็บ" },
+ { "Hyper Bosses", "บอสไฮเปอร์" },
+ { "Hyper Enemies", "ศัตรูไฮเปอร์" },
++{ "Enemy Health Multiplier: %dx", "ตัวคูณพลังชีวิตศัตรู: %dx" },
++{ "Boss Health Multiplier: %dx", "ตัวคูณพลังชีวิตบอส: %dx" },
++{ "Multiplies the health of regular enemies and mini-bosses when they spawn.\nEnemies that are already loaded keep their health, so re-enter the room after changing this.\nHealth can never go above 255.", "คูณพลังชีวิตของศัตรูทั่วไปและมินิบอสตอนที่เกิด\nศัตรูที่โหลดอยู่แล้วจะไม่เปลี่ยน ให้เข้าห้องใหม่หลังปรับค่านี้\nพลังชีวิตสูงสุดไม่เกิน 255" },
++{ "Multiplies the health of major bosses when the fight loads.\nSome bosses set their own health again during the fight, so the effect can differ from boss to boss.\nHealth can never go above 255.", "คูณพลังชีวิตของบอสใหญ่ตอนที่การต่อสู้โหลด\nบอสบางตัวตั้งพลังชีวิตใหม่เองระหว่างสู้ ผลจึงอาจต่างกันในแต่ละตัว\nพลังชีวิตสูงสุดไม่เกิน 255" },
+ { "I promise I have read the warning", "ฉันสัญญาว่าอ่านคำเตือนแล้ว" },
+ { "I understand, enable save states", "ฉันเข้าใจแล้ว เปิด Save States" },
+ { "If enabled, signs near loading zones will tell you where they lead.", "หากเปิดใช้ ป้ายใกล้จุดโหลดฉากจะบอกว่าทางนั้นนำไปที่ไหน" },

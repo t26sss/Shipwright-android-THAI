@@ -98,6 +98,8 @@ static bool ItemSelectEnabled() {
 // Separate "Use Item" button: the selected item is used by that on-screen button and A always stays A.
 #define CVAR_TOUCH_USE_ITEM_BUTTON CVAR_ENHANCEMENT("TouchUseItemButton")
 static std::atomic<bool> sUseItemHeld{ false };
+// THAI: long press on the item box while an item is selected = use that item (works without the Use Item button)
+static std::atomic<bool> sBoxUseHeld{ false };
 
 // Toggle mode: tapping the Use button switches A between "uses the selected item only" and "normal A" (open, talk, roll...).
 #define CVAR_TOUCH_USE_ITEM_TOGGLE CVAR_ENHANCEMENT("TouchUseItemToggle")
@@ -690,13 +692,13 @@ extern "C" void TouchActions_RemapPlayerInput(Input* input) {
                 }
             }
         }
-    } else if (UseItemButtonEnabled()) {
+    } else if (UseItemButtonEnabled() || sBoxUseHeld.load() || sUseItemPrevButton != 0) {
         // A stays A. The Use Item button presses the selected item's button instead (sword: B = attack);
         // held / pressed / released follow the button, so aiming (hold) and firing (release) still work.
         static const u16 useButtons[8] = { BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP,
                                            BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT, BTN_B };
         const int slot = sSelectedItem.load();
-        const u16 btn = (sUseItemHeld.load() && slot >= 0 && slot <= 7) ? useButtons[slot] : 0;
+        const u16 btn = ((sUseItemHeld.load() || sBoxUseHeld.load()) && slot >= 0 && slot <= 7) ? useButtons[slot] : 0;
         if (btn != 0) {
             input->cur.button |= btn;
             if (sUseItemPrevButton == btn) {
@@ -1511,6 +1513,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_dishii_soh_MainActivity_nativeGet
 
 extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetUseItemHeld(JNIEnv*, jobject, jboolean held) {
     sUseItemHeld.store(held == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_dishii_soh_MainActivity_nativeSetItemBoxUseHeld(JNIEnv*, jobject, jboolean held) {
+    sBoxUseHeld.store(held == JNI_TRUE);
 }
 
 // THAI: item box (see TouchActions_ItemPage* above)
