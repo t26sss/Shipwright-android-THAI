@@ -1,6 +1,7 @@
 // THAI: cutscene fast-forward (tap to cycle x1 -> x2 -> x4) and skip (runs the cutscene at top speed until it ends).
 #include "CutsceneControl.h"
 
+#include <atomic>
 #include <cfloat>
 #include <cstdio>
 #include <imgui.h>
@@ -22,6 +23,7 @@ void Play_Update(PlayState* play);
 extern PlayState* gPlayState;
 extern SaveContext gSaveContext;
 extern uint8_t gThaiMode;
+int TouchHud_RegularHudVisible(void); // 1 while the touch controls are hidden with the eye button
 }
 
 #define CVAR_CUTSCENE_CONTROL CVAR_ENHANCEMENT("CutsceneControl")
@@ -32,6 +34,7 @@ constexpr int kSkipUpdatesPerFrame = 16; // extra updates per frame while skippi
 
 int sSpeedIndex = 0;
 bool sSkipping = false;
+std::atomic<bool> sTapAdvance{ false }; // a screen tap that should act as A
 
 bool Enabled() {
     return Ship::Context::GetRawInstance() != nullptr && CVarGetInteger(CVAR_CUTSCENE_CONTROL, 1) != 0;
@@ -59,7 +62,14 @@ extern "C" void CutsceneControl_RunExtraUpdates(PlayState* play) {
     if (!Enabled() || !CutsceneActive(play)) {
         sSpeedIndex = 0; // every cutscene starts at normal speed
         sSkipping = false;
+        sTapAdvance.store(false);
         return;
+    }
+
+    // A tap on the screen answers cutscene dialogue like pressing A (not on a choice box: A would pick the highlighted
+    // answer).
+    if (sTapAdvance.exchange(false) && play->msgCtx.msgMode != MSGMODE_NONE && !IsChoiceBox(play)) {
+        play->state.input[0].press.button |= BTN_A;
     }
 
     int extra = sSkipping ? kSkipUpdatesPerFrame : (kSpeeds[sSpeedIndex] - 1);
@@ -171,12 +181,17 @@ void CutsceneControlWindow::Draw() {
     Btn skipBtn{ ImVec2(W - margin - size.x, margin), size };
     Btn ffBtn{ ImVec2(skipBtn.pos.x - 18.0f * s - size.x, margin), size };
 
+    // The eye button hides the touch controls; FAST / SKIP go away with them.
+    const bool buttonsHidden = TouchHud_RegularHudVisible() != 0;
+
     if (hasTap) {
-        if (skipBtn.Contains(tap)) {
+        if (!buttonsHidden && skipBtn.Contains(tap)) {
             sSkipping = !sSkipping;
-        } else if (ffBtn.Contains(tap)) {
+        } else if (!buttonsHidden && ffBtn.Contains(tap)) {
             sSkipping = false;
             sSpeedIndex = (sSpeedIndex + 1) % (int)(sizeof(kSpeeds) / sizeof(kSpeeds[0]));
+        } else {
+            sTapAdvance.store(true); // anywhere else on the screen = A
         }
     }
 
@@ -188,8 +203,12 @@ void CutsceneControlWindow::Draw() {
     }
     const char* skipText = sSkipping ? (gThaiMode ? "กำลังข้าม..." : "SKIPPING...") : (gThaiMode ? "ข้าม" : "SKIP");
 
-    DrawButton(dl, font, ffBtn, ffText, sSpeedIndex > 0 ? IM_COL32(40, 130, 220, 220) : IM_COL32(30, 30, 40, 200), s);
-    DrawButton(dl, font, skipBtn, skipText, sSkipping ? IM_COL32(200, 120, 20, 230) : IM_COL32(30, 30, 40, 200), s);
+    if (!buttonsHidden) {
+        DrawButton(dl, font, ffBtn, ffText, sSpeedIndex > 0 ? IM_COL32(40, 130, 220, 220) : IM_COL32(30, 30, 40, 200),
+                   s);
+        DrawButton(dl, font, skipBtn, skipText, sSkipping ? IM_COL32(200, 120, 20, 230) : IM_COL32(30, 30, 40, 200),
+                   s);
+    }
 
     ImGui::End();
     ImGui::PopStyleVar(3);
