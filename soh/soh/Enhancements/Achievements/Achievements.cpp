@@ -39,6 +39,8 @@ extern "C" {
 #include "macros.h"
 #include "functions.h"
 #include "variables.h"
+#include "textures/icon_item_static/icon_item_static.h"
+#include "textures/icon_item_24_static/icon_item_24_static.h"
 extern PlayState* gPlayState;
 }
 
@@ -277,16 +279,147 @@ void ResetAll() {
 
 // ---------------------------------------------------------------------------------------------
 // ไอคอน
-// ตอนนี้ทุกเควสใช้ไอคอนชั่วคราว (สี่เหลี่ยม + สามเหลี่ยม) วาดด้วยโค้ด ไม่ต้องมีไฟล์รูป
-// ถ้าจะใส่รูปจริงให้เควสไหน: วางไฟล์ ach<เลข 3 หลัก>.rgba32.png และ ach<เลข 3 หลัก>_lock.rgba32.png
+// ใช้รูปไอคอนจากเกม (ไอเทม/เหรียญปราชญ์/หินศักดิ์สิทธิ์ ฯลฯ) ตามตาราง GetGameIconPath ด้านล่าง
+// ถ้าจะใส่รูปทำเองให้เควสไหน: วางไฟล์ ach<เลข 3 หลัก>.rgba32.png และ ach<เลข 3 หลัก>_lock.rgba32.png
 // (PNG 64x64) ไว้ที่ soh/assets/custom/textures/achievements/ แล้วเพิ่มเลขเควสนั้นใน kIconsReady
 // ---------------------------------------------------------------------------------------------
 
+static const char* GetGameIconPath(int num) {
+    static const std::unordered_map<int, const char*> paths = {
+        { 1, dgItemIconOcarinaFairyTex },
+        { 2, dgQuestIconKokiriEmeraldTex },
+        { 3, dgQuestIconGoronRubyTex },
+        { 4, dgQuestIconZoraSapphireTex },
+        { 5, dgItemIconZeldasLetterTex },
+        { 6, dgItemIconSwordMasterTex },
+        { 7, dgItemIconOcarinaOfTimeTex },
+        { 8, dgQuestIconMedallionLightTex },
+        { 9, dgItemIconGoldenGauntletsTex },
+        { 10, dgQuestIconHeartContainerTex },
+        { 11, dgItemIconShieldDekuTex },
+        { 12, dgItemIconDekuStickTex },
+        { 13, dgItemIconMaskGerudoTex },
+        { 14, dgItemIconTunicGoronTex },
+        { 15, dgItemIconBootsIronTex },
+        { 16, dgItemIconTunicZoraTex },
+        { 17, dgItemIconPocketCuccoTex },
+        { 18, dgQuestIconDungeonBossKeyTex },
+        { 19, dgItemIconLongshotTex },
+        { 20, dgItemIconSwordKokiriTex },
+        { 21, dgItemIconShieldHylianTex },
+        { 22, dgItemIconSwordBiggoronTex },
+        { 23, dgItemIconLensOfTruthTex },
+        { 24, dgItemIconBrokenGoronsSwordTex },
+        { 25, dgQuestIconMedallionFireTex },
+        { 26, dgQuestIconMedallionForestTex },
+        { 27, dgItemIconMaskTruthTex },
+        { 28, dgQuestIconDungeonBossKeyTex },
+        { 29, dgItemIconBulletBag30Tex },
+        { 30, dgQuestIconHeartPieceTex },
+        { 31, dgQuestIconHeartContainerTex },
+        { 32, dgItemIconBottleBugTex },
+        { 33, dgItemIconMaskKeatonTex },
+        { 34, dgQuestIconGoldSkulltulaTex },
+        { 35, dgQuestIconGoldSkulltulaTex },
+        { 36, dgItemIconHookshotTex },
+        { 37, dgItemIconBottleEmptyTex },
+        { 38, dgItemIconFishingPoleTex },
+        { 39, dgItemIconBottleFishTex },
+        { 40, dgItemIconScaleGoldenTex },
+        { 41, dgItemIconBottleMilkFullTex },
+        { 42, dgItemIconBottleMilkHalfTex },
+        { 43, dgItemIconBowTex },
+        { 44, dgItemIconMaskBunnyHoodTex },
+        { 45, dgItemIconScaleSilverTex },
+        { 46, dgItemIconBombTex },
+        { 47, dgItemIconOcarinaOfTimeTex },
+        { 48, dgItemIconTunicKokiriTex },
+        { 49, dgItemIconBottleFairyTex },
+        { 50, dgItemIconDinsFireTex },
+        { 51, dgItemIconMagicBeanTex },
+        { 52, dgQuestIconStoneOfAgonyTex },
+        { 53, dgItemIconMaskSkullTex },
+        { 54, dgItemIconChickenTex },
+        { 55, dgItemIconShieldMirrorTex },
+        { 56, dgItemIconBottleFairyTex },
+        { 57, dgItemIconAdultsWalletTex },
+        { 58, dgItemIconGiantsWalletTex },
+        { 59, dgItemIconHammerTex },
+        { 60, dgItemIconMaskTruthTex },
+        { 61, dgItemIconShieldHylianTex },
+        { 62, dgItemIconSwordKokiriTex },
+        { 63, dgItemIconSwordMasterTex },
+        { 64, dgItemIconSwordKokiriTex },
+        { 65, dgItemIconSwordBiggoronTex },
+        { 66, dgQuestIconKokiriEmeraldTex },
+        { 67, dgQuestIconMedallionFireTex },
+        { 68, dgQuestIconMedallionForestTex },
+        { 69, dgQuestIconMedallionWaterTex },
+        { 70, dgQuestIconMedallionShadowTex },
+        { 71, dgQuestIconMedallionSpiritTex },
+        { 72, dgQuestIconDungeonBossKeyTex },
+        { 73, dgQuestIconHeartContainerTex },
+        { 74, dgQuestIconHeartPieceTex },
+        { 75, dgItemIconBottleFairyTex },
+        { 76, dgItemIconBottlePotionBlueTex },
+        { 77, dgQuestIconHeartPieceTex },
+        { 78, dgQuestIconDungeonBossKeyTex },
+        { 79, dgQuestIconHeartContainerTex },
+        { 80, dgItemIconBowTex },
+        { 81, dgItemIconBowFireTex },
+        { 82, dgItemIconSlingshotTex },
+        { 83, dgItemIconBombBag30Tex },
+        { 84, dgItemIconBoomerangTex },
+        { 85, dgItemIconQuiver50Tex },
+        { 86, dgItemIconBootsHoverTex },
+        { 87, dgQuestIconGerudosCardTex },
+        { 88, dgItemIconTunicGoronTex },
+        { 89, dgItemIconBootsHoverTex },
+        { 90, dgItemIconOcarinaOfTimeTex },
+        { 91, dgItemIconOcarinaOfTimeTex },
+        { 92, dgItemIconTunicKokiriTex },
+        { 93, dgQuestIconHeartContainerTex },
+        { 94, dgItemIconSwordBiggoronTex },
+        { 95, dgQuestIconMagicJarBigTex },
+        { 96, dgItemIconBottleFairyTex },
+        { 97, dgItemIconBottlePotionRedTex },
+        { 98, dgQuestIconHeartContainerTex },
+        { 99, dgItemIconShieldDekuTex },
+        { 100, dgItemIconDekuNutTex },
+        { 101, dgQuestIconKokiriEmeraldTex },
+        { 102, dgItemIconOcarinaFairyTex },
+        { 103, dgItemIconBombBag20Tex },
+        { 104, dgQuestIconGoronRubyTex },
+        { 105, dgItemIconOcarinaFairyTex },
+        { 106, dgItemIconGoronsBraceletTex },
+        { 107, dgQuestIconMedallionFireTex },
+        { 108, dgItemIconBottleRutosLetterTex },
+        { 109, dgQuestIconZoraSapphireTex },
+        { 110, dgQuestIconMedallionWaterTex },
+        { 111, dgItemIconLensOfTruthTex },
+        { 112, dgQuestIconMedallionShadowTex },
+        { 113, dgQuestIconMedallionShadowTex },
+        { 114, dgQuestIconMedallionSpiritTex },
+        { 115, dgQuestIconMedallionSpiritTex },
+        { 116, dgQuestIconGerudosCardTex },
+        { 117, dgQuestIconMedallionForestTex },
+        { 118, dgQuestIconMedallionFireTex },
+        { 119, dgQuestIconMedallionWaterTex },
+        { 120, dgQuestIconMedallionShadowTex },
+        { 121, dgQuestIconMedallionSpiritTex },
+        { 122, dgItemIconArrowLightTex },
+        { 123, dgQuestIconMedallionLightTex },
+    };
+    auto it = paths.find(num);
+    return it == paths.end() ? nullptr : it->second;
+}
 static const std::unordered_set<int>& GetIconsReady() {
+    // เควสที่มีรูปทำเอง (ach<เลข 3 หลัก>.rgba32.png) ใส่เลขตรงนี้ จะใช้รูปนั้นแทนรูปจากเกม
     static const std::unordered_set<int> kIconsReady = {};
     return kIconsReady;
 }
 
+// รูปของเควส: ใช้รูปทำเอง (ถ้ามี) ไม่งั้นใช้รูปจากเกม (GetGameIconPath) ถ้าไม่มีทั้งคู่ใช้ไอคอนชั่วคราว
 static ImTextureID GetIcon(const Def& d, bool unlocked) {
     auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
     static std::unordered_set<std::string> loaded;
@@ -296,29 +429,48 @@ static ImTextureID GetIcon(const Def& d, bool unlocked) {
     std::string name = buf;
 
     if (loaded.insert(name).second) {
-        snprintf(buf, sizeof(buf), unlocked ? "__OTR__textures/achievements/ach%03d"
-                                            : "__OTR__textures/achievements/ach%03d_lock",
-                 d.num);
-        gui->LoadGuiTexture(name, buf, "", ImVec4(1, 1, 1, 1));
+        if (GetIconsReady().count(d.num) > 0) {
+            snprintf(buf, sizeof(buf), unlocked ? "__OTR__textures/achievements/ach%03d"
+                                                : "__OTR__textures/achievements/ach%03d_lock",
+                     d.num);
+            gui->LoadGuiTexture(name, buf, "", ImVec4(1, 1, 1, 1));
+        } else {
+            const ImVec4 tint = unlocked ? ImVec4(1, 1, 1, 1) : ImVec4(0.3f, 0.3f, 0.3f, 1);
+            gui->LoadGuiTexture(name, GetGameIconPath(d.num), "", tint);
+        }
     }
     return gui->GetTextureByName(name);
 }
 
+static bool HasIcon(const Def& d) {
+    return GetIconsReady().count(d.num) > 0 || GetGameIconPath(d.num) != nullptr;
+}
+
 // วาดไอคอนในกรอบ p0-p1 (alpha ใช้ตอนป้ายแจ้งเตือนเลื่อนเข้า/ออก)
 static void DrawIcon(ImDrawList* dl, const Def& d, bool unlocked, ImVec2 p0, ImVec2 p1, float alpha) {
-    if (GetIconsReady().count(d.num) > 0) {
-        dl->AddImage(GetIcon(d, unlocked), p0, p1, ImVec2(0, 0), ImVec2(1, 1),
-                     ImGui::ColorConvertFloat4ToU32(ImVec4(1, 1, 1, alpha)));
-        return;
-    }
     const float w = p1.x - p0.x;
     const float h = p1.y - p0.y;
     auto col = [alpha](float r, float g, float b) { return ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, alpha)); };
+    if (HasIcon(d)) {
+        const bool custom = GetIconsReady().count(d.num) > 0;
+        if (custom) {
+            dl->AddImage(GetIcon(d, unlocked), p0, p1, ImVec2(0, 0), ImVec2(1, 1),
+                         ImGui::ColorConvertFloat4ToU32(ImVec4(1, 1, 1, alpha)));
+        } else {
+            // รูปจากเกม: พื้นหลังมืด + เว้นขอบนิดหน่อย
+            dl->AddRectFilled(p0, p1, unlocked ? col(0.12f, 0.10f, 0.05f) : col(0.10f, 0.10f, 0.12f));
+            const ImVec2 q0(p0.x + w * 0.1f, p0.y + h * 0.1f);
+            const ImVec2 q1(p1.x - w * 0.1f, p1.y - h * 0.1f);
+            dl->AddImage(GetIcon(d, unlocked), q0, q1, ImVec2(0, 0), ImVec2(1, 1),
+                         ImGui::ColorConvertFloat4ToU32(ImVec4(1, 1, 1, alpha)));
+        }
+        return;
+    }
     const ImU32 bg = unlocked ? col(0.30f, 0.22f, 0.05f) : col(0.14f, 0.14f, 0.16f);
     const ImU32 edge = unlocked ? col(1.0f, 0.8f, 0.2f) : col(0.35f, 0.35f, 0.38f);
     const ImU32 tri = unlocked ? col(1.0f, 0.8f, 0.2f) : col(0.35f, 0.35f, 0.38f);
-    dl->AddRectFilled(p0, p1, bg, w * 0.15f);
-    dl->AddRect(p0, p1, edge, w * 0.15f, 0, 2.0f);
+    dl->AddRectFilled(p0, p1, bg);
+    dl->AddRect(p0, p1, edge, 0.0f, 0, 2.0f);
     // สามเหลี่ยมคล้าย Triforce ตรงกลาง
     dl->AddTriangleFilled(ImVec2(p0.x + w * 0.5f, p0.y + h * 0.22f), ImVec2(p0.x + w * 0.22f, p0.y + h * 0.72f),
                           ImVec2(p0.x + w * 0.78f, p0.y + h * 0.72f), tri);
@@ -667,9 +819,8 @@ void ToastWindow::Draw() {
     auto vp = ImGui::GetMainViewport();
     ImFont* font = ImGui::GetFont();
     const float unit = ImGui::GetFontSize();
-    const float border = std::max(3.0f, unit * 0.4f);
-    const float rounding = unit * 1.1f;
-    const float pad = unit * 0.9f;
+    const float border = std::max(1.5f, unit * 0.16f);
+        const float pad = unit * 0.9f;
     const float iconSize = unit * 3.8f;
     const float legendSize = unit * 0.85f;
     const float titleSize = unit * 1.5f;
@@ -728,22 +879,21 @@ void ToastWindow::Draw() {
     const ImVec2 p1(p0.x + cardW, p0.y + cardH);
 
     // Body + border
-    dl->AddRectFilled(p0, p1, bg, rounding);
-    dl->AddRect(p0, p1, gold, rounding, 0, border);
+    dl->AddRectFilled(p0, p1, bg);
+    dl->AddRect(p0, p1, gold, 0.0f, 0, border);
 
     // Label sitting on the top border (the border is cut behind it)
     const float lx = p0.x + (cardW - legendSz.x) * 0.5f;
     const float ly = p0.y - legendSz.y * 0.5f;
-    dl->AddRectFilled(ImVec2(lx - pad * 0.6f, ly), ImVec2(lx + legendSz.x + pad * 0.6f, ly + legendSz.y), bg,
-                      unit * 0.3f);
+    dl->AddRectFilled(ImVec2(lx - pad * 0.6f, ly), ImVec2(lx + legendSz.x + pad * 0.6f, ly + legendSz.y), bg);
     dl->AddText(font, legendSize, ImVec2(lx, ly), gold, legend);
 
     // Icon in a black frame, vertically centered
     const ImVec2 i0(p0.x + pad, p0.y + (cardH - iconSize) * 0.5f);
     const ImVec2 i1(i0.x + iconSize, i0.y + iconSize);
-    dl->AddRectFilled(i0, i1, black, unit * 0.2f);
+    dl->AddRectFilled(i0, i1, black);
     DrawIcon(dl, *def, true, i0, i1, ease);
-    dl->AddRect(i0, i1, black, unit * 0.2f, 0, 3.0f);
+    dl->AddRect(i0, i1, black, 0.0f, 0, 2.0f);
 
     // Title (big) and description (small, wrapped)
     const float tx = p0.x + textLeft;
