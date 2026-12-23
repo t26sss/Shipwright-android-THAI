@@ -3879,9 +3879,8 @@ static void KaleidoScope_TouchInput(PlayState* play, PauseContext* pauseCtx, Inp
         }
     }
 
-    // Bottom name bar (map / page name on every page) = B, which opens the save prompt.
+    // Bottom name bar (map / page name on every page) is only a label: a tap on it does nothing.
     if (px >= 880.0f && px <= 1455.0f && py >= 890.0f && py <= 990.0f) {
-        input->press.button |= BTN_B;
         return;
     }
 
