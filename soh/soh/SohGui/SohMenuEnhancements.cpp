@@ -252,6 +252,12 @@ static const CheatMasterEntry kCheatMasterEntries[] = {
     { "SpeedModifier.Value", true },
     { "SpeedModifier.EponaValue", true },
     { "SpeedModifier.Btn", false },
+    { "Sprint.SpeedMult", true },
+    { "Sprint.TiredSpeedMult", true },
+    { "Sprint.InfiniteStamina", false },
+    { "Sprint.DrainSeconds", false },
+    { "Sprint.RecoverSeconds", false },
+    { "Sprint.TiredUntilPercent", false },
 };
 
 #define CVAR_CHEATS_MASTER "gCheatsMaster.Enabled"
@@ -2217,6 +2223,39 @@ void SohMenu::AddMenuEnhancements() {
     AddWidget(path, T("Magic"), WIDGET_CVAR_CHECKBOX).CVar(CVAR_CHEAT("InfiniteMagic"));
     AddWidget(path, T("Nayru's Love"), WIDGET_CVAR_CHECKBOX).CVar(CVAR_CHEAT("InfiniteNayru"));
     AddWidget(path, T("Epona Boost"), WIDGET_CVAR_CHECKBOX).CVar(CVAR_CHEAT("InfiniteEponaBoost"));
+
+    AddWidget(path, T("Running and Stamina"), WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, T("Sprint Button (Stamina)"), WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchSprint"))
+        .Options(CheckboxOptions().Tooltip(T("The settings below only work while this is on.")));
+    AddWidget(path, T("Sprint speed:"), WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_CHEAT("Sprint.SpeedMult"))
+        .Options(FloatSliderOptions()
+                     .IsPercentage()
+                     .Min(1.0f)
+                     .Max(3.0f)
+                     .DefaultValue(1.5f)
+                     .ShowButtons(true)
+                     .Format("%.0f%%"));
+    AddWidget(path, T("Infinite Stamina"), WIDGET_CVAR_CHECKBOX).CVar(CVAR_CHEAT("Sprint.InfiniteStamina"));
+    AddWidget(path, T("Stamina lasts: %d seconds"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_CHEAT("Sprint.DrainSeconds"))
+        .Options(IntSliderOptions().Min(1).Max(60).DefaultValue(5));
+    AddWidget(path, T("Full recovery: %d seconds"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_CHEAT("Sprint.RecoverSeconds"))
+        .Options(IntSliderOptions().Min(1).Max(60).DefaultValue(10));
+    AddWidget(path, T("Tired until stamina reaches: %d%%"), WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_CHEAT("Sprint.TiredUntilPercent"))
+        .Options(IntSliderOptions().Min(0).Max(100).DefaultValue(30));
+    AddWidget(path, T("Speed while tired:"), WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_CHEAT("Sprint.TiredSpeedMult"))
+        .Options(FloatSliderOptions()
+                     .IsPercentage()
+                     .Min(0.3f)
+                     .Max(1.0f)
+                     .DefaultValue(0.8f)
+                     .ShowButtons(true)
+                     .Format("%.0f%%"));
 
     AddWidget(path, T("Items"), WIDGET_SEPARATOR_TEXT);
     AddWidget(path, T("Timeless Equipment"), WIDGET_CVAR_CHECKBOX)

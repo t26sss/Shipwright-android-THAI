@@ -860,11 +860,25 @@ static float sStamina = 1.0f;
 static bool sTired = false;
 static bool sSprintedThisFrame = false;
 
-static constexpr float SPRINT_SPEED_MULT = 1.5f;     // faster than a normal run
-static constexpr float TIRED_SPEED_MULT = 0.8f;      // slower than normal while out of breath
-static constexpr float DRAIN_PER_FRAME = 1.0f / 100; // about 5 seconds of sprinting from full
-static constexpr float REGEN_PER_FRAME = 1.0f / 200; // about 10 seconds to refill while moving
-static constexpr float RECOVER_THRESHOLD = 0.3f;     // tired until stamina is back above 30%
+// THAI: run speed and stamina can be tuned in Enhancements > Cheats. The defaults are the original values.
+static float SprintSpeedMult() {
+    return CLAMP(CVarGetFloat(CVAR_CHEAT("Sprint.SpeedMult"), 1.5f), 1.0f, 3.0f);
+}
+static float TiredSpeedMult() {
+    return CLAMP(CVarGetFloat(CVAR_CHEAT("Sprint.TiredSpeedMult"), 0.8f), 0.3f, 1.0f);
+}
+static bool InfiniteStamina() {
+    return CVarGetInteger(CVAR_CHEAT("Sprint.InfiniteStamina"), 0) != 0;
+}
+static float DrainPerFrame() { // 20 updates per second
+    return 1.0f / (CLAMP(CVarGetInteger(CVAR_CHEAT("Sprint.DrainSeconds"), 5), 1, 60) * 20);
+}
+static float RegenPerFrame() { // while moving; twice as fast standing still
+    return 1.0f / (CLAMP(CVarGetInteger(CVAR_CHEAT("Sprint.RecoverSeconds"), 10), 1, 60) * 20);
+}
+static float RecoverThreshold() { // tired until stamina is back above this
+    return CLAMP(CVarGetInteger(CVAR_CHEAT("Sprint.TiredUntilPercent"), 30), 0, 100) / 100.0f;
+}
 
 static void PublishStamina() {
     if (!SprintEnabled()) {
@@ -876,7 +890,7 @@ static void PublishStamina() {
 }
 
 static void TickStamina() {
-    if (!SprintEnabled()) {
+    if (!SprintEnabled() || InfiniteStamina()) {
         sStamina = 1.0f;
         sTired = false;
         sSprintedThisFrame = false;
@@ -885,7 +899,7 @@ static void TickStamina() {
     }
 
     if (sSprintedThisFrame) {
-        sStamina -= DRAIN_PER_FRAME;
+        sStamina -= DrainPerFrame();
         if (sStamina <= 0.0f) {
             sStamina = 0.0f;
             if (!sTired) {
@@ -899,13 +913,13 @@ static void TickStamina() {
     } else {
         Player* player = (gPlayState != nullptr) ? GET_PLAYER(gPlayState) : nullptr;
         bool standingStill = player != nullptr && std::fabs(player->linearVelocity) < 1.0f;
-        sStamina += REGEN_PER_FRAME * (standingStill ? 2.0f : 1.0f);
+        sStamina += RegenPerFrame() * (standingStill ? 2.0f : 1.0f);
         if (sStamina > 1.0f) {
             sStamina = 1.0f;
         }
     }
 
-    if (sTired && sStamina >= RECOVER_THRESHOLD) {
+    if (sTired && sStamina >= RecoverThreshold()) {
         sTired = false;
     }
     sSprintedThisFrame = false;
@@ -1279,10 +1293,10 @@ static bool SpeedModifiersOwnRunSpeed() {
 float TouchActions_GetSprintFactor(Player* player, float speedTarget) {
     if (SprintEnabled() && player != nullptr && speedTarget > 0.0f && player->actionFunc == Player_Action_80842180) {
         if (sTired) {
-            return TIRED_SPEED_MULT;
+            return TiredSpeedMult();
         } else if ((sSprintHeld.load() || sHoldSprint.load()) && sStamina > 0.0f) {
             sSprintedThisFrame = true;
-            return SPRINT_SPEED_MULT;
+            return SprintSpeedMult();
         }
     }
     return 1.0f;
