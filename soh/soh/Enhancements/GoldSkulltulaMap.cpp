@@ -45,6 +45,9 @@ bool Identify(uint16_t params, int* idx, int* mask) {
         p = (p & 0x1FFF) | (type << 0xD);
     }
     p &= 0xFFFF;
+    if ((p & 0xE000) == 0) {
+        return false; // an ordinary Skullwalltula
+    }
     int i = (p & 0x1F00) >> 8;
     if (((p & 0xE000) >> 0xD) > 0) {
         i -= 1;

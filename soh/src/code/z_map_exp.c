@@ -1306,7 +1306,8 @@ static s32 Minimap_GoldSkulltulaIsLive(PlayState* play, s32 idx, s32 mask) {
 
     for (c = 0; c < 2; c++) {
         for (actor = play->actorCtx.actorLists[cats[c]].head; actor != NULL; actor = actor->next) {
-            if (actor->id != ACTOR_EN_SW || actor->update == NULL) {
+            // type 0 (params & 0xE000) is an ordinary Skullwalltula, not a Gold Skulltula
+            if (actor->id != ACTOR_EN_SW || actor->update == NULL || (actor->params & 0xE000) == 0) {
                 continue;
             }
             // a live En_Sw has already counted its params down (see EnSw_Init), so idx / mask match directly
@@ -1352,7 +1353,7 @@ static void Minimap_DrawGoldSkulltulas(PlayState* play) {
 
         for (c = 0; c < 2; c++) {
             for (actor = play->actorCtx.actorLists[cats[c]].head; actor != NULL; actor = actor->next) {
-                if (actor->id == ACTOR_EN_SW && actor->update != NULL) {
+                if (actor->id == ACTOR_EN_SW && actor->update != NULL && (actor->params & 0xE000) != 0) {
                     Minimap_DrawWorldIcon(play, gQuestIconGoldSkulltulaTex, actor->world.pos.x, actor->world.pos.z,
                                           255, 255, 255, 255);
                 }

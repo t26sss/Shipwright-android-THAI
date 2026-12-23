@@ -3836,7 +3836,7 @@ void KaleidoScope_UpdateDungeonMap(PlayState* play) {
 // THAI: touch input for the pause menu. px/py are screen pixels at a 2340x1080 reference size (measured from
 // screenshots). Handles the Z / R page tabs on every page and picking a slot on the item, equipment and quest pages.
 // Tapping the already-selected equipment presses A (equips it). The overworld map page selects its blue dots;
-// dungeon maps are not handled yet.
+// dungeon maps select a floor, the boss key, the compass or the map.
 static void KaleidoScope_TouchInput(PlayState* play, PauseContext* pauseCtx, Input* input) {
     f32 hx, hy, px, py;
 
@@ -4068,6 +4068,24 @@ static void KaleidoScope_TouchInput(PlayState* play, PauseContext* pauseCtx, Inp
             if (shown && dx <= (right - left) / 2.0f + 10.0f && dy <= 7.0f && dy < bestDist) {
                 bestDist = dy;
                 hit = i;
+            }
+        }
+        // Boss key, compass and map (cursor points 0-2): quads 72 + 4 * i of mapPageVtx, only the ones you own.
+        for (i = 0; i < 3; i++) {
+            Vtx* b = &pauseCtx->mapPageVtx[72 + i * 4];
+            f32 cx = (b[0].v.ob[0] + b[1].v.ob[0]) / 2.0f;
+            f32 cy = (b[0].v.ob[1] + b[2].v.ob[1]) / 2.0f;
+            if (CHECK_DUNGEON_ITEM(i, gSaveContext.mapIndex) && fabsf(ux - cx) <= 14.0f && fabsf(uy - cy) <= 14.0f) {
+                pauseCtx->nameDisplayTimer = 0;
+                pauseCtx->cursorSpecialPos = 0;
+                pauseCtx->cursorX[PAUSE_MAP] = 1;
+                pauseCtx->cursorPoint[PAUSE_MAP] = i;
+                pauseCtx->cursorSlot[PAUSE_MAP] = i;
+                pauseCtx->cursorItem[PAUSE_MAP] = ITEM_KEY_BOSS + i;
+                KaleidoScope_SetCursorVtx(pauseCtx, 72 + i * 4, pauseCtx->mapPageVtx);
+                Audio_PlaySfxGeneral(NA_SE_SY_CURSOR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+                return;
             }
         }
         if (hit >= 0) {
