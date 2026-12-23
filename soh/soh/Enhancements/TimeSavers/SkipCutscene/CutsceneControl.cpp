@@ -20,6 +20,7 @@ extern "C" {
 #include "macros.h"
 #include "variables.h"
 void Play_Update(PlayState* play);
+s32 Player_InBlockingCsMode(PlayState* play, Player* player);
 extern PlayState* gPlayState;
 extern SaveContext gSaveContext;
 extern uint8_t gThaiMode;
@@ -31,9 +32,11 @@ int TouchHud_RegularHudVisible(void); // 1 while the touch controls are hidden w
 namespace {
 constexpr int kSpeeds[] = { 1, 2, 4 };
 constexpr int kSkipUpdatesPerFrame = 16; // extra updates per frame while skipping
+constexpr int kSkipHoldFrames = 30;      // free-control frames (about 1.5 s) before SKIP is forgotten
 
 int sSpeedIndex = 0;
 bool sSkipping = false;
+int sFreeFrames = 0; // frames of free control since the last cutscene
 std::atomic<bool> sTapAdvance{ false }; // a screen tap that should act as A
 
 bool Enabled() {
@@ -44,6 +47,25 @@ bool Enabled() {
 bool CutsceneActive(PlayState* play) {
     return play != nullptr && GameInteractor::IsSaveLoaded() && gSaveContext.gameMode == GAMEMODE_NORMAL &&
            play->csCtx.state != CS_STATE_IDLE && play->pauseCtx.state == 0 && play->state.running;
+}
+
+// Keep SKIP on between linked cutscenes: scene changes and moments where the player still has no control don't count.
+void HoldSkipBetweenCutscenes(PlayState* play) {
+    if (!sSkipping) {
+        return;
+    }
+    if (play == nullptr || !GameInteractor::IsSaveLoaded() || gSaveContext.gameMode != GAMEMODE_NORMAL ||
+        play->pauseCtx.state != 0) {
+        sSkipping = false;
+        return;
+    }
+    Player* player = GET_PLAYER(play);
+    if (player == nullptr || play->transitionMode != TRANS_MODE_OFF || play->msgCtx.msgMode != MSGMODE_NONE ||
+        Player_InBlockingCsMode(play, player)) {
+        sFreeFrames = 0;
+    } else if (++sFreeFrames > kSkipHoldFrames) {
+        sSkipping = false;
+    }
 }
 
 bool MenuIsOpen() {
@@ -61,10 +83,15 @@ bool IsChoiceBox(PlayState* play) {
 extern "C" void CutsceneControl_RunExtraUpdates(PlayState* play) {
     if (!Enabled() || !CutsceneActive(play)) {
         sSpeedIndex = 0; // every cutscene starts at normal speed
-        sSkipping = false;
+        if (Enabled()) {
+            HoldSkipBetweenCutscenes(play);
+        } else {
+            sSkipping = false;
+        }
         sTapAdvance.store(false);
         return;
     }
+    sFreeFrames = 0;
 
     // A tap on the screen answers cutscene dialogue like pressing A (not on a choice box: A would pick the highlighted
     // answer).
@@ -103,10 +130,6 @@ extern "C" void CutsceneControl_RunExtraUpdates(PlayState* play) {
     }
 
     input->press.button = realPress;
-
-    if (play->csCtx.state == CS_STATE_IDLE) {
-        sSkipping = false;
-    }
 }
 
 namespace {

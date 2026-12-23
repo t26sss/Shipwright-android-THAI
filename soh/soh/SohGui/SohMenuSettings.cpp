@@ -88,11 +88,6 @@ static const std::map<int32_t, const char*> touchFaceButtonLayoutMap = {
 };
 #endif
 
-static const std::map<int32_t, const char*> touchGalleryAimButtonMap = {
-    { 0, T("B Button") },
-    { 1, T("A Button") },
-};
-
 extern "C" {
 int Player_TouchHeldLastIndex(void);
 void Player_TouchHeldAdjLoad(int idx);
@@ -933,14 +928,6 @@ void SohMenu::AddMenuSettings() {
         })
         .Options(CheckboxOptions().DefaultValue(true).Tooltip(
             T("When disabled, the left touch stick stays fixed in the lower-left corner.")));
-    AddWidget(path, T("Shooting Gallery Aim Button"), WIDGET_CVAR_COMBOBOX)
-        .CVar(CVAR_ENHANCEMENT("TouchGalleryAimButton"))
-        .RaceDisable(false)
-        .Options(ComboboxOptions()
-                     .ComboMap(touchGalleryAimButtonMap)
-                     .DefaultIndex(0)
-                     .Tooltip(T("The touch button that aims in the Shooting Gallery. Hold it and drag the same finger "
-                                "to turn the aim, let go to fire.")));
     AddWidget(path, T("Edit Touch Button Positions"), WIDGET_BUTTON)
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) {

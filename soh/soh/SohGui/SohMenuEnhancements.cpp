@@ -48,6 +48,13 @@ namespace SohGui {
 extern std::shared_ptr<SohMenu> mSohMenu;
 using namespace UIWidgets;
 
+#if defined(__ANDROID__) || (defined(__IOS__) && !defined(__TVOS__))
+static const std::map<int32_t, const char*> touchGalleryAimButtonMap = {
+    { 0, T("B Button") },
+    { 1, T("A Button") },
+};
+#endif
+
 static std::map<int32_t, const char*> bunnyHoodEffectMap = {
     { BUNNY_HOOD_VANILLA, T("Vanilla") },
     { BUNNY_HOOD_FAST, T("Faster Run") },
@@ -1772,6 +1779,16 @@ void SohMenu::AddMenuEnhancements() {
     path.column = SECTION_COLUMN_1;
 
     AddWidget(path, T("Shooting Gallery"), WIDGET_SEPARATOR_TEXT);
+#if defined(__ANDROID__) || (defined(__IOS__) && !defined(__TVOS__))
+    AddWidget(path, T("Shooting Gallery Aim Button"), WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("TouchGalleryAimButton"))
+        .RaceDisable(false)
+        .Options(ComboboxOptions()
+                     .ComboMap(touchGalleryAimButtonMap)
+                     .DefaultIndex(0)
+                     .Tooltip(T("The touch button that aims in the Shooting Gallery. Hold it and drag the same finger "
+                                "to turn the aim, let go to fire.")));
+#endif
     auto shootingGalleryDisabledFunc = [](WidgetInfo& info) {
         info.options->disabled = !CVarGetInteger(CVAR_ENHANCEMENT("CustomizeShootingGallery"), 0);
         info.options->disabledTooltip = T("This option is disabled because \"Customize Behavior\" is turned off.");
